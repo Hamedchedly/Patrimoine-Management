@@ -1,0 +1,433 @@
+# Patrimoine S11 — Inventaire des fonctionnalités (référentiel d'audit)
+
+> Document produit à partir de l'analyse du code source (branche `main`, version `2.1.0`).
+> Il recense **toutes** les fonctionnalités visibles et les règles métier qui les portent,
+> pour servir de grille d'audit fonctionnel, technique et sécurité.
+>
+> **Comment l'utiliser :** chaque fonctionnalité a un identifiant (`ACC-01`, `PSP-12`…).
+> La colonne « À vérifier » liste les points de contrôle concrets. Cochez `[x]` au fur et à
+> mesure, et notez les écarts dans la section 15 (« Journal d'audit »).
+
+---
+
+## Sommaire
+
+1. [Vue d'ensemble et architecture](#1-vue-densemble-et-architecture)
+2. [Transverse : navigation, erreurs, signalement de bugs, paramètres](#2-transverse)
+3. [Accueil — carte du patrimoine](#3-accueil--carte-du-patrimoine-)
+4. [Adresses — base patrimoine](#4-adresses--base-patrimoine-adresses)
+5. [Fournisseurs — liste et fiche](#5-fournisseurs)
+6. [Dashboard annuel (travaux)](#6-dashboard-annuel-dashboard-travaux)
+7. [Suivi devis (registre opérationnel)](#7-suivi-devis-suivi)
+8. [Préparation PSP 2027-2031](#8-préparation-psp-preparation-psp)
+9. [Pilotage — Kanban devis → commande → travaux](#9-pilotage--kanban-pilotage)
+10. [Données CMD — validation des classifications](#10-données-cmd--validation-des-classifications-psp-validation)
+11. [Imports (ISIS, Suivi budgétaire annuel, Historique CMD)](#11-imports)
+12. [Moteurs métier transverses (règles de calcul)](#12-moteurs-métier-transverses)
+13. [Modèle de données (Supabase)](#13-modèle-de-données-supabase)
+14. [Sécurité, qualité, exploitation](#14-sécurité-qualité-exploitation)
+15. [Journal d'audit](#15-journal-daudit)
+16. [Annexe — fonctions serveur](#16-annexe--fonctions-serveur-server-functions)
+
+---
+
+## 1. Vue d'ensemble et architecture
+
+| Élément | Valeur |
+| --- | --- |
+| Objet | Gestion et suivi du patrimoine immobilier du Secteur 11 : patrimoine (ISIS), fournisseurs, programmation pluriannuelle des travaux (PSP), suivi budgétaire annuel, demandes de devis, pilotage des commandes |
+| Framework | TanStack Start (SSR) + TanStack Router (routage par fichiers) + TanStack Query |
+| UI | React 19, Tailwind CSS v4, shadcn/ui (Radix), Leaflet / OpenStreetMap, Recharts, Sonner (toasts) |
+| Données | Supabase (Postgres + Storage), accès via **server functions** (`createServerFn`) avec la clé `service_role` |
+| Fichiers | Lecture Excel côté navigateur (`xlsx`), export Excel (programmation PSP) |
+| Géocodage | Base Adresse Nationale (api-adresse.data.gouv.fr), repli Photon/Komoot (OSM) |
+| Hébergement | Vercel (Nitro, preset `vercel`), Docker/Node conservé pour Railway (`Procfile`, `railway.json`) |
+| Langue | Interface 100 % français, formats fr-FR (€, dates) |
+| Authentification | **Aucune connexion utilisateur** (voir §14) |
+
+### 1.1 Carte des routes
+
+| URL | Libellé navigation | Fichier |
+| --- | --- | --- |
+| `/` | Accueil | `src/routes/index.tsx` |
+| `/adresses` | Base de données › Adresses | `src/routes/adresses.tsx` |
+| `/fournisseurs` | Base de données › Fournisseurs | `src/routes/fournisseurs.index.tsx` |
+| `/fournisseurs/$fournisseurId` | Fiche fournisseur | `src/routes/fournisseurs.$fournisseurId.tsx` |
+| `/psp-validation` | Base de données › Données CMD | `src/routes/psp-validation.tsx` |
+| `/dashboard-travaux` | Dashboard annuel | `src/routes/dashboard-travaux.tsx` |
+| `/suivi` | Suivi devis | `src/routes/suivi.tsx` |
+| `/preparation-psp` | Préparation PSP | `src/routes/preparation-psp.tsx` |
+| `/pilotage` | Pilotage | `src/routes/pilotage.tsx` → `components/kanban/KanbanDevisDialog.tsx` |
+| `/import` | Admin › Import Patrimoine (ISIS) | `src/routes/import.tsx` |
+| `/import-travaux` | Admin › Import Suivi budgétaire annuel | `src/routes/import-travaux.tsx` |
+| `/import-psp` | Admin › Import Historique CMD | `src/routes/import-psp.tsx` |
+| *(toute autre URL)* | Page 404 « Page introuvable » | `src/routes/__root.tsx` |
+
+### 1.2 Sources de données métier
+
+| Source | Fichier d'origine | Table(s) principale(s) | Clé d'identité |
+| --- | --- | --- | --- |
+| Patrimoine | Export complet ISIS (.xlsx, 1 ligne = 1 membre du foyer) | `tranches`, `lots`, occupants | code tranche (TR), code patrimoine (ER.xxx) |
+| Suivi budgétaire annuel | Export annuel des commandes de travaux (ANM) | `travaux_commandes`, `travaux_commandes_historique`, `import_travaux`, `travaux_import_details` | `numero_commande` (unique, immuable) |
+| Historique CMD | Export historique complet des commandes | `psp_imports`, `psp_import_rows`, `psp_command_analysis`, `psp_feedback` | COMN_NUM + COMC_NOLIG |
+| Programmation PSP | Saisie dans l'app (+ esquisse Excel 2027 non stockée) | `psp_programmations`, `psp_lignes`, `psp_ligne_patrimoine`, `psp_devis`, `psp_enveloppes`, `psp_reports`, `psp_command_links`… | `psp_lignes.id` |
+| Référentiels manuels | Saisie dans l'app | `fournisseurs*`, `psp_charges_clientele`, `psp_corps_etats`, `mail_modeles`, étiquettes de tranches | — |
+
+---
+
+## 2. Transverse
+
+### 2.1 Navigation globale (`components/AppNavigation.tsx`, `lib/navigation.ts`)
+
+| ID | Fonctionnalité | Règles / comportement | À vérifier |
+| --- | --- | --- | --- |
+| NAV-01 | Barre de navigation fixe (sticky) sur toutes les pages | Liens : Accueil · Dashboard annuel · Suivi devis · Préparation PSP · Pilotage · menu « Base de données » · menu « Admin » (à droite). Lien actif surligné. Défilement horizontal si écran étroit. | [ ] Présente sur chaque page · [ ] Lien actif correct (Accueil en correspondance exacte) · [ ] Utilisable sur mobile |
+| NAV-02 | Menu « Base de données » | Fournisseurs (filtres vides), Adresses (recherche vide), Données CMD | [ ] Chaque entrée ouvre la bonne page · [ ] Le menu se ferme au clic |
+| NAV-03 | Menu « Admin » — section Import | Import Patrimoine (ISIS), Import Suivi budgétaire annuel, Import Historique CMD | [ ] Liens fonctionnels |
+| NAV-04 | Admin › Paramètres | Ouvre `ParametresDialog` : référentiel Chargés clientèle et Corps d'état | [ ] Dialogue s'ouvre / se ferme · [ ] Modifications persistées |
+| NAV-05 | Admin › « Historique de changements » | Pointe vers `/dashboard-travaux` (journal des versions et résolutions) | [ ] **Pas de page dédiée** : l'utilisateur trouve-t-il le journal ? |
+| NAV-06 | Admin › « Rapports d'import » | Pointe vers `/import-travaux` | [ ] **Pas de page dédiée** : le rapport d'un import passé est-il consultable ? |
+| NAV-07 | Admin › Support › Signalements de bugs | Ouvre le tableau des signalements (BUG-03) | [ ] Ouverture |
+| NAV-08 | Source unique des chemins/libellés | `ROUTES` / `LABELS` dans `lib/navigation.ts` | [ ] Aucun libellé divergent entre barre et raccourcis de l'accueil |
+
+### 2.2 Gestion des erreurs
+
+| ID | Fonctionnalité | Règles | À vérifier |
+| --- | --- | --- | --- |
+| ERR-01 | Page 404 | « Page introuvable » + bouton Accueil | [ ] URL inconnue → 404 (code HTTP 404 ?) |
+| ERR-02 | Page d'erreur globale | « Impossible d'afficher la page » + Réessayer (invalide le routeur) + Accueil | [ ] Réessayer relance réellement le chargement |
+| ERR-03 | Capture d'erreurs (`lib/error-capture.ts`, `lib/error-page.ts`) | Capture globale des erreurs (SSR / client) | [ ] Les erreurs serveur ne divulguent pas de secrets dans la page |
+| ERR-04 | Repli silencieux si table absente | Plusieurs modules affichent « table absente — appliquer la migration » ou `{ disponibles: false }` au lieu de planter | [ ] Messages explicites sans écran blanc |
+
+### 2.3 Signalement de bugs (V8.20)
+
+| ID | Fonctionnalité | Règles | À vérifier |
+| --- | --- | --- | --- |
+| BUG-01 | Bouton flottant « Signaler un bug » sur toutes les pages | Formulaire : page/module concerné (facultatif), description (3 à 4000 car.) | [ ] Validation de longueur · [ ] Toast « Signalement envoyé. Merci ! » |
+| BUG-02 | Contexte joint automatiquement | URL, titre de page, navigateur, date, **derniers clics**, capture d'écran (`html-to-image`, délai max 8 s, exclut carte Leaflet, images externes, canvas, iframes) ; repli texte seul si capture impossible | [ ] Capture fonctionne sur chaque page · [ ] Pas de données personnelles sensibles capturées à l'insu (locataires, téléphones…) · [ ] Taille de la capture stockée |
+| BUG-03 | Tableau des signalements | Liste (date, description, page, statut Ouvert/Résolu), filtre, « Valider la résolution », Supprimer | [ ] Changement de statut persisté (`resolu_le`) · [ ] Suppression confirmée ? · [ ] Accès non restreint (cf. §14) |
+
+### 2.4 Paramètres globaux (`ParametresDialog`)
+
+| ID | Fonctionnalité | Règles | À vérifier |
+| --- | --- | --- | --- |
+| PAR-01 | Référentiel Chargés clientèle (CC) | Sous-secteur (code ISIS, non modifiable) → nom CC + ID CC (1ʳᵉ lettre du prénom + nom, ex. `CMICHEL`), actif/inactif ; ajout, modification | [ ] Unicité sous-secteur · [ ] Format ID · [ ] Impact immédiat sur Adresses / PSP / Suivi / Kanban |
+| PAR-02 | Référentiel Corps d'état | Code (ex. `(d)`), libellé, catégorie GE/GT/CP, actif ; ajout, modification | [ ] Unicité du code · [ ] Catégorie obligatoire · [ ] Désactivation sans casser l'historique |
+
+---
+
+## 3. Accueil — carte du patrimoine (`/`)
+
+| ID | Fonctionnalité | Règles | À vérifier |
+| --- | --- | --- | --- |
+| ACC-01 | Raccourcis d'en-tête | Imports ISIS / Suivi / CMD, Données CMD, Suivi devis, Fournisseurs, Dashboard annuel | [ ] Tous les liens fonctionnent |
+| ACC-02 | Compteurs | Villes, Adresses (rue + ville distinctes), Lots, Logements (type de lot numérique) | [ ] Cohérence avec `/adresses` et l'import ISIS |
+| ACC-03 | Carte Leaflet niveau 1 : une bulle par **ville** | Position = barycentre des adresses localisées ; taille/couleur = nombre de lots (« Peu de lots » → « Beaucoup de lots ») ; garages comptés à part, jamais dans « lots » | [ ] Garages exclus du compte · [ ] Villes sans coordonnées non affichées |
+| ACC-04 | Carte niveau 2 : une entrée par **adresse** | Détail par tranche (lots/garages), lien vers `/adresses?rue=…&tranche=…` | [ ] Lien profond correct |
+| ACC-05 | Sélecteur « Toutes les villes » | Filtre/zoom sur une ville | [ ] Zoom adapté |
+| ACC-06 | Adresses non localisées + « Relancer le géocodage » | Liste les adresses sans coordonnées ; relance BAN → Photon ; « Toutes les adresses sont localisées ✓ » si aucune | [ ] Géocodage ne place jamais une adresse dans une autre ville (contrôle de correspondance de ville) · [ ] Limites de débit API |
+| ACC-07 | Recherches récentes | 5 dernières adresses consultées (stockage `localStorage`), lien vers `/adresses?ville=…` | [ ] Persistance par navigateur uniquement · [ ] Message si vide |
+| ACC-08 | Bouton « Afficher toutes les adresses » | Ouvre `/adresses` sans filtre | [ ] — |
+
+---
+
+## 4. Adresses — base patrimoine (`/adresses`)
+
+Paramètres d'URL : `q`, `ville`, `tranche`, `rue`, `adresse`, `cc`, `lot` (fiche logement ouverte), `retour` (provenance, ex. fiche fournisseur).
+
+| ID | Fonctionnalité | Règles | À vérifier |
+| --- | --- | --- | --- |
+| ADR-01 | Recherche globale patrimoine (`PatrimoineSearch`) | Recherche sur ville, tranche, rue, lot, locataire ; joker `*` = toute suite de caractères | [ ] Pertinence · [ ] Accents/casse ignorés · [ ] Performance |
+| ADR-02 | Navigation hiérarchique | Villes → Adresses (rues) → Tranches → Lots, avec fil de navigation et compteurs (Villes, Adresses, Tranches, Locataires) | [ ] Liens profonds (URL partageable) · [ ] Bouton retour navigateur |
+| ADR-03 | Filtre Chargé clientèle | « Tous », « Sans CC », ou un CC précis (CC dérivé de `tranches.sous_secteur` → référentiel) | [ ] « Sans CC » liste les tranches sans référentiel |
+| ADR-04 | « Afficher les garages » | Garages/boxes/parkings masqués par défaut (code `ER.G…` ou type PAR/GAR/BOX/MOT) | [ ] Règle appliquée partout de la même façon (attention : PSP n'utilise que GAR/BOX) |
+| ADR-05 | Étiquette de tranche (V8.18) | VEFA, RACHAT, USUFRUIT, BAIL À CONSTRUIRE… ou saisie libre ; ajouter/modifier/effacer | [ ] Persistance · [ ] Affichage partout où la tranche apparaît |
+| ADR-06 | Fiche logement (lot) | Adresse, ville, bâtiment, étage/porte, type de lot, surface, DPE, locataire actuel (nom, téléphone, e-mail, date d'entrée), occupants enregistrés | [ ] **Données personnelles** affichées sans contrôle d'accès · [ ] « Aucun locataire actuel » correct |
+| ADR-07 | Travaux contextuels | « Voir les travaux » de la ville / tranche / adresse / lot : fournisseur, date commande, catégorie, corps d'état, nature, COMN_NUM | [ ] Rattachement lot ↔ commande (cf. RAT-01) · [ ] États chargement / erreur / vide |
+| ADR-08 | Ouverture fiche commande en overlay | `CommandeFicheDialog` sans quitter la page (cf. DSH-12) | [ ] — |
+| ADR-09 | Retour contextuel « ← Fiche fournisseur » | Si arrivé depuis une fiche fournisseur (`retour`) | [ ] Retour au bon fournisseur |
+| ADR-10 | Réinitialiser la recherche | Bouton dans l'état « Aucun résultat » | [ ] — |
+
+---
+
+## 5. Fournisseurs
+
+### 5.1 Liste (`/fournisseurs`)
+
+| ID | Fonctionnalité | Règles | À vérifier |
+| --- | --- | --- | --- |
+| FRN-01 | Liste des fournisseurs avec KPI | Fournisseurs du référentiel **et** identifiants rencontrés dans les commandes (Ref ISIS / FRAN_NUM) | [ ] Aucun doublon entre fiche et alias |
+| FRN-02 | Recherche | Nom d'entreprise ou identifiant (ex. `Dupont, 12562, 218021`) | [ ] Recherche multi-valeurs |
+| FRN-03 | Filtres | Corps d'état (multi-sélection avec recherche, « Tout sélectionner », « Effacer »), famille métier (CEA / CVC-P / TCE / AUTRE), années (plage), profil d'activité (Principal / Secondaire / Occasionnel), activité (toutes périodes / année / 3 ans / 5 ans), « Afficher les entreprises sans commande », Favoris | [ ] Filtres combinés · [ ] Persistance dans l'URL |
+| FRN-04 | Favoris | Stockés dans le `localStorage` du navigateur (pas de compte utilisateur) | [ ] Perte des favoris en changeant de poste — comportement attendu ? |
+| FRN-05 | Ajouter un fournisseur | Nom* obligatoire, identifiants sources (Suivi annuel ex. 12562 / Historique CMD FRAN_NUM ex. 218021), adresse, CP, ville, pays, site web, notes, 2 responsables (nom, fonction, email, téléphone) | [ ] « Le nom est obligatoire » · [ ] Un alias ne peut être rattaché qu'à une fiche |
+| FRN-06 | Créer la fiche depuis une Ref ISIS | Pour un identifiant sans fiche : crée la fiche, « renseignez le nom réel » ; signale « Fiche à compléter : email manquant » | [ ] Pas de fiches orphelines en double |
+
+### 5.2 Fiche fournisseur (`/fournisseurs/$fournisseurId`, paramètres `cmd`, `annee`)
+
+| ID | Fonctionnalité | Règles | À vérifier |
+| --- | --- | --- | --- |
+| FRN-10 | Analyse annuelle | Navigation année précédente/suivante ; Commandes, Montant engagé, évolution commandes / montant, part de marché, part de marché moyenne | [ ] Évolution nulle affichée « 0 % » sans signe · [ ] Part de marché = engagé fournisseur ÷ engagé total |
+| FRN-11 | Activités | Famille ; activités principales / autres, **dérivées des commandes** (jamais stockées) | [ ] Cohérence avec les commandes |
+| FRN-12 | Modifier les activités (ajustement manuel) | Niveau Principal / Secondaire / Occasionnel par corps d'état, ajout d'un corps d'état, « Réinitialiser les niveaux » (confirmation) ; table `fournisseur_activites` | [ ] Effet sur les suggestions d'entreprises (SUI-08) · [ ] Message si migration absente |
+| FRN-13 | Contacts | Liste, ajout, suppression | [ ] Validation email/téléphone |
+| FRN-14 | Historique annuel | Tableau par année | [ ] — |
+| FRN-15 | Carte des villes du patrimoine | Cercle ∝ nombre de commandes ; liste des villes non géolocalisables (jamais placées) ; compteurs Tranches / Bâtiments / Entrées / Lots / Villes ; lien vers `/adresses` | [ ] « Rattachement patrimoine ambigu » signalé |
+| FRN-16 | Commandes rattachées | Filtre et tri par état, ouverture fiche commande en overlay (`cmd` dans l'URL) | [ ] Lien profond `?cmd=` |
+| FRN-17 | Modifier les informations | Identité, coordonnées, contacts, notes internes | [ ] Toast « Fiche fournisseur enregistrée » · [ ] `updated_at` mis à jour |
+| FRN-18 | Identifiants sources | Ref ISIS, FRAN_NUM affichés | [ ] — |
+
+---
+
+## 6. Dashboard annuel (`/dashboard-travaux`)
+
+Paramètres d'URL : `commande` (fiche ouverte), `de`, `a` (bornes d'années). Requiert `EXT_SUPABASE_URL` et `EXT_SUPABASE_SERVICE_ROLE_KEY` (message explicite sinon).
+
+| ID | Fonctionnalité | Règles | À vérifier |
+| --- | --- | --- | --- |
+| DSH-01 | Bandeau « Dernier import » | Date du dernier import de l'exercice ; bouton de vérification manuelle d'un nouvel import (toasts « Nouvelle importation détectée », « Aucune… », « L'import affiché a été supprimé ») | [ ] Détection correcte |
+| DSH-02 | Filtres de pilotage | Période (slider d'années), multi-sélection tranches, villes, secteur & programmation (GT/GE/CP, PROG./HORS), recherche rapide (CMD, adresse…), RÉINITIALISER | [ ] Le slider inclut les archivées de l'année sélectionnée (règle `visibleParPerimetre`) |
+| DSH-03 | KPI | Total engagé (ACTUEL), % engagé vs budget (BUDGET), % payé vs engagé (FLUX), lignes suivies | [ ] Formules (§12.3) · [ ] Enveloppe = somme des budgets par **ligne budgétaire distincte** |
+| DSH-04 | Avancement budgétaire par catégorie | Barres GT/GE/CP : programmé + hors programmation + reste, dépassement signalé | [ ] Dépassement > 100 % affiché |
+| DSH-05 | Cartographie vs Classement | Carte des villes (« Peu investi » → « Très investi ») ; onglet classement villes/tranches/adresses | [ ] Villes non reconnues |
+| DSH-06 | Engagé par catégorie / par corps d'état | Graphique, clic → répartition par corps d'état | [ ] Totaux = KPI |
+| DSH-07 | Journal des commandes | Années, « Inclure archivées », filtres (tranche, type, état, chargé d'opération Hist. CMD, programmation, dernière année, adresse, descriptif, entreprise, plage engagé min/max), colonnes Engagé / Payé / Prog. / ACT., pagination PRÉCÉDENT/SUIVANT | [ ] Filtres combinés · [ ] Lignes « Sans commande » |
+| DSH-08 | États métier | Terminés · Attente validation · Annulée · En cours · Pas réalisé · Sans état (règle §12.2) | [ ] « Pas réalisé » jamais sur l'exercice courant |
+| DSH-09 | Anomalies de données | Alertes par commande (`getAlertesCommande`) : montants négatifs, payé > engagé, etc. | [ ] Liste exhaustive des contrôles |
+| DSH-10 | Conflit de version | Comparaison Version actuelle (A) / importée (B) ; « Garder l'ancienne » / « Garder la nouvelle » ; décision **réutilisée aux prochains imports** | [ ] Décision mémorisée · [ ] Traçabilité (`travaux_commandes_historique`) |
+| DSH-11 | Analyse des erreurs d'import | Total scanné, réussites, détail des erreurs | [ ] — |
+| DSH-12 | Fiche commande (`CommandeFicheDialog`) | Historique CMD, « À VALIDER », PMR hors PSP, rapprochement (méthode, confiance), incohérence de nature ; localisation (adresse, tranche, lot ou « Non rattaché »), corps d'état suivi vs WNATURE / NAAC, intervenants (fournisseur référentiel, chargé d'opération), finance (budget, engagé, payé, écart) ; **MODIFIER / SAUVER / ANNULER** (édition directe), HISTORIQUE | [ ] Quels champs sont éditables ? · [ ] Une édition manuelle est-elle écrasée au prochain import ? · [ ] Historique des modifications |
+| DSH-13 | Historique d'une commande | Événements avec ancienne / nouvelle version, validation de décision | [ ] — |
+| DSH-14 | Paramètres du journal | Bouton PARAMÈTRES (colonnes / options) | [ ] — |
+
+---
+
+## 7. Suivi devis (`/suivi`)
+
+« Registre opérationnel annuel — données réelles du fichier annuel + commandes. »
+
+| ID | Fonctionnalité | Règles | À vérifier |
+| --- | --- | --- | --- |
+| SUI-01 | Onglets « Suivi annuel {année} » et « PSP {année+1} » | KPI du haut dynamiques selon l'onglet : barres Engagé/Reste, Travaux En cours/Terminées/Autres, Devis Sans/Demande faite/Reçus | [ ] Années non codées en dur |
+| SUI-02 | Tableau des demandes de devis (`TableauDemandesDevis`) | Colonnes : adresse, ville, opération, catégorie · corps d'état, budget prévu, avancement devis ; tri ; filtres recherche / origine (PSP, hors PSP) / étape (consultation, commande, travaux en cours, terminés, à rapprocher) ; mention « Hors programme » | [ ] Filtres purs, sans écriture |
+| SUI-03 | Envoi groupé de demandes de devis | Sélection multiple → entreprises suggérées (1ʳᵉ opération) → ajout d'autres entreprises → mail (sujet, corps, modèle réinitialisable) → Copier / Ouvrir dans ma messagerie (`mailto:`) → « Demande groupée envoyée ? Oui, marquer comme envoyée » | [ ] **Aucun envoi réel** : l'app ne fait qu'ouvrir le client mail · [ ] Enregistrement uniquement après confirmation · [ ] Longueur max d'URL `mailto:` |
+| SUI-04 | Fiche opération (`SuiviOperationFiche`) | Identité, origine, sous-secteur, adresse, corps d'état, nature, périmètre, programmation (répartition par année, estimation), budget / reste estimatif, commandé / engagé / payé / solde (lecture seule depuis commandes liées) | [ ] Programmation jamais confondue avec un montant de commande |
+| SUI-05 | Consultation & devis | Devis par entreprise, « Aucun devis retenu (la décision reste à l'utilisateur) », relance nécessaire → « Préparer une relance » (mail) | [ ] Délai de relance = date d'envoi + délai du modèle |
+| SUI-06 | États | État réel/système (dérivé des commandes : payé/engagé), état importé, consultation, **statut de pilotage manuel** (ne remplace pas l'état réel) | [ ] Distinction claire des trois états |
+| SUI-07 | Correspondances commandes | Propositions de rapprochement avec « Pourquoi cette correspondance ? », Rattacher / Retirer (confirmation) ; seul un lien `psp_command_links` est créé, la commande importée reste intacte | [ ] Réversibilité · [ ] **Texte mal encodé (mojibake « Ã© »)** dans `PspCorrespondancesSection.tsx` |
+| SUI-08 | Suggestions d'entreprises | Basées uniquement sur l'historique réel + activités validées manuellement ; libellés « Correspondance forte » / « Entreprise compatible » (jamais « meilleure entreprise ») | [ ] Neutralité / pas d'invention |
+| SUI-09 | Commandes à rapprocher (`PspCommandesARapprocherPanel`) | Total, propositions fortes, à confirmer, faibles, sans correspondance, déjà rattachées ; Examiner → dialogue | [ ] Seuils (§12.5) |
+| SUI-10 | Rechercher une commande | Par n° commande, entreprise, TR, adresse, descriptif → opérations correspondantes | [ ] — |
+| SUI-11 | Modèles de mail (`ModeleMailEditor`) | Sujet, corps, délai de réponse (défaut 7 jours), variables, Enregistrer / Réinitialiser ; table `mail_modeles` (repli constantes si absente) | [ ] Variables remplacées correctement · [ ] Partagé entre envoi unitaire et groupé |
+| SUI-12 | Historique de l'opération | Événements historisés | [ ] — |
+| SUI-13 | Liens Préparation PSP / Dashboard travaux | Boutons d'en-tête | [ ] — |
+
+---
+
+## 8. Préparation PSP (`/preparation-psp`)
+
+Programmation pluriannuelle **2027 → 2031** (`PSP_ANNEES`). Statuts : brouillon / **figée** (gel défendu par triggers en base).
+
+| ID | Fonctionnalité | Règles | À vérifier |
+| --- | --- | --- | --- |
+| PSP-01 | Création de la préparation | « Créer la préparation 2027-2031 » → brouillon v1 (si aucune programmation) | [ ] Une seule programmation active |
+| PSP-02 | En-tête (`PspHeader`) | Source : Brouillon / Esquisse 2027 / Ancienne programmation ; actions Analyser, Simulation, Exporter ; aide « colonnes attendues » | [ ] — |
+| PSP-03 | Chargement « Esquisse 2027 » (.xlsx) | Lecture locale, **non stockée** ; erreurs par ligne signalées | [ ] Fichier mal formé · [ ] Message clair des colonnes |
+| PSP-04 | KPI et enveloppes (`PspKpi`) | Budget disponible, programmé, restant/écart, nombre d'opérations, répartition par année ; « enveloppe à définir » ; « Gérer les enveloppes » | [ ] Enveloppe **mock** tant que non définie (aucune invention) · [ ] Contrôle de période (trigger) |
+| PSP-05 | Tableau des opérations (`PspTable`) | Regroupement configurable (`PspGroupingSelector`), filtres (recherche, catégorie C GT/GE/CP, tranche, CC, corps d'état, statut), filtre annuel cumulatif, réinitialisation | [ ] Filtres = visualisation seule |
+| PSP-06 | Ajout rapide en ligne (`PspQuickAddRow`) | Recherche TR (tranches / lots / ER · locataire), périmètre adresse, corps d'état (catégorie C auto), nature, montant, devis initial ; brouillon : corps d'état, montant et année facultatifs | [ ] C toujours recalculée depuis le corps d'état |
+| PSP-07 | Formulaire complet (`PspOperationForm`) | TR, tranche, C auto, chargé d'opération fixe, périmètre patrimonial, corps d'état, nature, « Hors programmation PSP », montants 2027-2031, statut, priorité, notes (`psp_lignes.remarques`) | [ ] Totaux calculés, jamais saisis |
+| PSP-08 | Périmètre adresse (`PspAdressePanel`) | Toute la rue (tranche entière) ou numéros / lots précis, garages masqués par défaut ; cohérence vérifiée par trigger `check_psp_patrimoine_coherence` | [ ] Suppression de la sélection sans perdre la TR |
+| PSP-09 | Édition en ligne (`PspOperationRowEdit`) et fiche détail (`PspOperationDetail`) | Adresse « ER prioritaire », alerte « Interférence ER », devis, historique des modifications (`psp_ligne_historique`), suppression (confirmation) | [ ] Opération figée non modifiable/supprimable (toasts) |
+| PSP-10 | Devis (`PspDevisPanel`) | Plusieurs devis par opération : entreprise (recherche référentiel), montant, date, n°, commentaire ; stats min / moyenne / max vs budget programmé, écart | [ ] Persistance `psp_devis` · [ ] Gel respecté |
+| PSP-11 | Demande de devis par ligne (`PspDemandeDevisWorkflow`) | Entreprises suggérées, recherche d'une autre, email manquant signalé, mail modifiable, Copier / `mailto:`, confirmation « Oui, marquer comme envoyée » → visible dans le Suivi | [ ] Enregistrement de la relance |
+| PSP-12 | Informations des lots pour le mail (`PspLotsDevisSection`) | Pré-rempli depuis le référentiel (locataire, téléphone, surface, pièces) + saisie : localisation précise, accès, contraintes, créneaux, observations ; choix des champs à inclure ; retrait d'un lot de la demande sans toucher au référentiel | [ ] **Données locataire transmises à un tiers** : consentement/RGPD · [ ] Jamais d'information inventée |
+| PSP-13 | Revue des reports (`PspRevueReports`) | Décision par opération : Conserver / Réévaluer / Reporter (année cible) / Annuler ; « HORS PROGRAMMATION / HORS BUDGET » ; modifications détectées par les imports (conflits) à confirmer | [ ] Certaines décisions sont **locales** (non persistées) — documenté à l'utilisateur ? · [ ] Report persisté dans `psp_reports` |
+| PSP-14 | Anciennes programmations conservées (`PspRevueAnciennes`) | Filtre année ; adresse, descriptif, corps d'état, année, montant, origine, commande, état, consultation/devis | [ ] **Texte mal encodé (mojibake)** dans tout le composant |
+| PSP-15 | Ancienne programmation (`PspAncienneProgrammation`) | Conserver / Reporter / Modifier / Supprimer | [ ] **Simulation locale uniquement, aucune écriture** — fonctionnalité incomplète |
+| PSP-16 | Analyser / Simulation | « Analyse — simulation V2 », « Simulation — avancement budgétaire » | [ ] **Moteur non connecté** (toast explicite) — fonctionnalité incomplète |
+| PSP-17 | Export Excel | `programmation-psp-2027-2031.xlsx` ; contrôle des lignes incomplètes (champs manquants) : « Retourner aux lignes » ou « Exporter malgré tout » | [ ] Adresse d'export reconstruite depuis le périmètre structuré · [ ] Aucune donnée inventée |
+| PSP-18 | Paramètres PSP (`PspSettingsDialog`) | Onglets Chargés clientèle, Corps d'état, Enveloppes budgétaires | [ ] Identiques à PAR-01/02 |
+| PSP-19 | Aperçu suivi (`PspSuiviApercu`) | Relance nécessaire, programmé, commandé, engagé, payé, reste | [ ] — |
+| PSP-20 | Opérations hors PSP | Création d'opérations sans programmation de rattachement (`origine` = hors_psp), lignes « suivi » matérialisées depuis l'import annuel | [ ] Anti-doublon TR + corps d'état + nature |
+
+---
+
+## 9. Pilotage — Kanban (`/pilotage`)
+
+« Kanban devis → commande → travaux ».
+
+| ID | Fonctionnalité | Règles | À vérifier |
+| --- | --- | --- | --- |
+| KAN-01 | Colonnes affichées | Sans devis · Devis (demande en attente / reçus / retenu, pastilles) · Commande / travaux · Travaux terminés (dérivées de 7 colonnes fines) | [ ] Chaque carte dans une seule colonne |
+| KAN-02 | Filtres et tri | Exercice, chargé clientèle (tous / sans CC / un CC), recherche (TR, ville, description, entreprise, LB, corps d'état), « uniquement terminées », tri : dernière modification / n° de tranche / état interne | [ ] — |
+| KAN-03 | Assistant « Étape suivante » | ① Demander des devis (une ou plusieurs entreprises) · ② Saisir le devis reçu (montant) · ③ Retenir un devis · ④ Commande passée (entreprise*, n° si connu, date) | [ ] Chaque étape persistée |
+| KAN-04 | Commande passée manuelle | Table `kanban_commandes_passees`, statut « à confirmer à l'import » ; suppression de la saisie | [ ] Ne crée jamais de `travaux_commandes` |
+| KAN-05 | Confrontation à l'import | Bouton : retrouve la commande réelle pour chaque saisie → « confirmée » (+ lien `psp_command_links`) / « écart » / en attente | [ ] Toast « X confirmée(s), Y en attente » |
+| KAN-06 | Forçage d'état (validation manuelle) | `etat_pilotage` ; badge « État forcé ≠ import » ; « Garder l'état forcé » ou retirer le forçage | [ ] Conflits détectés et listés (« Examiner le 1er conflit ») |
+| KAN-07 | Déclarer terminée / clôture | Cases Facturé / PV de réception / Rapport, note, pièces jointes (bucket Storage **public** `kanban-clotures`), ouvrir / supprimer une pièce, retirer le signalement | [ ] **Pièces jointes accessibles publiquement par URL** · [ ] Types/tailles de fichiers autorisés |
+| KAN-08 | Ouvrir la fiche complète | Vers la fiche opération du Suivi | [ ] — |
+| KAN-09 | Indicateurs de l'exercice | Chargement des KPI de l'exercice | [ ] — |
+
+---
+
+## 10. Données CMD — validation des classifications (`/psp-validation`)
+
+« Analyse, classification et identification des commandes hors périmètre PSP ».
+
+| ID | Fonctionnalité | Règles | À vérifier |
+| --- | --- | --- | --- |
+| VAL-01 | KPI | Commandes à valider, groupes, haute priorité, multi-domaines, exceptionnelles, montant PSP éligible, éligibles, hors périmètre, à examiner, PMR (hors PSP), montant total, chargés d'opération | [ ] Totaux cohérents avec l'import |
+| VAL-02 | Classification automatique déterministe | NAAC_CODE (GE/GT/CP/AC/HO) = vérité budgétaire jamais modifiée ; WNATURE → type d'intervention + domaine technique ; descriptif en secours seulement ; multi-domaines et libellés génériques → validation humaine obligatoire ; cas exceptionnels signalés ; cas « RELAIS DE CHELLES » particulier | [ ] Reproductibilité · [ ] Aucune écriture sur la source |
+| VAL-03 | Périmètre PSP | Éligible / Hors périmètre / À examiner, motif d'exclusion (NAAC AC/HO, PMR, chargé d'opération exclu…) | [ ] Chargés d'opération exclus configurables · [ ] Réintégration manuelle d'un COMN_NUM |
+| VAL-04 | Score de priorité de validation | Score 0-100 transparent, niveau Haute/Moyenne/Faible, « Pourquoi cette priorité ? » | [ ] Explication affichée pour chaque ligne |
+| VAL-05 | Filtres | Recherche (COMN_NUM, COMC_NOLIG, ER, WNATURE, adresse, commune…), priorité/cas, NAAC, domaine, type, périmètre, motif, chargé d'opération, « PMR seulement », « À valider seulement » | [ ] — |
+| VAL-06 | Groupes de validation | Valider le groupe entier, Voir, Modifier ; confirmation avec montant total et nombre de commandes ; « Aucune autre commande ne sera modifiée automatiquement » | [ ] Portée exacte de la validation |
+| VAL-07 | Détail commande | Données source non modifiables + JSON brut (`donnees_brutes`) ; proposition IA + justification + confiance ; Rejeter / Indéterminé ; motif facultatif | [ ] Champs source réellement verrouillés (garde anti-modification) |
+| VAL-08 | Feedback et règles récurrentes | Feedback enregistré (`psp_feedback`) ; détection « Cette correction semble récurrente » → « Créer une règle » (intention tracée, règle générale non appliquée automatiquement) | [ ] Traçabilité |
+| VAL-09 | Décision de résolution | `resoudreDecisionPsp` | [ ] — |
+
+> Remarque : les libellés « IA » désignent un **moteur de règles déterministe** (`lib/psp/classification.ts`), pas un modèle d'IA externe. À clarifier pour les utilisateurs.
+
+---
+
+## 11. Imports
+
+### 11.1 Import Patrimoine — ISIS (`/import`)
+
+| ID | Fonctionnalité | Règles | À vérifier |
+| --- | --- | --- | --- |
+| IMP-01 | Dépôt du fichier ISIS (.xlsx/.xls) | Analyse locale (colonnes ISIS : quartier, localité, zone EDF/APL, INSEE, I/C, DPE, membres du foyer, dates, surface, code patrimoine, bâtiment, étage, porte, locataire, adresse, CP, ville, téléphone, email) | [ ] Colonnes manquantes → message clair |
+| IMP-02 | Envoi par lots | Tranches par 200, lots par 400, occupants par 400 ; barre de progression | [ ] Reprise après erreur réseau (import partiel ?) |
+| IMP-03 | Rapprochement final | Lignes connues mises à jour, nouvelles créées, absentes **marquées sorties de patrimoine** (historique conservé) | [ ] Un export partiel sort-il à tort tout le reste du patrimoine ? (risque majeur) |
+| IMP-04 | Rapport d'import | Tranches actives, lots actifs, lots sortis, tranches sorties | [ ] Rapport conservé / consultable plus tard ? |
+
+### 11.2 Import Suivi budgétaire annuel (`/import-travaux`)
+
+| ID | Fonctionnalité | Règles | À vérifier |
+| --- | --- | --- | --- |
+| IMP-10 | Choix de l'année d'exercice + fichier | Sélecteur d'année, .xlsx/.xls | [ ] Mauvaise année sélectionnée → conséquences (archivage) |
+| IMP-11 | Moteur de décision par commande | Identité = `numero_commande` ; aucune existante → **créée** ; identique → **inchangée** ; seule l'année change → **report d'exercice** ; autre champ modifié → **conflit** | [ ] Conformité de la règle |
+| IMP-12 | Archivage | Commandes actives de **la même année** absentes du fichier → archivées ; si pas d'année, rien n'est archivé | [ ] Non destructif |
+| IMP-13 | Rapport d'import par catégorie | créée(s), inchangée(s), conflit(s) à valider, report(s), archivée(s), doublon(s), rattachement(s) non résolu(s), sans n° de commande, erreur(s) ; détail ligne Excel, colonnes modifiées, motif ; pagination | [ ] Totaux = lignes du fichier |
+| IMP-14 | Validation des conflits | Catégorie (financier > fournisseur > descriptif > localisation > état > autre) ; cocher = nouvelle version, décocher = garder l'ancienne ; Tout cocher / décocher ; Valider | [ ] Historisation dans `travaux_commandes_historique` |
+| IMP-15 | Matérialisation des lignes sans commande | Ligne annuelle sans n° → opération `psp_lignes` (`origine='suivi'`) avec anti-doublon | [ ] Pas de doublons après réimport |
+| IMP-16 | Rattachement commande → lot | Voir §12.4 | [ ] — |
+
+### 11.3 Import Historique CMD (`/import-psp`)
+
+| ID | Fonctionnalité | Règles | À vérifier |
+| --- | --- | --- | --- |
+| IMP-20 | Analyse du fichier sans écriture | Synthèse : lignes totales, valides, en erreur, doublons, conflits, commandes, références ER, codes corps d'état ; filtre par statut (Valide / À contrôler / Erreur / Doublon / Conflit) | [ ] Aucune écriture avant validation |
+| IMP-21 | Confirmation puis import | « Confirmer l'import dans l'historique CMD » → tables `psp_*` uniquement, par lots ; échec marqué (`failPspImport`) | [ ] Atomicité / import partiel |
+| IMP-22 | Règles de parsing | N° de commande = clé ; ER extraits jamais inventés ; plusieurs ER → ligne ambiguë ; code corps d'état « (j) » = clé de classification ; aucune ligne supprimée | [ ] — |
+| IMP-23 | Erreurs / contrôles | Liste détaillée | [ ] — |
+
+---
+
+## 12. Moteurs métier transverses
+
+### 12.1 Hiérarchie patrimoniale
+S11 › Ville › Tranche (TR, clé prioritaire) › Bâtiment › Entrée › Lot (ER). L'adresse Excel n'est **jamais** une clé d'identification.
+
+### 12.2 État métier d'une commande (`lib/travaux/index.ts › etatMetier`)
+Priorité : 1) « Terminés » (ou « Close ») ; 2) « Attente validation » ; 3) « Annulée » ; 4) « En cours » (ou « Planifiés », ou engagé ≠ 0) ; 5) « Pas réalisé » = exercice clôturé **et** engagé nul **et** payé nul ; 6) « Sans état ».
+
+### 12.3 Statistiques budgétaires (`lib/travaux/suivi.stats.ts`)
+- Programmé = ligne portant une ligne budgétaire (LB) ; hors programmation = sans LB.
+- Enveloppe = somme des budgets par **LB distincte**.
+- % engagé programmé = engagé programmé ÷ enveloppe ; % engagé total = (programmé + hors) ÷ enveloppe ; % payé = payé ÷ engagé ; % hors budget = engagé hors prog ÷ enveloppe.
+- Reste = budget − engagé total ; dépassement = engagé au-delà de l'enveloppe.
+
+### 12.4 Rattachement commande → lot (`lib/commande/rattachement.lots.ts`)
+Source : Historique CMD d'abord, sinon ER trouvé dans adresse/descriptif de la ligne de suivi. Seuls les ER existant dans `lots` sont retenus. Statuts : `rattache` (1 lot) · `multi_lots` · `hors_referentiel` · `non_rattache`.
+
+### 12.5 Rapprochement opération ↔ commande (`lib/psp/suivi.rapprochement.ts`)
+Lecture seule, réversible. Score : ≥ 90 → AUTO, ≥ 60 → À CONFIRMER, sinon faible. Écart de montant > 30 % interdit AUTO ; écart < 10 points entre les deux meilleurs candidats → À CONFIRMER (ambiguïté). Un champ absent n'est pas une différence. Identité opération = `psp_lignes.id` (jamais TR + C).
+
+### 12.6 Catégorie C (GE / GT / CP)
+Dérivée du corps d'état (règle issue des 114 lignes réelles de `Prog_Secteur_11_2026.xlsx`), indépendante du code corps d'état affiché.
+
+### 12.7 Chargé clientèle
+Toujours `tranches.sous_secteur` → `psp_charges_clientele`, jamais déduit des commandes.
+
+### 12.8 Fournisseurs
+Familles CEA / CVC-P / TCE / AUTRE ; profil principal / secondaire / occasionnel ; part de marché et évolutions **calculées** depuis les commandes, jamais stockées. Les sources (`travaux_commandes`, `psp_import_rows`) ne sont jamais modifiées.
+
+### 12.9 Formats (`lib/formats.ts`)
+Montants fr-FR en € (2 décimales ou arrondis), pourcentages « 12,3 % », évolutions « +12 % / -8 % / 0 % » (zéro sans signe). Affichage uniquement.
+
+### 12.10 Géocodage (`lib/geo`)
+BAN (data.gouv) puis Photon ; requête assainie (début alphanumérique) ; la ville renvoyée doit correspondre à la ville demandée (jamais de géocodage « à l'aveugle ») ; cache `adresses_geo`, centres communaux `villes_geo`.
+
+---
+
+## 13. Modèle de données (Supabase)
+
+**Tables créées par les migrations** (`supabase/migrations/`, 31 fichiers) :
+`bug_reports`, `fournisseurs`, `fournisseurs_contacts`, `fournisseur_aliases`, `fournisseur_activites`, `fournisseur_favoris`, `import_travaux`, `travaux_commandes`, `travaux_commandes_historique`, `travaux_import_details`, `kanban_commandes_passees`, `kanban_clotures`, `mail_modeles`, `psp_programmations`, `psp_lignes`, `psp_ligne_patrimoine`, `psp_ligne_historique`, `psp_devis`, `psp_enveloppes`, `psp_reports`, `psp_charges_clientele`, `psp_corps_etats`, `villes_geo`.
+
+**Tables utilisées mais non créées par ces migrations** (schéma antérieur / hors dépôt) : `tranches`, `lots`, occupants, `adresses_geo`, `psp_imports`, `psp_import_rows`, `psp_command_analysis`, `psp_patrimoine_context`, `psp_feedback`, `psp_decisions`, `psp_command_links`, vue `v_travaux_commandes_enrichies`.
+
+**Garde-fous en base :** triggers `prevent_*_mutation_if_figee` (gel de la programmation sur lignes, devis, enveloppes, périmètres, reports, historique), `check_psp_enveloppe_periode`, `check_psp_patrimoine_coherence`, `log_psp_ligne_history`, triggers `updated_at` ; fonctions `create_psp_operation` / `update_psp_operation` (création multi-tranche atomique).
+
+| À vérifier |
+| --- |
+| [ ] Le schéma complet est-il reproductible depuis le dépôt ? (plusieurs tables manquent dans les migrations) |
+| [ ] RLS activée sur toutes les tables (13 migrations sur 31 la mentionnent) |
+| [ ] Index sur `numero_commande`, `tranche_code`, `code_patrimoine` |
+| [ ] Sauvegardes (`scripts/backup-db.mjs`) planifiées et testées |
+
+---
+
+## 14. Sécurité, qualité, exploitation
+
+| ID | Sujet | Constat dans le code | À vérifier |
+| --- | --- | --- | --- |
+| SEC-01 | Authentification | **Aucun écran de connexion.** Le middleware `auth-attacher` n'attache un jeton que si une session existe (jamais en pratique) ; les favoris ont été déplacés en `localStorage` faute d'auth | [ ] Le site est-il exposé publiquement ? · [ ] Protection d'accès (Vercel, SSO, IP) en place ? |
+| SEC-02 | Autorisation des fonctions serveur | Toutes les server functions utilisent la clé **`service_role`** (contourne RLS) et sont appelables par quiconque atteint le site | [ ] Lecture/écriture/suppression possibles sans authentification — **risque critique** |
+| SEC-03 | Données personnelles (RGPD) | Locataires : nom, téléphone, e-mail, date d'entrée, membres du foyer, dates de naissance (import ISIS) ; transmis dans les mails aux entreprises | [ ] Base légale, minimisation, durée de conservation, registre |
+| SEC-04 | Pièces jointes de clôture | Bucket Storage **public** `kanban-clotures` (URL publique) | [ ] Factures/PV accessibles sans contrôle |
+| SEC-05 | Captures d'écran des signalements | Peuvent contenir des données personnelles | [ ] Conservation / accès |
+| SEC-06 | Secrets | `service_role` uniquement côté serveur (`EXT_*`, `SUPABASE_SERVICE_ROLE_KEY`) ; clé publishable côté client | [ ] Aucun secret dans le bundle client · [ ] `.env` non versionné |
+| SEC-07 | Validation des entrées | Schémas `zod` sur les server functions | [ ] Couverture de toutes les fonctions |
+| SEC-08 | Appels externes | BAN, Photon, Google Fonts | [ ] Données d'adresse envoyées à des tiers (acceptable ?) |
+| QUA-01 | Encodage | Texte **double-encodé (mojibake « Ã© »)** dans `PspRevueAnciennes.tsx`, `PspCorrespondancesSection.tsx`, `suivi.rapprochement.ts` — visible à l'écran | [ ] Corriger en UTF-8 |
+| QUA-02 | Fonctionnalités inachevées | Analyse/Simulation PSP (simulation), Ancienne programmation (locale), certaines décisions de reports locales, enveloppes mock, liens Admin « Historique » / « Rapports » sans page dédiée | [ ] Signalées clairement à l'utilisateur ? |
+| QUA-03 | Tests | 3 fichiers de tests unitaires (`tests/adresses`, `psp-prep`, `patrimoine-home`) ; ~90 scripts de test archivés dans `scripts/archive/` | [ ] Couverture des moteurs critiques (import, états, rapprochement, stats) |
+| QUA-04 | Taille des fichiers | Plusieurs fichiers > 1 500 lignes (`dashboard-travaux.tsx` 2 787, `prep.supabase.functions.ts` 3 372, `KanbanDevisDialog.tsx` 2 028) | [ ] Maintenabilité |
+| QUA-05 | Lint | ESLint : 34 problèmes restants (dernier commit) | [ ] — |
+| QUA-06 | Accessibilité | Composants Radix (bonne base) | [ ] Contraste, navigation clavier, libellés des cartes |
+| QUA-07 | Performance | Lecture paginée par 1000, limites `limit(5000)` sur certaines lectures | [ ] Troncature silencieuse au-delà de 5 000 lignes (`getAdressesGeo`) |
+| EXP-01 | Déploiement | `main` → Vercel automatiquement ; config Railway résiduelle | [ ] Un seul hébergeur de référence |
+| EXP-02 | Scripts d'exploitation | `scripts/` : backup, backfills, rapports, régénération des types, audit de schéma | [ ] Documentés, idempotents |
+
+---
+
+## 15. Journal d'audit
+
+| Date | ID | Constat | Gravité (Bloquant / Majeur / Mineur) | Action / responsable | Statut |
+| --- | --- | --- | --- | --- | --- |
+| | | | | | |
+
+---
+
+## 16. Annexe — fonctions serveur (server functions)
+
+| Fichier | Fonctions |
+| --- | --- |
+| `lib/isis/functions.ts` | `getPatrimoine`, `getVilles`, `getAdresses`, `getOccupants`, `getTravaux`, `getCcParTranche`, `getTranchesEtiquettes`, `updateTrancheEtiquette`, `importIsisBatch`, `finalizeIsisImport` |
+| `lib/geo/functions.ts` | `getAdressesGeo`, `getVillesGeo`, `geocodeAdresses` |
+| `lib/fournisseurs/functions.ts` | `getFournisseursList`, `getFournisseurDetail`, `getFournisseursPourCommandes`, `createFournisseur`, `creerFournisseurDepuisRef`, `updateFournisseur`, `saveActivitesManuelles`, `getFournisseurFavoris`, `toggleFournisseurFavori` |
+| `lib/travaux/functions.ts` | `createTravauxImport`, `importTravauxBatch`, `finalizeTravauxImport`, `failTravauxImport` |
+| `lib/travaux/dashboard.functions.ts` | `getTravauxDashboard`, `getTravauxStats`, `getTravauxImportDetails`, `checkTravauxLatestImport`, `getCommandeHistorique`, `getPspEnrichissementCommandes`, `updateCommandeTravaux`, `resolveHistoriqueTravaux`, `resoudreConflitsImport` |
+| `lib/psp/functions.ts` | `createPspImport`, `importPspBatch`, `finalizePspImport`, `failPspImport`, `savePspCommandAnalysis`, `savePspPatrimoineContext`, `savePspFeedback` |
+| `lib/psp/validation.functions.ts` | `getPspValidationApercu`, `getPspValidationDetail`, `getPspDecision`, `savePspDecision`, `resoudreDecisionPsp` |
+| `lib/psp/prep.data.functions.ts` | `getPspReferencePatrimoine`, `getPspChargesClientele`, `getPspFichiers2026`, `getSousSecteursConnus` |
+| `lib/psp/prep.supabase.functions.ts` | Programmation : `getPspBrouillon`, `createPspProgrammation`, `getPspEnveloppes`, `savePspEnveloppes` · Opérations : `createPspLigne`, `updatePspLigne`, `deletePspLigne`, `createPspOperationComplete`, `updatePspOperationComplete`, `createPspOperationHorsPsp`, `updatePspLigneStatutPriorite`, `updatePspLigneEtatPilotage`, `getPspLignesHistorique`, `createPspPerimetres`, `getPspPerimetres` · Devis : `createPspDevis`, `updatePspDevis`, `deletePspDevis`, `enregistrerRelanceDevis`, `getPspEntreprisesSuggestions`, `rechercherFournisseursDevis` · Reports/décisions : `createPspReport`, `saveDecisionPsp`, `getPspRevueAnciennes` · Suivi : `getPspSuiviAnnuel`, `getPspSuiviOperations`, `getPspSuiviOperation`, `getPspCorrespondances`, `getPspCommandesARapprocher`, `createPspCommandLink`, `deletePspCommandLink`, `rechercherCommandes`, `rechercherOperationsPourCommande` · Recherche patrimoine : `rechercherTranches`, `rechercherRuesTranche`, `rechercherNumerosRue`, `rechercherLotsAdresse`, `rechercherLotsV7`, `rechercherPatrimoineGlobal`, `getLotsParRefsEr` · Référentiels : `getCorpsEtats`, `savePspCorpsEtat`, `savePspChargeClientele` |
+| `lib/psp/devis.lots.functions.ts` | `getLotsPourDevis` |
+| `lib/psp/mail.functions.ts` | `getMailModeles`, `saveMailModele` |
+| `lib/kanban/functions.ts` | `getKanbanCommandesPassees`, `creerCommandePassee`, `supprimerCommandePassee`, `marquerEcartCommandePassee`, `confronterKanbanCommandesPassees`, `getKanbanClotures`, `declarerTerminee`, `retirerCloture`, `ajouterFichierCloture`, `supprimerFichierCloture`, `getUrlFichierCloture` |
+| `lib/bugs/reports.functions.ts` | `creerBugReport`, `getBugReports`, `resoudreBugReport`, `supprimerBugReport` |
+
+> Chaque fonction de cette annexe est un point d'entrée HTTP du serveur : pour l'audit sécurité, vérifier pour chacune l'authentification, la validation des entrées et l'effet en base (lecture / écriture / suppression).

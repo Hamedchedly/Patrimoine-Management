@@ -392,11 +392,11 @@ BAN (data.gouv) puis Photon ; requête assainie (début alphanumérique) ; la vi
 | SEC-06 | Secrets | `service_role` uniquement côté serveur (`EXT_*`, `SUPABASE_SERVICE_ROLE_KEY`) ; clé publishable côté client | [ ] Aucun secret dans le bundle client · [ ] `.env` non versionné |
 | SEC-07 | Validation des entrées | Schémas `zod` sur les server functions | [ ] Couverture de toutes les fonctions |
 | SEC-08 | Appels externes | BAN, Photon, Google Fonts | [ ] Données d'adresse envoyées à des tiers (acceptable ?) |
-| QUA-01 | Encodage | Texte **double-encodé (mojibake « Ã© »)** dans `PspRevueAnciennes.tsx`, `PspCorrespondancesSection.tsx`, `suivi.rapprochement.ts` — visible à l'écran | [ ] Corriger en UTF-8 |
+| QUA-01 | Encodage | **Corrigé le 2026-12-16.** Texte double-encodé (mojibake « Ã© ») dans `PspRevueAnciennes.tsx`, `PspCorrespondancesSection.tsx`, `suivi.rapprochement.ts` — visible à l'écran | [ ] Corriger en UTF-8 |
 | QUA-02 | Fonctionnalités inachevées | Analyse/Simulation PSP (simulation), Ancienne programmation (locale), certaines décisions de reports locales, enveloppes mock, liens Admin « Historique » / « Rapports » sans page dédiée | [ ] Signalées clairement à l'utilisateur ? |
-| QUA-03 | Tests | 3 fichiers de tests unitaires (`tests/adresses`, `psp-prep`, `patrimoine-home`) ; ~90 scripts de test archivés dans `scripts/archive/` | [ ] Couverture des moteurs critiques (import, états, rapprochement, stats) |
+| QUA-03 | Tests | 4 fichiers de tests unitaires (`tests/adresses`, `psp-prep`, `patrimoine-home`, `suivi-rapprochement`) ; ~90 scripts de test archivés dans `scripts/archive/` | [ ] Couverture des moteurs critiques (import, états, rapprochement, stats) |
 | QUA-04 | Taille des fichiers | Plusieurs fichiers > 1 500 lignes (`dashboard-travaux.tsx` 2 787, `prep.supabase.functions.ts` 3 372, `KanbanDevisDialog.tsx` 2 028) | [ ] Maintenabilité |
-| QUA-05 | Lint | ESLint : 34 problèmes restants (dernier commit) | [ ] — |
+| QUA-05 | Lint | ESLint : 0 erreur, 30 avertissements (vérifié le 2026-12-16) | [ ] — |
 | QUA-06 | Accessibilité | Composants Radix (bonne base) | [ ] Contraste, navigation clavier, libellés des cartes |
 | QUA-07 | Performance | Lecture paginée par 1000, limites `limit(5000)` sur certaines lectures | [ ] Troncature silencieuse au-delà de 5 000 lignes (`getAdressesGeo`) |
 | EXP-01 | Déploiement | `main` → Vercel automatiquement ; config Railway résiduelle | [ ] Un seul hébergeur de référence |
@@ -408,7 +408,16 @@ BAN (data.gouv) puis Photon ; requête assainie (début alphanumérique) ; la vi
 
 | Date | ID | Constat | Gravité (Bloquant / Majeur / Mineur) | Action / responsable | Statut |
 | --- | --- | --- | --- | --- | --- |
-| | | | | | |
+| 2026-12-16 | QUA-01 | Mojibake corrigé dans `PspRevueAnciennes.tsx`, `PspCorrespondancesSection.tsx` et `suivi.rapprochement.ts` (aucun « Ã » restant dans `src/`) | Majeur | Corrigé (branche `claude/great-hypatia-7yf2ym`) | Fait |
+| 2026-12-16 | SUI-* | **Bug fonctionnel lié au mojibake** : le moteur de rapprochement produisait des conflits mal encodés (« TR diffÃ©rente », « dÃ©jÃ  liÃ©e »…). `PspCorrespondanceCommandeDialog.tsx` les cherche en UTF-8 correct, donc les conflits bloquants (TR différente, corps d'état, descriptif, écart de montant > 30 %, commande déjà liée) n'étaient pas reconnus comme bloquants dans cette boîte de dialogue | Majeur | Corrigé + test de non-régression `tests/suivi-rapprochement.test.ts` | Fait |
+| 2026-12-16 | QUA-03 | Tests : 8/8 passent (`npm test`), dont le nouveau test du moteur de rapprochement | — | — | OK |
+| 2026-12-16 | QUA-05 | ESLint : 0 erreur, 30 avertissements · TypeScript `tsc --noEmit` : 0 erreur · `npm run build` : OK | Mineur | Traiter les 30 avertissements | Ouvert |
+| 2026-12-16 | SEC-02 | 126 `createServerFn` et aucun middleware d'authentification sur les fonctions de `src/lib` : toutes appelables sans être connecté, avec la clé `service_role` | Bloquant | Ajouter une authentification (Supabase Auth ou protection d'accès Vercel) et un contrôle par fonction | Ouvert |
+| 2026-12-16 | SEC-06 | `.env` ignoré par git (seul `.env.example` versionné). Bundle client : aucune clé `service_role`, seul le **nom** de variable `EXT_SUPABASE_SERVICE_ROLE_KEY` apparaît dans un message d'erreur du dashboard | Mineur | — | OK |
+| 2026-12-16 | SEC-04 | Le bucket `kanban-clotures` est déclaré public dans `20260908_kanban_cloture.sql` | Majeur | Passer le bucket en privé et servir des URL signées (`getUrlFichierCloture`) | Ouvert |
+| 2026-12-16 | DB-* | 15 tables/vues lues par le code ne sont créées par aucune migration : `adresses_geo`, `imports`, `lots`, `occupants`, `psp_command_analysis`, `psp_command_links`, `psp_decisions`, `psp_feedback`, `psp_import_rows`, `psp_imports`, `psp_patrimoine_context`, `psp_rules`, `tranches`, `travaux`, `v_travaux_commandes_enrichies` | Majeur | Exporter le schéma de production (`supabase db dump --schema-only`) en migration de base | Ouvert |
+| 2026-12-16 | QUA-07 | `getAdressesGeo` (`lib/geo/functions.ts:12`) tronque à 5 000 lignes sans avertissement | Mineur | Paginer comme les autres lectures | Ouvert |
+| 2026-12-16 | EXP-01 | `railway.json` et `Procfile` toujours présents alors que le déploiement de référence est Vercel | Mineur | Supprimer si Railway n'est plus utilisé | Ouvert |
 
 ---
 

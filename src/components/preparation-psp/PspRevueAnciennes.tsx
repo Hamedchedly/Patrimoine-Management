@@ -1,15 +1,15 @@
 /**
- * V8.9.1 â€” REVUE DES ANCIENNES PROGRAMMATIONS (lecture seule).
+ * V8.9.1 — REVUE DES ANCIENNES PROGRAMMATIONS (lecture seule).
  *
- * Source de vÃ©ritÃ© : `psp_lignes.programme` (multi-annÃ©es) â€” une entrÃ©e par
- * couple (opÃ©ration, annÃ©e < rÃ©fÃ©rence rÃ©ellement programmÃ©e). Aucune Ã©criture,
- * aucun mock, aucune donnÃ©e inventÃ©e : une ligne sans clÃ© historique n'apparaÃ®t
- * pas ; un devis/une commande seule ne crÃ©ent pas d'entrÃ©e.
+ * Source de vérité : `psp_lignes.programme` (multi-années) — une entrée par
+ * couple (opération, année < référence réellement programmée). Aucune écriture,
+ * aucun mock, aucune donnée inventée : une ligne sans clé historique n'apparaît
+ * pas ; un devis/une commande seule ne créent pas d'entrée.
  *
  * Badges :
- *  Â· Â« Sans commande Â» â€” aucune commande liÃ©e (psp_command_links vide) ;
- *  Â· Â« En cours Â» / Â« TerminÃ©e Â» / Â« Ã€ vÃ©rifier Â» â€” dÃ©rivÃ©s de l'Ã©tat rÃ©el
- *    de la commande liÃ©e (travaux_commandes, READ-ONLY).
+ *  · « Sans commande » — aucune commande liée (psp_command_links vide) ;
+ *  · « En cours » / « Terminée » / « À vérifier » — dérivés de l'état réel
+ *    de la commande liée (travaux_commandes, READ-ONLY).
  */
 import { useMemo, useState } from "react";
 import { Archive, Info } from "lucide-react";
@@ -88,9 +88,9 @@ export default function PspRevueAnciennes({
       <CardHeader className="pb-2">
         <CardTitle className="flex items-center gap-2 text-sm font-semibold">
           <Archive className="size-4 text-muted-foreground" />
-          Anciennes programmations rÃ©ellement conservÃ©es
+          Anciennes programmations réellement conservées
           <span className="ml-auto text-[10px] font-black uppercase tracking-widest text-muted-foreground">
-            source : psp_lignes.programme (annÃ©es &lt; {anneeReference})
+            source : psp_lignes.programme (années &lt; {anneeReference})
           </span>
         </CardTitle>
       </CardHeader>
@@ -98,8 +98,8 @@ export default function PspRevueAnciennes({
         {entrees.length === 0 ? (
           <p className="flex items-center gap-1.5 rounded-lg border border-dashed px-3 py-4 text-xs text-muted-foreground">
             <Info className="size-3.5" />
-            Aucune ancienne programmation rÃ©ellement conservÃ©e dans psp_lignes.programme pour
-            cette annÃ©e de rÃ©fÃ©rence. Aucune donnÃ©e n'est reconstituÃ©e.
+            Aucune ancienne programmation réellement conservée dans psp_lignes.programme pour cette
+            année de référence. Aucune donnée n'est reconstituée.
           </p>
         ) : (
           <>
@@ -137,7 +137,7 @@ export default function PspRevueAnciennes({
                 }
                 className="h-7 rounded-md border bg-card px-2 text-[11px] focus:outline-none"
               >
-                <option value="toutes">Toutes annÃ©es</option>
+                <option value="toutes">Toutes années</option>
                 {annees.map((a) => (
                   <option key={a} value={String(a)}>
                     {a}
@@ -153,12 +153,12 @@ export default function PspRevueAnciennes({
                     <TableHead>TR</TableHead>
                     <TableHead>Adresse</TableHead>
                     <TableHead>Descriptif</TableHead>
-                    <TableHead>Corps d'Ã©tat</TableHead>
-                    <TableHead className="text-right">AnnÃ©e</TableHead>
-                    <TableHead className="text-right">Montant programmÃ©</TableHead>
+                    <TableHead>Corps d'état</TableHead>
+                    <TableHead className="text-right">Année</TableHead>
+                    <TableHead className="text-right">Montant programmé</TableHead>
                     <TableHead>Origine</TableHead>
                     <TableHead>Commande</TableHead>
-                    <TableHead>Ã‰tat</TableHead>
+                    <TableHead>État</TableHead>
                     <TableHead>Consultation / Devis</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -166,9 +166,9 @@ export default function PspRevueAnciennes({
                   {visibles.map((e, i) => (
                     <TableRow key={`${e.pspLigneId}-${e.annee}-${i}`}>
                       <TableCell className="font-mono text-xs font-bold">{e.tranche}</TableCell>
-                      <TableCell className="text-[11px]">{e.adresse ?? "â€”"}</TableCell>
-                      <TableCell className="text-[11px]">{e.nature ?? "â€”"}</TableCell>
-                      <TableCell className="text-[11px]">{e.corps_etat ?? "â€”"}</TableCell>
+                      <TableCell className="text-[11px]">{e.adresse ?? "—"}</TableCell>
+                      <TableCell className="text-[11px]">{e.nature ?? "—"}</TableCell>
+                      <TableCell className="text-[11px]">{e.corps_etat ?? "—"}</TableCell>
                       <TableCell className="text-right text-xs font-bold">{e.annee}</TableCell>
                       <TableCell className="text-right tabnum text-xs">
                         {money0(e.montant)}
@@ -210,7 +210,7 @@ export default function PspRevueAnciennes({
                             <ul className="space-y-0.5">
                               {e.devis.map((d, j) => (
                                 <li key={j} className="flex items-center gap-1">
-                                  <span className="text-[10px]">{d.entreprise ?? "â€”"}</span>
+                                  <span className="text-[10px]">{d.entreprise ?? "—"}</span>
                                   <Badge variant="outline" className="text-[9px]">
                                     {d.statut}
                                   </Badge>
@@ -233,7 +233,7 @@ export default function PspRevueAnciennes({
                         colSpan={10}
                         className="py-4 text-center text-xs text-muted-foreground"
                       >
-                        Aucune entrÃ©e pour ces filtres.
+                        Aucune entrée pour ces filtres.
                       </TableCell>
                     </TableRow>
                   ) : null}
@@ -241,10 +241,9 @@ export default function PspRevueAnciennes({
               </Table>
             </div>
             <p className="mt-1.5 text-[10px] text-muted-foreground">
-              {visibles.length} entrÃ©e(s) affichÃ©e(s) sur {entrees.length} â€” une entrÃ©e par
-              couple (opÃ©ration, annÃ©e &lt; {anneeReference} rÃ©ellement programmÃ©e). Ã‰tats
-              dÃ©rivÃ©s de la commande liÃ©e ; Â« Sans commande Â» = aucune commande liÃ©e
-              (psp_command_links).
+              {visibles.length} entrée(s) affichée(s) sur {entrees.length} — une entrée par couple
+              (opération, année &lt; {anneeReference} réellement programmée). États dérivés de la
+              commande liée ; « Sans commande » = aucune commande liée (psp_command_links).
             </p>
           </>
         )}

@@ -1,10 +1,10 @@
 /**
- * V8.5.3 â€” REVUE DES CORRESPONDANCES COMMANDES (avec validation manuelle).
+ * V8.5.3 — REVUE DES CORRESPONDANCES COMMANDES (avec validation manuelle).
  *
  * Affiche les propositions du moteur V8.5.1 et permet de RATTACHER MANUELLEMENT
- * une commande Ã  l'opÃ©ration (via createPspCommandLink / deletePspCommandLink).
- * Le moteur ne rattache jamais automatiquement. Les tables d'import/exÃ©cution
- * restent INTANGIBLES â€” seul psp_command_links est Ã©crit par ce workflow.
+ * une commande à l'opération (via createPspCommandLink / deletePspCommandLink).
+ * Le moteur ne rattache jamais automatiquement. Les tables d'import/exécution
+ * restent INTANGIBLES — seul psp_command_links est écrit par ce workflow.
  */
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -31,15 +31,15 @@ import {
 import { deriverExerciceCorrespondance } from "@/lib/psp/suivi.rapprochement";
 
 const fmtMontant = (v: number | null | undefined): string => {
-  if (v == null) return "â€”";
+  if (v == null) return "—";
   return new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(v);
 };
 
 const NIVEAU_LABEL: Record<string, string> = {
   AUTO: "Correspondance forte",
-  A_CONFIRMER: "Ã€ confirmer",
+  A_CONFIRMER: "À confirmer",
   MANUEL: "Correspondance faible",
-  NON_RAPPROCHE: "Non rapprochÃ©e",
+  NON_RAPPROCHE: "Non rapprochée",
 };
 
 type CommandeRevue = {
@@ -71,16 +71,16 @@ type PropositionRevue = {
   commande: CommandeRevue | null;
 };
 
-/** Conflits bloquants identifiÃ©s par V8.5.1 (rattachement manuel restÃ© possible). */
+/** Conflits bloquants identifiés par V8.5.1 (rattachement manuel resté possible). */
 const estConflitBloquant = (p: PropositionRevue): string[] =>
   (p.conflits ?? []).filter(
     (c) =>
-      c.includes("TR diffÃ©rente") ||
-      c.includes("Corps d'Ã©tat diffÃ©rent") ||
-      c.includes("Descriptif diffÃ©rent") ||
+      c.includes("TR différente") ||
+      c.includes("Corps d'état différent") ||
+      c.includes("Descriptif différent") ||
       c.includes("Entreprise explicitement") ||
-      c.includes("DiffÃ©rence de montant > 30 %") ||
-      c.includes("dÃ©jÃ  liÃ©e"),
+      c.includes("Différence de montant > 30 %") ||
+      c.includes("déjà liée"),
   );
 
 export default function PspCorrespondancesSection({
@@ -134,7 +134,7 @@ export default function PspCorrespondancesSection({
       setARattacher(null);
       await rafraichir();
     } catch (e) {
-      setErreur(`Le rattachement n'a pas pu Ãªtre enregistrÃ©. ${(e as Error)?.message ?? ""}`);
+      setErreur(`Le rattachement n'a pas pu être enregistré. ${(e as Error)?.message ?? ""}`);
     } finally {
       setBusy(false);
     }
@@ -150,7 +150,7 @@ export default function PspCorrespondancesSection({
       await rafraichir();
     } catch (e) {
       setErreur(
-        `Le retrait du rattachement n'a pas pu Ãªtre enregistrÃ©. ${(e as Error)?.message ?? ""}`,
+        `Le retrait du rattachement n'a pas pu être enregistré. ${(e as Error)?.message ?? ""}`,
       );
     } finally {
       setBusy(false);
@@ -159,7 +159,7 @@ export default function PspCorrespondancesSection({
 
   if (isLoading)
     return (
-      <p className="text-[11px] text-muted-foreground">Analyse des correspondances commandesâ€¦</p>
+      <p className="text-[11px] text-muted-foreground">Analyse des correspondances commandes…</p>
     );
 
   if (propositions.length === 0) {
@@ -186,27 +186,27 @@ export default function PspCorrespondancesSection({
             className={`rounded border px-2 py-1.5 text-[11px] ${historique ? "border-dashed opacity-80" : ""}`}
           >
             <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
-              <span className="font-bold">Commande {cmd.numero_commande ?? "â€”"}</span>
+              <span className="font-bold">Commande {cmd.numero_commande ?? "—"}</span>
               <Badge variant={p.dejaLie ? "default" : "outline"}>
-                {p.dejaLie ? "RapprochÃ©e" : (NIVEAU_LABEL[p.niveau] ?? p.niveau)}
+                {p.dejaLie ? "Rapprochée" : (NIVEAU_LABEL[p.niveau] ?? p.niveau)}
               </Badge>
               <span className="text-muted-foreground">Score : {p.score} %</span>
               {historique && <Badge variant="outline">{exercice.libelle}</Badge>}
               {!historique && <span className="text-muted-foreground">{exercice.libelle}</span>}
               {p.dejaLie && (
                 <span className="text-[10px] text-muted-foreground">
-                  <Link2 className="mr-1 inline size-3" /> MÃ©thode : {p.methodeLien ?? "manuel"} Â·{" "}
+                  <Link2 className="mr-1 inline size-3" /> Méthode : {p.methodeLien ?? "manuel"} ·{" "}
                   {p.statutLien ?? ""}
                 </span>
               )}
             </div>
             <div className="mt-1 grid grid-cols-2 gap-x-3 gap-y-0.5 text-[10px] text-muted-foreground sm:grid-cols-3">
-              <span>{cmd.tranche_code ?? "TR â€”"}</span>
-              <span>{cmd.adresse ?? "Adresse â€”"}</span>
-              <span>{cmd.corps_etat ?? "Corps d'Ã©tat â€”"}</span>
-              <span>{cmd.fournisseur ?? cmd.numero_fournisseur ?? "Entreprise â€”"}</span>
-              <span>CommandÃ© : {fmtMontant(cmd.budget)}</span>
-              <span>{cmd.descriptif ?? "Descriptif â€”"}</span>
+              <span>{cmd.tranche_code ?? "TR —"}</span>
+              <span>{cmd.adresse ?? "Adresse —"}</span>
+              <span>{cmd.corps_etat ?? "Corps d'état —"}</span>
+              <span>{cmd.fournisseur ?? cmd.numero_fournisseur ?? "Entreprise —"}</span>
+              <span>Commandé : {fmtMontant(cmd.budget)}</span>
+              <span>{cmd.descriptif ?? "Descriptif —"}</span>
             </div>
             <details className="mt-1">
               <summary className="cursor-pointer text-[10px] text-muted-foreground">
@@ -215,7 +215,7 @@ export default function PspCorrespondancesSection({
               <ul className="mt-1 space-y-0.5 text-[10px]">
                 {p.raisons?.map((r) => (
                   <li key={r} className="text-emerald-700">
-                    âœ“ {r}
+                    ✓ {r}
                   </li>
                 ))}
                 {p.conflits?.map((c) => (
@@ -225,8 +225,8 @@ export default function PspCorrespondancesSection({
                 ))}
                 {p.criteres && (
                   <li className="text-muted-foreground">
-                    AnnÃ©e :{" "}
-                    {p.criteres["annee"] === "inconnu" ? "non comparable" : p.criteres["annee"]} Â·
+                    Année :{" "}
+                    {p.criteres["annee"] === "inconnu" ? "non comparable" : p.criteres["annee"]} ·
                     Montant :{" "}
                     {p.criteres["montant"] === "inconnu" ? "non comparable" : p.criteres["montant"]}
                   </li>
@@ -235,8 +235,8 @@ export default function PspCorrespondancesSection({
             </details>
             {p.candidatsAlternatifs && p.candidatsAlternatifs.length > 0 && (
               <p className="mt-1 text-[10px] font-semibold text-amber-700">
-                Plusieurs correspondances possibles â€” Ã confirmer :{" "}
-                {p.candidatsAlternatifs.map((c) => `CMD (${c.score} %)`).join(" Â· ")}
+                Plusieurs correspondances possibles — à confirmer :{" "}
+                {p.candidatsAlternatifs.map((c) => `CMD (${c.score} %)`).join(" · ")}
               </p>
             )}
             <div className="mt-1 flex flex-wrap items-center gap-2">
@@ -264,8 +264,8 @@ export default function PspCorrespondancesSection({
               <span className="flex items-center gap-1 text-[10px] text-muted-foreground">
                 <FileSearch className="size-3" />
                 {p.dejaLie
-                  ? "RapprochÃ©e manuellement"
-                  : "Le score est une aide â€” la dÃ©cision reste Ã  l'utilisateur."}
+                  ? "Rapprochée manuellement"
+                  : "Le score est une aide — la décision reste à l'utilisateur."}
               </span>
             </div>
           </div>
@@ -276,34 +276,34 @@ export default function PspCorrespondancesSection({
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              Rattacher la commande {aRattacher?.commande?.numero_commande ?? ""} Ã l'opÃ©ration ?
+              Rattacher la commande {aRattacher?.commande?.numero_commande ?? ""} à l'opération ?
             </AlertDialogTitle>
             <AlertDialogDescription>
               {aRattacher && (
                 <div className="space-y-1 text-[11px]">
                   <p>
-                    Commande : {aRattacher.commande?.fournisseur ?? "â€”"} Â· CommandÃ© :{" "}
+                    Commande : {aRattacher.commande?.fournisseur ?? "—"} · Commandé :{" "}
                     {fmtMontant(aRattacher.commande?.budget)}
                   </p>
                   <p>
-                    Exercice : {aRattacher.commande?.annee_exercice ?? "â€”"} Â· Score :{" "}
+                    Exercice : {aRattacher.commande?.annee_exercice ?? "—"} · Score :{" "}
                     {aRattacher.score} %
                   </p>
                   {estConflitBloquant(aRattacher).length > 0 && (
                     <p className="font-semibold text-amber-700">
-                      Des incohÃ©rences ont Ã©tÃ© dÃ©tectÃ©es (TR, corps d'Ã©tat, montant,
-                      entreprise, etc.). Vous Ãªtes sur le point de crÃ©er un rattachement manuel
-                      malgrÃ© ces diffÃ©rences.
+                      Des incohérences ont été détectées (TR, corps d'état, montant, entreprise,
+                      etc.). Vous êtes sur le point de créer un rattachement manuel malgré ces
+                      différences.
                     </p>
                   )}
                   {aRattacher.niveau === "A_CONFIRMER" && (
                     <p className="font-semibold text-amber-700">
-                      Cette correspondance prÃ©sente des Ã©lÃ©ments ambigus. VÃ©rifiez les
-                      informations avant de rattacher.
+                      Cette correspondance présente des éléments ambigus. Vérifiez les informations
+                      avant de rattacher.
                     </p>
                   )}
                   <p className="text-muted-foreground">
-                    Seul un lien psp_command_links est crÃ©Ã©. La commande importÃ©e reste intacte.
+                    Seul un lien psp_command_links est créé. La commande importée reste intacte.
                   </p>
                 </div>
               )}
@@ -312,7 +312,7 @@ export default function PspCorrespondancesSection({
           <AlertDialogFooter>
             <AlertDialogCancel disabled={busy}>Annuler</AlertDialogCancel>
             <AlertDialogAction disabled={busy} onClick={confirmerRattachement}>
-              {busy ? "Enregistrementâ€¦" : "Confirmer le rattachement"}
+              {busy ? "Enregistrement…" : "Confirmer le rattachement"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -323,14 +323,14 @@ export default function PspCorrespondancesSection({
           <AlertDialogHeader>
             <AlertDialogTitle>Retirer le rattachement de la commande ?</AlertDialogTitle>
             <AlertDialogDescription>
-              Cette action supprime uniquement le lien entre cette commande et cette opÃ©ration. La
-              commande importÃ©e, les imports et l'historique restent intacts.
+              Cette action supprime uniquement le lien entre cette commande et cette opération. La
+              commande importée, les imports et l'historique restent intacts.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={busy}>Annuler</AlertDialogCancel>
             <AlertDialogAction disabled={busy} onClick={confirmerRetrait}>
-              {busy ? "Enregistrementâ€¦" : "Retirer le rattachement"}
+              {busy ? "Enregistrement…" : "Retirer le rattachement"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

@@ -1,27 +1,27 @@
 /**
- * V8.5.1 Ã¢â‚¬â€ MOTEUR DE DÃƒâ€°TECTION DE CORRESPONDANCES (pur, rÃƒÂ©versible).
+ * V8.5.1 — MOTEUR DE DÉTECTION DE CORRESPONDANCES (pur, réversible).
  *
- * RÃƒÂ©pond Ãƒ  : Ã‚Â« Cette commande importÃƒÂ©e correspond-elle probablement Ãƒ  cette
- * opÃƒÂ©ration existante ? Ã‚Â» Ã¢â‚¬â€ SANS crÃƒÂ©er de lien, SANS modifier de donnÃƒÂ©es.
+ * Répond à : « Cette commande importée correspond-elle probablement à cette
+ * opération existante ? » — SANS créer de lien, SANS modifier de données.
  *
- * RÃƒÂ¨gles absolues :
- *  Ã‚Â· aucune ÃƒÂ©criture (ni psp_command_links, ni psp_lignes, ni travaux_commandes) ;
- *  Ã‚Â· identitÃƒÂ© opÃƒÂ©ration = psp_lignes.id, identitÃƒÂ© commande = travaux_commandes.id ;
- *  Ã‚Â· JAMAIS TR+C comme identitÃƒÂ© (deux opÃƒÂ©rations peuvent partager TR+C) ;
- *  Ã‚Â· un champ absent n'est pas une diffÃƒÂ©rence ;
- *  Ã‚Â· une diffÃƒÂ©rence de montant > 30 % interdit AUTO ;
- *  Ã‚Â· ambiguÃƒÂ¯tÃƒÂ© (ÃƒÂ©cart < SEUIL_ECART_AMBIGUITE) Ã¢â€ â€™ A_CONFIRMER.
+ * Règles absolues :
+ *  · aucune écriture (ni psp_command_links, ni psp_lignes, ni travaux_commandes) ;
+ *  · identité opération = psp_lignes.id, identité commande = travaux_commandes.id ;
+ *  · JAMAIS TR+C comme identité (deux opérations peuvent partager TR+C) ;
+ *  · un champ absent n'est pas une différence ;
+ *  · une différence de montant > 30 % interdit AUTO ;
+ *  · ambiguïté (écart < SEUIL_ECART_AMBIGUITE) → A_CONFIRMER.
  *
- * Sources de vÃƒÂ©ritÃƒÂ© : patrimoine (tranches/lots/CC) Ã‚Â· programmation (psp_lignes,
- * psp_ligne_patrimoine) Ã‚Â· consultation (psp_devis) Ã‚Â· commandes/exÃƒÂ©cution
- * (travaux_commandes + imports) Ã‚Â· rapprochement (psp_command_links).
+ * Sources de vérité : patrimoine (tranches/lots/CC) · programmation (psp_lignes,
+ * psp_ligne_patrimoine) · consultation (psp_devis) · commandes/exécution
+ * (travaux_commandes + imports) · rapprochement (psp_command_links).
  */
 import { normaliserTexte } from "./suivi.foundation.ts";
 import { rueDe } from "../adresses.ts";
 
-// Ã¢â€â‚¬Ã¢â€â‚¬ Types d'entrÃƒÂ©e (structures STRUCTURELLES Ã¢â‚¬â€ alignÃƒÂ©es sur le schÃƒÂ©ma rÃƒÂ©el) Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
+// ── Types d'entrée (structures STRUCTURELLES — alignées sur le schéma réel) ────
 
-/** Ligne PSP (`psp_lignes`) Ã¢â‚¬â€ champs utilisÃƒÂ©s par le moteur. */
+/** Ligne PSP (`psp_lignes`) — champs utilisés par le moteur. */
 export interface OperationRapprochement {
   id: string;
   tranche_code: string;
@@ -30,11 +30,11 @@ export interface OperationRapprochement {
   nature_travaux: string | null;
   ligne_budget: string | null;
   origine: string;
-  /** Montant total programmÃƒÂ© (somme des annÃƒÂ©es) Ã¢â‚¬â€ peut ÃƒÂªtre 0/absent. */
+  /** Montant total programmé (somme des années) — peut être 0/absent. */
   montant_total: number | null;
-  /** PÃƒÂ©rimÃƒÂ¨tres patrimoine (`psp_ligne_patrimoine`). */
+  /** Périmètres patrimoine (`psp_ligne_patrimoine`). */
   perimetres: PerimetreRapprochement[];
-  /** Entreprises consultÃƒÂ©es via devis (fournisseur_id, nom). */
+  /** Entreprises consultées via devis (fournisseur_id, nom). */
   entreprises_consultees: { fournisseur_id: string | null; entreprise: string | null }[];
 }
 
@@ -46,7 +46,7 @@ export interface PerimetreRapprochement {
   lot_id: string | null;
 }
 
-/** Commande importÃƒÂ©e (`travaux_commandes`) Ã¢â‚¬â€ lecture seule. */
+/** Commande importée (`travaux_commandes`) — lecture seule. */
 export interface CommandeRapprochement {
   id: string;
   numero_commande: string | null;
@@ -61,7 +61,7 @@ export interface CommandeRapprochement {
   nature_analytique?: string | null;
 }
 
-/** Lien existant (`psp_command_links`) Ã¢â‚¬â€ lecture seule. */
+/** Lien existant (`psp_command_links`) — lecture seule. */
 export interface LienRapprochement {
   id: string;
   commande_id: string;
@@ -71,14 +71,14 @@ export interface LienRapprochement {
   statut: string | null;
 }
 
-/** RÃƒÂ©fÃƒÂ©rentiel fournisseurs + alias (lecture seule). */
+/** Référentiel fournisseurs + alias (lecture seule). */
 export interface FournisseurRapprochement {
   id: string;
   nom: string | null;
   aliases: string[];
 }
 
-// Ã¢â€â‚¬Ã¢â€â‚¬ Configuration centralisÃƒÂ©e (UNIQUE) Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
+// ── Configuration centralisée (UNIQUE) ────────────────────────────────────────
 
 export const POIDS_RAPPROCHEMENT = {
   tranche: 25,
@@ -95,13 +95,13 @@ export const SEUILS_RAPPROCHEMENT = {
   auto: 90,
   /** Score minimum pour A_CONFIRMER. */
   aConfirmer: 60,
-  /** Ãƒâ€°cart minimal entre 1er et 2e candidat pour ÃƒÂ©viter l'ambiguÃƒÂ¯tÃƒÂ©. */
+  /** Écart minimal entre 1er et 2e candidat pour éviter l'ambiguïté. */
   ecartAmbiguite: 10,
-  /** DiffÃƒÂ©rence relative de montant maximale autorisÃƒÂ©e pour AUTO. */
+  /** Différence relative de montant maximale autorisée pour AUTO. */
   montantEcartMax: 0.3,
 } as const;
 
-/** Termes gÃƒÂ©nÃƒÂ©riques ignorÃƒÂ©s dans la comparaison des descriptifs. */
+/** Termes génériques ignorés dans la comparaison des descriptifs. */
 export const TERMES_GENERIQUES_DESCRIPTIF = new Set([
   "travaux",
   "prestation",
@@ -127,7 +127,7 @@ export const TERMES_GENERIQUES_DESCRIPTIF = new Set([
   "aux",
 ]);
 
-// Ã¢â€â‚¬Ã¢â€â‚¬ RÃƒÂ©sultat Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
+// ── Résultat ──────────────────────────────────────────────────────────────────
 
 export type NiveauRapprochement = "AUTO" | "A_CONFIRMER" | "MANUEL" | "NON_RAPPROCHE";
 
@@ -150,34 +150,34 @@ export interface PropositionRapprochement {
   raisons: string[];
   conflits: string[];
   criteres: CriteresRapprochement;
-  /** Candidats alternatifs (id + score) si ambiguÃƒÂ¯tÃƒÂ©. */
+  /** Candidats alternatifs (id + score) si ambiguïté. */
   candidatsAlternatifs: { operationId: string; score: number }[];
-  /** DÃƒÂ©jÃƒ  liÃƒÂ© ? (commande dÃƒÂ©jÃƒ  rattachÃƒÂ©e Ãƒ  une opÃƒÂ©ration). */
+  /** Déjà lié ? (commande déjà rattachée à une opération). */
   dejaLie: boolean;
   operationLieeId: string | null;
   methodeLien: string | null;
   statutLien: string | null;
 }
 
-// Ã¢â€â‚¬Ã¢â€â‚¬ Normalisation (fonctions pures, testables) Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
+// ── Normalisation (fonctions pures, testables) ────────────────────────────────
 
-/** Normalise un numÃƒÂ©ro de commande (retire espaces/sÃƒÂ©parateurs). */
+/** Normalise un numéro de commande (retire espaces/séparateurs). */
 export const normaliserNumeroCommande = (v: string | null | undefined): string =>
   normaliserTexte(v).replace(/[^a-z0-9]/g, "");
 
-/** Normalise une tranche (TR1977 Ã¢â€ â€™ 1977, 1977 Ã¢â€ â€™ 1977). */
+/** Normalise une tranche (TR1977 → 1977, 1977 → 1977). */
 export const normaliserTranche = (v: string | null | undefined): string =>
   normaliserTexte(v)
     .replace(/^tr/, "")
     .replace(/[^a-z0-9]/g, "");
 
-/** Normalise un code ER (ER.123, ER 123, er-123 Ã¢â€ â€™ er123). */
+/** Normalise un code ER (ER.123, ER 123, er-123 → er123). */
 export const normaliserEr = (v: string | null | undefined): string =>
   normaliserTexte(v)
     .replace(/^er[.\s-]*/, "")
     .replace(/[^a-z0-9]/g, "");
 
-/** Normalise une adresse (espaces multiples, ponctuation lÃƒÂ©gÃƒÂ¨re). */
+/** Normalise une adresse (espaces multiples, ponctuation légère). */
 export const normaliserAdresse = (v: string | null | undefined): string =>
   normaliserTexte(v)
     .replace(/\s+/g, " ")
@@ -188,14 +188,14 @@ export const normaliserAdresse = (v: string | null | undefined): string =>
 export const normaliserEntreprise = (v: string | null | undefined): string =>
   normaliserTexte(v).replace(/\s+/g, " ").trim();
 
-/** Normalise un corps d'ÃƒÂ©tat (extrait le libellÃƒÂ© et normalise). */
+/** Normalise un corps d'état (extrait le libellé et normalise). */
 export const normaliserCorpsEtat = (v: string | null | undefined): string => {
   const brut = normaliserTexte(v).replace(/\s+/g, " ").trim();
-  // "(c) Isolation" Ã¢â€ â€™ "isolation"
+  // "(c) Isolation" → "isolation"
   return brut.replace(/^\([a-z0-9]+\)\s*/, "");
 };
 
-/** Tokenise un descriptif en termes significatifs (filtre les gÃƒÂ©nÃƒÂ©riques). */
+/** Tokenise un descriptif en termes significatifs (filtre les génériques). */
 export const tokensSignificatifs = (v: string | null | undefined): string[] => {
   const texte = normaliserTexte(v).replace(/\s+/g, " ");
   return texte
@@ -220,19 +220,19 @@ export const similariteDescriptif = (
   return union === 0 ? 0 : commun / union;
 };
 
-/** Comparaison relative de montants (null si un cÃƒÂ´tÃƒÂ© absent). */
+/** Comparaison relative de montants (null si un côté absent). */
 export const ecartRelatifMontant = (a: number | null, b: number | null): number | null => {
   if (a == null || b == null || a === 0) return null;
   return Math.abs(a - b) / Math.abs(a);
 };
 
-// Ã¢â€â‚¬Ã¢â€â‚¬ Matching entreprise (rÃƒÂ©utilise le rÃƒÂ©fÃƒÂ©rentiel existant) Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
+// ── Matching entreprise (réutilise le référentiel existant) ───────────────────
 
 type CorrespondanceEntreprise = "exacte" | "alias" | "similaire" | "absente";
 
 /**
- * Compare les entreprises consultÃƒÂ©es d'une opÃƒÂ©ration Ãƒ  une commande.
- * Sources : psp_devis (opÃƒÂ©ration) + fournisseurs/aliases (rÃƒÂ©fÃƒÂ©rentiel) +
+ * Compare les entreprises consultées d'une opération à une commande.
+ * Sources : psp_devis (opération) + fournisseurs/aliases (référentiel) +
  * travaux_commandes.fournisseur / numero_fournisseur (commande).
  */
 export const correspondanceEntreprise = (
@@ -241,7 +241,7 @@ export const correspondanceEntreprise = (
   fournisseurs: FournisseurRapprochement[],
 ): { type: CorrespondanceEntreprise; raison: string } => {
   if (operationEntreprises.length === 0)
-    return { type: "absente", raison: "Aucune entreprise consultÃƒÂ©e" };
+    return { type: "absente", raison: "Aucune entreprise consultée" };
   const fournisseurCommande = normaliserEntreprise(commande.fournisseur);
   const numeroFournisseur = normaliserEntreprise(commande.numero_fournisseur);
 
@@ -273,7 +273,7 @@ export const correspondanceEntreprise = (
   return { type: "similaire", raison: "Entreprise absente ou non comparable" };
 };
 
-// Ã¢â€â‚¬Ã¢â€â‚¬ Adresse / ER Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
+// ── Adresse / ER ──────────────────────────────────────────────────────────────
 
 type CorrespondanceAdresse = "er_exact" | "adresse_exacte" | "rue_seule" | "different" | "absente";
 
@@ -285,7 +285,7 @@ export const correspondanceAdresse = (
   const adr = normaliserAdresse(commandeAdresse);
   if (!adr) return { type: "absente", raison: "Adresse commande absente" };
 
-  // ER exact : un lot du pÃƒÂ©rimÃƒÂ¨tre dont le code ER apparaÃƒÂ®t dans l'adresse.
+  // ER exact : un lot du périmètre dont le code ER apparaît dans l'adresse.
   for (const p of perimetres) {
     if (p.niveau === "lot" && p.lot_id) {
       const codes = lotCodesParTranche[p.lot_id] ?? [];
@@ -298,13 +298,13 @@ export const correspondanceAdresse = (
     }
   }
 
-  // Adresse exacte (rue + numÃƒÂ©ro) si un pÃƒÂ©rimÃƒÂ¨tre porte une adresse.
+  // Adresse exacte (rue + numéro) si un périmètre porte une adresse.
   const adresseComplete = perimetres
     .map((p) => normaliserAdresse([p.numero, p.rue].filter(Boolean).join(" ")))
     .filter(Boolean);
   for (const a of adresseComplete) {
     if (a && (adr.includes(a) || a.includes(adr))) {
-      return { type: "adresse_exacte", raison: "Adresse identique (rue + numÃƒÂ©ro)" };
+      return { type: "adresse_exacte", raison: "Adresse identique (rue + numéro)" };
     }
   }
   // Rue seule
@@ -312,26 +312,26 @@ export const correspondanceAdresse = (
   for (const p of perimetres) {
     const r = normaliserAdresse(p.rue);
     if (r && (rueCommande.includes(r) || r.includes(rueCommande))) {
-      return { type: "rue_seule", raison: "Rue identique (pÃƒÂ©rimÃƒÂ¨tre rue/adresse)" };
+      return { type: "rue_seule", raison: "Rue identique (périmètre rue/adresse)" };
     }
   }
-  return { type: "different", raison: "Adresse diffÃƒÂ©rente" };
+  return { type: "different", raison: "Adresse différente" };
 };
 
-// Ã¢â€â‚¬Ã¢â€â‚¬ Moteur principal Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
+// ── Moteur principal ──────────────────────────────────────────────────────────
 
 export interface AnalyseRapprochementOptions {
   operation: OperationRapprochement;
   commandes: CommandeRapprochement[];
   liens: LienRapprochement[];
   fournisseurs: FournisseurRapprochement[];
-  /** lot_id Ã¢â€ â€™ codes ER (pour la correspondance ER). */
+  /** lot_id → codes ER (pour la correspondance ER). */
   lotCodesParTranche?: Record<string, string[]>;
 }
 
 /**
- * Propose les correspondances commande Ã¢â€ â€™ opÃƒÂ©ration (0..N).
- * Pure : aucune ÃƒÂ©criture. Produit des recommandations explicables.
+ * Propose les correspondances commande → opération (0..N).
+ * Pure : aucune écriture. Produit des recommandations explicables.
  */
 export const proposerRapprochements = (
   options: AnalyseRapprochementOptions,
@@ -350,7 +350,7 @@ export const proposerRapprochements = (
     if (proposition.niveau !== "NON_RAPPROCHE") propositions.push(proposition);
   }
 
-  // Tri par score dÃƒÂ©croissant, puis rÃƒÂ©solution de l'ambiguÃƒÂ¯tÃƒÂ©.
+  // Tri par score décroissant, puis résolution de l'ambiguïté.
   propositions.sort((a, b) => b.score - a.score);
   return propositions.map((p, i) => {
     const suivant = propositions[i + 1];
@@ -359,10 +359,7 @@ export const proposerRapprochements = (
       return {
         ...p,
         niveau: "A_CONFIRMER",
-        conflits: [
-          ...p.conflits,
-          "Plusieurs candidats proches Ã¢â‚¬â€ confirmation humaine requise",
-        ],
+        conflits: [...p.conflits, "Plusieurs candidats proches — confirmation humaine requise"],
         candidatsAlternatifs: [
           ...propositions.slice(i + 1).map((x) => ({ operationId: x.operationId, score: x.score })),
         ].slice(0, 2),
@@ -372,7 +369,7 @@ export const proposerRapprochements = (
   });
 };
 
-/** Ãƒâ€°value une seule paire opÃƒÂ©ration Ã¢â€ â€ commande. */
+/** Évalue une seule paire opération ↔ commande. */
 export const evaluerCorrespondance = (
   operation: OperationRapprochement,
   commande: CommandeRapprochement,
@@ -401,12 +398,12 @@ export const evaluerCorrespondance = (
     criteres.tranche = "exact";
   } else if (trOp && trCmd && trOp !== trCmd) {
     criteres.tranche = "different";
-    conflits.push("TR diffÃƒÂ©rente");
+    conflits.push("TR différente");
   } else {
     criteres.tranche = "inconnu";
   }
 
-  // Ã¢â€â‚¬Ã¢â€â‚¬ C. Adresse / ER Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
+  // ── C. Adresse / ER ─────────────────────────────────────────────────────────
   const adr = correspondanceAdresse(operation.perimetres, commande.adresse, lotCodesParTranche);
   if (adr.type === "er_exact") {
     score += POIDS_RAPPROCHEMENT.adresse;
@@ -426,21 +423,21 @@ export const evaluerCorrespondance = (
     criteres.adresse = "inconnu";
   }
 
-  // Ã¢â€â‚¬Ã¢â€â‚¬ D. Corps d'ÃƒÂ©tat Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
+  // ── D. Corps d'état ─────────────────────────────────────────────────────────
   const ceOp = normaliserCorpsEtat(operation.corps_etat);
   const ceCmd = normaliserCorpsEtat(commande.corps_etat);
   if (ceOp && ceCmd && (ceOp === ceCmd || ceOp.includes(ceCmd) || ceCmd.includes(ceOp))) {
     score += POIDS_RAPPROCHEMENT.corpsEtat;
-    raisons.push("Corps d'ÃƒÂ©tat identique");
+    raisons.push("Corps d'état identique");
     criteres.corpsEtat = "exact";
   } else if (ceOp && ceCmd && ceOp !== ceCmd) {
     criteres.corpsEtat = "different";
-    conflits.push("Corps d'ÃƒÂ©tat diffÃƒÂ©rent");
+    conflits.push("Corps d'état différent");
   } else {
     criteres.corpsEtat = "inconnu";
   }
 
-  // Ã¢â€â‚¬Ã¢â€â‚¬ F. Nature / descriptif Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
+  // ── F. Nature / descriptif ──────────────────────────────────────────────────
   const sim = similariteDescriptif(operation.nature_travaux, commande.descriptif);
   if (sim >= 0.6) {
     score += Math.round(POIDS_RAPPROCHEMENT.nature * sim);
@@ -454,12 +451,12 @@ export const evaluerCorrespondance = (
     tokensSignificatifs(commande.descriptif).length > 0
   ) {
     criteres.nature = "different";
-    conflits.push("Descriptif diffÃƒÂ©rent");
+    conflits.push("Descriptif différent");
   } else {
     criteres.nature = "inconnu";
   }
 
-  // Ã¢â€â‚¬Ã¢â€â‚¬ G. Entreprise Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
+  // ── G. Entreprise ───────────────────────────────────────────────────────────
   const entreprise = correspondanceEntreprise(
     operation.entreprises_consultees,
     commande,
@@ -471,12 +468,12 @@ export const evaluerCorrespondance = (
     criteres.entreprise = entreprise.type;
   } else if (entreprise.type === "similaire" && operation.entreprises_consultees.length > 0) {
     criteres.entreprise = "different";
-    conflits.push("Entreprise explicitement diffÃƒÂ©rente");
+    conflits.push("Entreprise explicitement différente");
   } else {
     criteres.entreprise = "absente";
   }
 
-  // Ã¢â€â‚¬Ã¢â€â‚¬ H. Montant Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
+  // ── H. Montant ──────────────────────────────────────────────────────────────
   const ecartMontant = ecartRelatifMontant(operation.montant_total, commande.budget);
   if (ecartMontant != null) {
     if (ecartMontant <= 0.15) {
@@ -488,33 +485,31 @@ export const evaluerCorrespondance = (
       criteres.montant = "ecart_modere";
     } else {
       criteres.montant = "ecart_important";
-      conflits.push(
-        `DiffÃƒÂ©rence de montant > 30 % (ÃƒÂ©cart ${Math.round(ecartMontant * 100)} %)`,
-      );
+      conflits.push(`Différence de montant > 30 % (écart ${Math.round(ecartMontant * 100)} %)`);
     }
   } else {
     criteres.montant = "inconnu";
   }
 
-  // Ã¢â€â‚¬Ã¢â€â‚¬ I. AnnÃƒÂ©e / pÃƒÂ©riode Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
+  // ── I. Année / période ──────────────────────────────────────────────────────
   if (commande.annee_exercice != null) {
-    // V8.5.1 : l'exercice d'import de la commande Ã¢â€°  annÃƒÂ©e de programmation.
-    // Aucun point, aucun conflit (pas de donnÃƒÂ©e fiable pour comparer).
+    // V8.5.1 : l'exercice d'import de la commande â‰  année de programmation.
+    // Aucun point, aucun conflit (pas de donnée fiable pour comparer).
     criteres.annee = "inconnu";
   } else {
     criteres.annee = "inconnu";
   }
 
-  // Ã¢â€â‚¬Ã¢â€â‚¬ J. Commande dÃƒÂ©jÃƒ  liÃƒÂ©e Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
+  // ── J. Commande déjà liée ───────────────────────────────────────────────────
   const lienExistant = liens.find((l) => l.commande_id === commande.id);
   const dejaLie = !!lienExistant;
   const operationLieeId = lienExistant?.psp_ligne_id ?? null;
   if (dejaLie) {
-    conflits.push("Commande dÃƒÂ©jÃƒ  liÃƒÂ©e Ãƒ  une opÃƒÂ©ration");
+    conflits.push("Commande déjà liée à une opération");
     criteres.lien = "deja_lie";
   }
 
-  // Ã¢â€â‚¬Ã¢â€â‚¬ Niveau de confiance Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
+  // ── Niveau de confiance ─────────────────────────────────────────────────────
   let niveau: NiveauRapprochement;
   if (dejaLie) {
     niveau = "A_CONFIRMER";
@@ -533,19 +528,19 @@ export const evaluerCorrespondance = (
     niveau = "NON_RAPPROCHE";
   }
 
-  // Conflits bloquants Ã¢â€ â€™ jamais AUTO.
+  // Conflits bloquants → jamais AUTO.
   const bloquants = conflits.filter(
     (c) =>
-      c.includes("TR diffÃƒÂ©rente") ||
-      c.includes("Corps d'ÃƒÂ©tat diffÃƒÂ©rent") ||
-      c.includes("Descriptif diffÃƒÂ©rent") ||
+      c.includes("TR différente") ||
+      c.includes("Corps d'état différent") ||
+      c.includes("Descriptif différent") ||
       c.includes("Entreprise explicitement") ||
-      c.includes("DiffÃƒÂ©rence de montant > 30 %") ||
-      c.includes("dÃƒÂ©jÃƒ  liÃƒÂ©e"),
+      c.includes("Différence de montant > 30 %") ||
+      c.includes("déjà liée"),
   );
   if (niveau === "AUTO" && bloquants.length > 0) niveau = "A_CONFIRMER";
 
-  // DonnÃƒÂ©es insuffisantes (trop peu de critÃƒÂ¨res exploitables) Ã¢â€ â€™ jamais AUTO.
+  // Données insuffisantes (trop peu de critères exploitables) → jamais AUTO.
   const criteresConnus = Object.values(criteres).filter((v) => v !== "inconnu").length;
   if (niveau === "AUTO" && criteresConnus < 3) niveau = "A_CONFIRMER";
 

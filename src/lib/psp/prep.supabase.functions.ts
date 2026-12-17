@@ -1828,6 +1828,167 @@ export const getPspSuiviOperation = createServerFn({ method: "POST" })
     }) as SuiviOperationVue;
   });
 
+// ── V9 — Suggestions d'entreprises : chargement partagé (une seule lecture) ───
+
+type DonneesSuggestions = {
+  fournisseurs: Array<{ id: string; nom: string; numero: string | null }>;
+  historique: Array<{
+    fournisseur_id: string;
+    corps_etat: string | null;
+    montant: number | null;
+    annee: number | null;
+  }>;
+  activites: Array<{
+    fournisseur_id: string;
+    corps_etat_code: string;
+    corps_etat_libelle: string;
+    niveau: "principal" | "secondaire" | "occasionnel";
+  }>;
+  emailParFournisseur: Map<string, string>;
+};
+
+/** Charge fournisseurs, historique réel, activités manuelles et e-mails (5 requêtes). */
+async function chargerDonneesSuggestions(db: any): Promise<DonneesSuggestions> {
+  const [fournisseursR, activitesR, aliasesR, commandesR, contactsR] = await Promise.all([
+    db.from("fournisseurs").select("id, nom"),
+    db
+      .from("fournisseur_activites")
+      .select("fournisseur_id, corps_etat_code, corps_etat_libelle, niveau"),
+    db.from("fournisseur_aliases").select("fournisseur_id, source, identifiant_source"),
+    db
+      .from("travaux_commandes")
+      .select("id, numero_fournisseur, corps_etat, budget, annee_exercice")
+      .not("numero_fournisseur", "is", null),
+    db.from("fournisseurs_contacts").select("fournisseur_id, email").not("email", "is", null),
+  ]);
+  if (fournisseursR.error)
+    throw new Error(`Lecture des fournisseurs : ${fournisseursR.error.message}`);
+  if (activitesR.error) throw new Error(`Lecture des activités : ${activitesR.error.message}`);
+  if (aliasesR.error) throw new Error(`Lecture des alias : ${aliasesR.error.message}`);
+  if (commandesR.error) throw new Error(`Lecture des commandes : ${commandesR.error.message}`);
+
+  // Alias travaux_commandes : numero_fournisseur → fournisseur_id (réel).
+  const parNumero = new Map<string, string>();
+  for (const a of aliasesR.data ?? []) {
+    if (a.source === "travaux_commandes" && a.identifiant_source != null) {
+      parNumero.set(String(a.identifiant_source).trim(), a.fournisseur_id);
+    }
+  }
+  // Numéro réel par fournisseur (libellé robuste « Fournisseur n°XXXX » si nom absent).
+  const numeroParFournisseur = new Map<string, string>();
+  for (const a of aliasesR.data ?? []) {
+    if (a.identifiant_source == null) continue;
+    const id = String(a.fournisseur_id ?? "");
+    const numero = String(a.identifiant_source).trim();
+    if (!id || !numero) continue;
+    const precedent = numeroParFournisseur.get(id);
+    if (!precedent || a.source === "travaux_commandes") numeroParFournisseur.set(id, numero);
+  }
+  const historique = (commandesR.data ?? [])
+    .map((c: any) => ({
+      fournisseur_id: parNumero.get(String(c.numero_fournisseur ?? "").trim()),
+      corps_etat: c.corps_etat as string | null,
+      montant: c.budget as number | null,
+      annee: c.annee_exercice as number | null,
+    }))
+    .filter((h: any) => h.fournisseur_id != null) as DonneesSuggestions["historique"];
+
+  const activites = (activitesR.data ?? []).map((a: any) => ({
+    fournisseur_id: a.fournisseur_id as string,
+    corps_etat_code: a.corps_etat_code as string,
+    corps_etat_libelle: a.corps_etat_libelle as string,
+    niveau: a.niveau as "principal" | "secondaire" | "occasionnel",
+  }));
+
+  const emailParFournisseur = new Map<string, string>();
+  for (const c of contactsR.data ?? []) {
+    const email = String(c.email ?? "").trim();
+    if (!email) continue;
+    if (!emailParFournisseur.has(c.fournisseur_id)) {
+      emailParFournisseur.set(c.fournisseur_id, email);
+    }
+  }
+
+  return {
+    fournisseurs: (fournisseursR.data ?? []).map((f: any) => ({
+      id: f.id as string,
+      nom: f.nom as string,
+      numero: numeroParFournisseur.get(f.id as string) ?? null,
+    })),
+    historique,
+    activites,
+    emailParFournisseur,
+  };
+}
+
+/** Suggestions (correspondance + e-mail) pour un corps d'état, depuis des données chargées. */
+function suggererPourCorpsEtat(
+  donnees: DonneesSuggestions,
+  corpsEtat: string | null,
+  limite: number,
+): Array<SuggestionEntreprise & { email: string | null }> {
+  const suggestions = recommanderEntreprises({
+    fournisseurs: donnees.fournisseurs,
+    historique: donnees.historique,
+    activites: donnees.activites,
+    corps_etat_operation: corpsEtat,
+    limite,
+  }) as SuggestionEntreprise[];
+  return suggestions.map((s) => ({
+    ...s,
+    email: donnees.emailParFournisseur.get(s.fournisseur_id) ?? null,
+  }));
+}
+
+/**
+ * V9 — Suggestions pour PLUSIEURS corps d'état en un seul appel (demandes de
+ * devis groupées par lot) : une seule lecture des données, un classement par lot.
+ */
+export const getPspSuggestionsParCorpsEtat = createServerFn({ method: "POST" })
+  .validator((d: unknown) =>
+    z
+      .object({
+        corpsEtats: z.array(z.string().min(1)).max(60),
+        limite: z.number().int().min(1).max(50).optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase-ext/client.server");
+    const donnees = await chargerDonneesSuggestions(supabaseAdmin as any);
+    const resultat: Record<string, Array<SuggestionEntreprise & { email: string | null }>> = {};
+    for (const corps of [...new Set(data.corpsEtats)]) {
+      resultat[corps] = suggererPourCorpsEtat(donnees, corps, data.limite ?? 10);
+    }
+    return resultat;
+  });
+
+/**
+ * V9 — Annuaire des entreprises PAR LOT DE TRAVAUX (page Fournisseurs) : pour
+ * chaque corps d'état rencontré dans les commandes réelles, les entreprises qui
+ * l'ont réalisé, classées (correspondance forte d'abord). Lecture seule.
+ */
+export const getEntreprisesParLot = createServerFn({ method: "POST" })
+  .validator((d: unknown) => d as undefined)
+  .handler(async () => {
+    const { supabaseAdmin } = await import("@/integrations/supabase-ext/client.server");
+    const donnees = await chargerDonneesSuggestions(supabaseAdmin as any);
+    const corpsEtats = [
+      ...new Set(
+        donnees.historique
+          .map((h) => (h.corps_etat ?? "").trim())
+          .concat(donnees.activites.map((a) => a.corps_etat_libelle.trim()))
+          .filter((c) => c !== ""),
+      ),
+    ].sort((a, b) => a.localeCompare(b, "fr"));
+    return corpsEtats.map((corps) => ({
+      corps_etat: corps,
+      entreprises: suggererPourCorpsEtat(donnees, corps, 50).filter(
+        (s) => s.correspondance !== "aucune" || s.commandes_corps_etat > 0,
+      ),
+    }));
+  });
+
 /**
  * getPspEntreprisesSuggestions — entreprises pertinentes pour une opération.
  *
@@ -1860,81 +2021,8 @@ export const getPspEntreprisesSuggestions = createServerFn({ method: "POST" })
       corpsEtat = ligne?.corps_etat ?? null;
     }
 
-    const [fournisseursR, activitesR, aliasesR, commandesR, contactsR] = await Promise.all([
-      db.from("fournisseurs").select("id, nom"),
-      db
-        .from("fournisseur_activites")
-        .select("fournisseur_id, corps_etat_code, corps_etat_libelle, niveau"),
-      db.from("fournisseur_aliases").select("fournisseur_id, source, identifiant_source"),
-      db
-        .from("travaux_commandes")
-        .select("id, numero_fournisseur, corps_etat, budget, annee_exercice")
-        .not("numero_fournisseur", "is", null),
-      db.from("fournisseurs_contacts").select("fournisseur_id, email").not("email", "is", null),
-    ]);
-    if (fournisseursR.error)
-      throw new Error(`Lecture des fournisseurs : ${fournisseursR.error.message}`);
-    if (activitesR.error) throw new Error(`Lecture des activités : ${activitesR.error.message}`);
-    if (aliasesR.error) throw new Error(`Lecture des alias : ${aliasesR.error.message}`);
-    if (commandesR.error) throw new Error(`Lecture des commandes : ${commandesR.error.message}`);
-
-    // Alias travaux_commandes : numero_fournisseur → fournisseur_id (réel).
-    const parNumero = new Map<string, string>();
-    for (const a of aliasesR.data ?? []) {
-      if (a.source === "travaux_commandes" && a.identifiant_source != null) {
-        parNumero.set(String(a.identifiant_source).trim(), a.fournisseur_id);
-      }
-    }
-    // Numéro réel par fournisseur (libellé robuste « Fournisseur n°XXXX » si nom absent).
-    const numeroParFournisseur = new Map<string, string>();
-    for (const a of aliasesR.data ?? []) {
-      if (a.identifiant_source == null) continue;
-      const id = String(a.fournisseur_id ?? "");
-      const numero = String(a.identifiant_source).trim();
-      if (!id || !numero) continue;
-      const precedent = numeroParFournisseur.get(id);
-      if (!precedent || a.source === "travaux_commandes") numeroParFournisseur.set(id, numero);
-    }
-    const historique = (commandesR.data ?? [])
-      .map((c: any) => ({
-        fournisseur_id: parNumero.get(String(c.numero_fournisseur ?? "").trim()),
-        corps_etat: c.corps_etat as string | null,
-        montant: c.budget as number | null,
-        annee: c.annee_exercice as number | null,
-      }))
-      .filter((h: any) => h.fournisseur_id != null);
-
-    const activites = (activitesR.data ?? []).map((a: any) => ({
-      fournisseur_id: a.fournisseur_id as string,
-      corps_etat_code: a.corps_etat_code as string,
-      corps_etat_libelle: a.corps_etat_libelle as string,
-      niveau: a.niveau as "principal" | "secondaire" | "occasionnel",
-    }));
-
-    const emailParFournisseur = new Map<string, string>();
-    for (const c of contactsR.data ?? []) {
-      const email = String(c.email ?? "").trim();
-      if (!email) continue;
-      if (!emailParFournisseur.has(c.fournisseur_id)) {
-        emailParFournisseur.set(c.fournisseur_id, email);
-      }
-    }
-
-    const suggestions = recommanderEntreprises({
-      fournisseurs: (fournisseursR.data ?? []).map((f: any) => ({
-        id: f.id as string,
-        nom: f.nom as string,
-        numero: numeroParFournisseur.get(f.id as string) ?? null,
-      })),
-      historique,
-      activites,
-      corps_etat_operation: corpsEtat,
-      limite: data.limite ?? 20,
-    }) as SuggestionEntreprise[];
-    return suggestions.map((s) => ({
-      ...s,
-      email: emailParFournisseur.get(s.fournisseur_id) ?? null,
-    }));
+    const donnees = await chargerDonneesSuggestions(db);
+    return suggererPourCorpsEtat(donnees, corpsEtat, data.limite ?? 20);
   });
 
 // ── V8.2 — SUIVI OPÉRATION : liste agrégée (batch, aucun N+1) ─────────────────
@@ -3369,4 +3457,122 @@ export const getPspRevueAnciennes = createServerFn({ method: "POST" })
     }));
 
     return construireRevueAnciennesProgrammations(brutes, data.anneeReference);
+  });
+
+// ── V9 — IMPORT DE LA PROGRAMMATION (fichier Excel → brouillon) ──────────────
+
+/**
+ * Enregistre en base les lignes d'un fichier de programmation (ex. esquisse
+ * 2027) dans le brouillon courant, origine « esquisse ». Contrôles serveur :
+ * brouillon non figé, TR existantes, et aucune ligne déjà présente (même TR +
+ * corps d'état + nature). Les lignes écartées sont renvoyées, jamais écrites.
+ */
+export const importerProgrammationPsp = createServerFn({ method: "POST" })
+  .validator((d: unknown) =>
+    z
+      .object({
+        programmationId: z.string().uuid(),
+        lignes: z
+          .array(
+            z.object({
+              tranche: z.string().min(1),
+              categorie: z.enum(["GE", "GT", "CP"]),
+              corps_etat: z.string().nullish(),
+              nature_travaux: z.string().min(1),
+              ligne_budget: z.string().nullish(),
+              remarques: z.string().nullish(),
+              programme: z.record(z.string().regex(/^\d{4}$/), z.number().nonnegative()),
+            }),
+          )
+          .min(1)
+          .max(2000),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase-ext/client.server");
+    const db = supabaseAdmin as any;
+    const { cleOperation } = await import("./import.programmation");
+
+    const { data: prog, error: eP } = await db
+      .from("psp_programmations")
+      .select("id, statut")
+      .eq("id", data.programmationId)
+      .maybeSingle();
+    if (eP) throw new Error(`Lecture de la programmation : ${eP.message}`);
+    if (!prog) throw new Error("Programmation introuvable.");
+    if (prog.statut !== "brouillon") throw new Error("Programmation figée : import impossible.");
+
+    const codes = [...new Set(data.lignes.map((l) => l.tranche))];
+    const { data: tr, error: eT } = await db.from("tranches").select("code").in("code", codes);
+    if (eT) throw new Error(`Lecture des tranches : ${eT.message}`);
+    const connues = new Set(((tr ?? []) as Array<{ code: string }>).map((t) => t.code));
+
+    const { data: existantes, error: eL } = await db
+      .from("psp_lignes")
+      .select("tranche_code, corps_etat, nature_travaux")
+      .eq("programmation_id", data.programmationId);
+    if (eL) throw new Error(`Lecture des lignes : ${eL.message}`);
+    const dejaVues = new Set(
+      (
+        (existantes ?? []) as Array<{
+          tranche_code: string;
+          corps_etat: string | null;
+          nature_travaux: string | null;
+        }>
+      ).map((e) =>
+        cleOperation({
+          tranche: e.tranche_code,
+          corps_etat: e.corps_etat,
+          nature_travaux: e.nature_travaux,
+        }),
+      ),
+    );
+
+    const aInserer: Record<string, unknown>[] = [];
+    const ecartees: Array<{ tranche: string; nature_travaux: string; motif: string }> = [];
+    for (const l of data.lignes) {
+      const cle = cleOperation({ ...l, corps_etat: l.corps_etat ?? null });
+      if (!connues.has(l.tranche)) {
+        ecartees.push({
+          tranche: l.tranche,
+          nature_travaux: l.nature_travaux,
+          motif: "TR inconnue",
+        });
+        continue;
+      }
+      if (dejaVues.has(cle)) {
+        ecartees.push({
+          tranche: l.tranche,
+          nature_travaux: l.nature_travaux,
+          motif: "déjà présente",
+        });
+        continue;
+      }
+      dejaVues.add(cle);
+      const code = (/^\(\s*([^)]+?)\s*\)/.exec(l.corps_etat ?? "")?.[1] ?? "").toLowerCase();
+      aInserer.push({
+        programmation_id: data.programmationId,
+        tranche_code: l.tranche,
+        categorie: l.categorie,
+        corps_etat_code: code || null,
+        corps_etat: l.corps_etat ?? null,
+        nature_travaux: l.nature_travaux,
+        programme: l.programme,
+        ligne_budget: l.ligne_budget ?? null,
+        remarques: l.remarques ?? null,
+        origine: "esquisse",
+      });
+    }
+
+    let crees = 0;
+    for (let i = 0; i < aInserer.length; i += 200) {
+      const paquet = aInserer.slice(i, i + 200);
+      const { error } = await db.from("psp_lignes").insert(paquet);
+      if (error) {
+        throw new Error(`Enregistrement interrompu après ${crees} ligne(s) : ${error.message}`);
+      }
+      crees += paquet.length;
+    }
+    return { crees, ecartees };
   });

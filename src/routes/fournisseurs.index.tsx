@@ -7,6 +7,7 @@ import * as SliderPrimitive from "@radix-ui/react-slider";
 import { toast } from "sonner";
 
 import NiveauBadge from "@/components/NiveauBadge";
+import FournisseursParLot from "@/components/fournisseurs/FournisseursParLot";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -212,6 +213,8 @@ function FournisseursPage() {
   const [sansCmdVisible, setSansCmdVisible] = useState(routeSearch.sansCmd === true);
   const [activite, setActivite] = useState(routeSearch.activite ?? "");
   const [open, setOpen] = useState(false);
+  // V9 — vue « Par lot de travaux » : entreprises classées par corps d'état.
+  const [vue, setVue] = useState<"liste" | "lots">("liste");
   // Tri : 1er clic = desc, 2e = asc, 3e = retour au tri par défaut (null).
   const [sort, setSort] = useState<{ key: string; dir: "asc" | "desc" } | null>(
     routeSearch.triC && routeSearch.triD ? { key: routeSearch.triC, dir: routeSearch.triD } : null,
@@ -410,6 +413,29 @@ function FournisseursPage() {
               Sources immuables.
             </p>
           </div>
+          <div className="flex rounded-md border p-0.5" role="tablist">
+            {(
+              [
+                ["liste", "Liste"],
+                ["lots", "Par lot de travaux"],
+              ] as const
+            ).map(([v, label]) => (
+              <button
+                key={v}
+                type="button"
+                role="tab"
+                aria-selected={vue === v}
+                onClick={() => setVue(v)}
+                className={
+                  vue === v
+                    ? "rounded bg-primary px-3 py-1 text-sm font-medium text-primary-foreground"
+                    : "rounded px-3 py-1 text-sm text-muted-foreground hover:bg-muted"
+                }
+              >
+                {label}
+              </button>
+            ))}
+          </div>
           <Button onClick={() => setOpen(true)}>
             <Plus className="size-4" /> Ajouter un fournisseur
           </Button>
@@ -417,372 +443,388 @@ function FournisseursPage() {
       </header>
 
       <main className="mx-auto max-w-[2200px] space-y-5 px-4 py-6 sm:px-6">
-        {lignes.length === 0 && data ? (
-          <Card>
-            <CardContent className="p-4 text-sm text-muted-foreground">
-              Référentiel vide : aucun fournisseur renseigné. Ajoutez une entreprise (les
-              identifiants sources et les Excel restent immuables).
-            </CardContent>
-          </Card>
-        ) : null}
+        {vue === "lots" ? (
+          <FournisseursParLot />
+        ) : (
+          <>
+            {lignes.length === 0 && data ? (
+              <Card>
+                <CardContent className="p-4 text-sm text-muted-foreground">
+                  Référentiel vide : aucun fournisseur renseigné. Ajoutez une entreprise (les
+                  identifiants sources et les Excel restent immuables).
+                </CardContent>
+              </Card>
+            ) : null}
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Recherche & filtres</CardTitle>
-          </CardHeader>
-          <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="space-y-1">
-              <Label>Nom entreprise ou identifiant</Label>
-              <div className="relative">
-                <Search className="absolute left-3 top-2.5 size-4 text-muted-foreground" />
-                <Input
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Dupont, 12562, 218021…"
-                  className="pl-9"
-                />
-              </div>
-            </div>
-            <div className="space-y-1">
-              <Label>Corps d'état (multi-sélection)</Label>
-              <CorpsEtatMultiSelect
-                options={corpsDisponibles}
-                selected={corpsEtats}
-                onChange={setCorpsEtats}
-              />
-            </div>
-            <div className="space-y-1">
-              <Label>Famille métier</Label>
-              <Select value={famille} onValueChange={(v) => setFamille(v === "toutes" ? "" : v)}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Toutes" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="toutes">Toutes</SelectItem>
-                  <SelectItem value="CEA">CEA</SelectItem>
-                  <SelectItem value="CVC-P">CVC-P</SelectItem>
-                  <SelectItem value="TCE">TCE</SelectItem>
-                  <SelectItem value="AUTRE">AUTRE</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1">
-              <Label>Années (plage)</Label>
-              <div className="flex items-center gap-2 pt-2">
-                <span className="w-10 shrink-0 text-right font-mono text-xs text-muted-foreground">
-                  {plageEffective.de}
-                </span>
-                <SliderPrimitive.Root
-                  className="relative flex w-full touch-none select-none items-center"
-                  min={anneesMin}
-                  max={anneesMax}
-                  step={1}
-                  value={[plageEffective.de, plageEffective.fin]}
-                  onValueChange={(v) => {
-                    const de = v[0] ?? null;
-                    const fin = v[1] ?? null;
-                    setAnneeDe(de);
-                    setAnneeFin(fin);
-                  }}
-                >
-                  <SliderPrimitive.Track className="relative h-1.5 w-full grow overflow-hidden rounded-full bg-slate-200">
-                    <SliderPrimitive.Range className="absolute h-full bg-blue-600" />
-                  </SliderPrimitive.Track>
-                  <SliderPrimitive.Thumb className="block h-4 w-4 rounded-full border-2 border-blue-600 bg-white shadow transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500" />
-                  <SliderPrimitive.Thumb className="block h-4 w-4 rounded-full border-2 border-blue-600 bg-white shadow transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500" />
-                </SliderPrimitive.Root>
-                <span className="w-10 shrink-0 font-mono text-xs text-muted-foreground">
-                  {plageEffective.fin}
-                </span>
-              </div>
-              <div className="flex items-center justify-between pt-1">
-                <p className="text-xs text-muted-foreground">
-                  Du {plageEffective.de} au {plageEffective.fin} — commandes & montants agrégés sur
-                  la plage.
-                </p>
-                <button
-                  type="button"
-                  className="text-xs font-medium text-primary hover:underline"
-                  onClick={() => {
-                    setAnneeDe(null);
-                    setAnneeFin(null);
-                  }}
-                >
-                  Toutes
-                </button>
-              </div>
-            </div>
-            <div className="space-y-1">
-              <Label>Profil d'activité</Label>
-              <Select value={profil} onValueChange={(v) => setProfil(v === "tous" ? "" : v)}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Tous" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="tous">Tous</SelectItem>
-                  <SelectItem value="principal">Principal</SelectItem>
-                  <SelectItem value="secondaire">Secondaire</SelectItem>
-                  <SelectItem value="occasionnel">Occasionnel</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1">
-              <Label>Activité</Label>
-              <Select value={activite} onValueChange={(v) => setActivite(v === "toute" ? "" : v)}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Toutes périodes" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="toute">Toutes périodes</SelectItem>
-                  <SelectItem value="annee">Actif sur l'année</SelectItem>
-                  <SelectItem value="3ans">Actif sur 3 ans</SelectItem>
-                  <SelectItem value="5ans">Actif sur 5 ans</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="flex flex-wrap items-end gap-4">
-              <div className="flex items-center gap-2">
-                <Checkbox
-                  id="sansCmd"
-                  checked={sansCmdVisible}
-                  onCheckedChange={(v) => setSansCmdVisible(v !== false)}
-                />
-                <Label htmlFor="sansCmd" className="text-sm font-normal leading-none">
-                  Afficher les entreprises sans commande
-                </Label>
-              </div>
-              <Button
-                variant={favorisOnly ? "default" : "outline"}
-                onClick={() => setFavorisOnly((v) => !v)}
-                disabled={!favorisDisponibles}
-              >
-                <Star className={`size-4 ${favorisOnly ? "fill-current" : ""}`} /> Favoris
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Entreprises ({triees.length})</CardTitle>
-          </CardHeader>
-          <CardContent className="p-0">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-10">★</TableHead>
-                  <TableHead
-                    className="cursor-pointer select-none"
-                    onClick={() => sortClick("ref_isis")}
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Recherche & filtres</CardTitle>
+              </CardHeader>
+              <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="space-y-1">
+                  <Label>Nom entreprise ou identifiant</Label>
+                  <div className="relative">
+                    <Search className="absolute left-3 top-2.5 size-4 text-muted-foreground" />
+                    <Input
+                      value={query}
+                      onChange={(e) => setQuery(e.target.value)}
+                      placeholder="Dupont, 12562, 218021…"
+                      className="pl-9"
+                    />
+                  </div>
+                </div>
+                <div className="space-y-1">
+                  <Label>Corps d'état (multi-sélection)</Label>
+                  <CorpsEtatMultiSelect
+                    options={corpsDisponibles}
+                    selected={corpsEtats}
+                    onChange={setCorpsEtats}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label>Famille métier</Label>
+                  <Select
+                    value={famille}
+                    onValueChange={(v) => setFamille(v === "toutes" ? "" : v)}
                   >
-                    Ref ISIS {sortIndicator("ref_isis")}
-                  </TableHead>
-                  <TableHead
-                    className="cursor-pointer select-none"
-                    onClick={() => sortClick("nom")}
-                  >
-                    Entreprise {sortIndicator("nom")}
-                  </TableHead>
-                  <TableHead
-                    className="cursor-pointer select-none"
-                    onClick={() => sortClick("activites")}
-                  >
-                    Activités principales {sortIndicator("activites")}
-                  </TableHead>
-                  <TableHead
-                    className="cursor-pointer select-none"
-                    onClick={() => sortClick("famille")}
-                  >
-                    Famille {sortIndicator("famille")}
-                  </TableHead>
-                  <TableHead
-                    className="cursor-pointer select-none"
-                    onClick={() => sortClick("derniere_commande_date")}
-                  >
-                    Dernière commande {sortIndicator("derniere_commande_date")}
-                  </TableHead>
-                  <TableHead
-                    className="cursor-pointer select-none text-right"
-                    onClick={() => sortClick("commandes_annee")}
-                  >
-                    Commandes {sortIndicator("commandes_annee")}
-                  </TableHead>
-                  <TableHead
-                    className="cursor-pointer select-none text-right"
-                    onClick={() => sortClick("montant_annee")}
-                  >
-                    Montant {sortIndicator("montant_annee")}
-                  </TableHead>
-                  <TableHead
-                    className="cursor-pointer select-none text-right"
-                    onClick={() => sortClick("evolution_montant")}
-                  >
-                    Évolution {sortIndicator("evolution_montant")}
-                  </TableHead>
-                  <TableHead
-                    className="cursor-pointer select-none text-right"
-                    onClick={marcheClick}
-                  >
-                    {marche.sort
-                      ? marche.mode === "principaux"
-                        ? "Part de marché — principaux"
-                        : "Part de marché — tous"
-                      : "Part de marché"}{" "}
-                    {marche.sort ? (
-                      marche.sort === "desc" ? (
-                        <ArrowDown className="ml-1 inline size-3.5" />
-                      ) : (
-                        <ArrowUp className="ml-1 inline size-3.5" />
-                      )
-                    ) : null}
-                  </TableHead>
-                  <TableHead
-                    className="cursor-pointer select-none text-right"
-                    onClick={() => sortClick("nb_corps_etat")}
-                  >
-                    Nb corps d'état {sortIndicator("nb_corps_etat")}
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {triees.length === 0 ? (
-                  <TableRow>
-                    <TableCell
-                      colSpan={11}
-                      className="py-6 text-center text-sm text-muted-foreground"
+                    <SelectTrigger>
+                      <SelectValue placeholder="Toutes" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="toutes">Toutes</SelectItem>
+                      <SelectItem value="CEA">CEA</SelectItem>
+                      <SelectItem value="CVC-P">CVC-P</SelectItem>
+                      <SelectItem value="TCE">TCE</SelectItem>
+                      <SelectItem value="AUTRE">AUTRE</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1">
+                  <Label>Années (plage)</Label>
+                  <div className="flex items-center gap-2 pt-2">
+                    <span className="w-10 shrink-0 text-right font-mono text-xs text-muted-foreground">
+                      {plageEffective.de}
+                    </span>
+                    <SliderPrimitive.Root
+                      className="relative flex w-full touch-none select-none items-center"
+                      min={anneesMin}
+                      max={anneesMax}
+                      step={1}
+                      value={[plageEffective.de, plageEffective.fin]}
+                      onValueChange={(v) => {
+                        const de = v[0] ?? null;
+                        const fin = v[1] ?? null;
+                        setAnneeDe(de);
+                        setAnneeFin(fin);
+                      }}
                     >
-                      Aucun fournisseur ne correspond aux critères.
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  triees.map((l) => (
-                    <TableRow key={l.id ?? `ref:${l.ref_isis ?? l.identifiants[0] ?? "?"}`}>
-                      <TableCell>
-                        {favorisDisponibles && l.id ? (
-                          <button
-                            onClick={() => onToggleFavori(l)}
-                            title={estFavori(l.id) ? "Retirer des favoris" : "Ajouter aux favoris"}
-                            className="text-amber-500 hover:scale-110"
-                          >
-                            <Star className={`size-4 ${estFavori(l.id) ? "fill-current" : ""}`} />
-                          </button>
-                        ) : (
-                          <span className="text-slate-300">
-                            <Star className="size-4" />
-                          </span>
-                        )}
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap">
-                        {l.ref_isis ? (
-                          l.id ? (
-                            <Link
-                              to="/fournisseurs/$fournisseurId"
-                              params={{ fournisseurId: l.id }}
-                              search={{ cmd: undefined, annee: undefined }}
-                              className="font-mono text-sm font-semibold text-primary hover:underline"
-                            >
-                              {l.ref_isis}
-                            </Link>
+                      <SliderPrimitive.Track className="relative h-1.5 w-full grow overflow-hidden rounded-full bg-slate-200">
+                        <SliderPrimitive.Range className="absolute h-full bg-blue-600" />
+                      </SliderPrimitive.Track>
+                      <SliderPrimitive.Thumb className="block h-4 w-4 rounded-full border-2 border-blue-600 bg-white shadow transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500" />
+                      <SliderPrimitive.Thumb className="block h-4 w-4 rounded-full border-2 border-blue-600 bg-white shadow transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500" />
+                    </SliderPrimitive.Root>
+                    <span className="w-10 shrink-0 font-mono text-xs text-muted-foreground">
+                      {plageEffective.fin}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between pt-1">
+                    <p className="text-xs text-muted-foreground">
+                      Du {plageEffective.de} au {plageEffective.fin} — commandes & montants agrégés
+                      sur la plage.
+                    </p>
+                    <button
+                      type="button"
+                      className="text-xs font-medium text-primary hover:underline"
+                      onClick={() => {
+                        setAnneeDe(null);
+                        setAnneeFin(null);
+                      }}
+                    >
+                      Toutes
+                    </button>
+                  </div>
+                </div>
+                <div className="space-y-1">
+                  <Label>Profil d'activité</Label>
+                  <Select value={profil} onValueChange={(v) => setProfil(v === "tous" ? "" : v)}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Tous" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="tous">Tous</SelectItem>
+                      <SelectItem value="principal">Principal</SelectItem>
+                      <SelectItem value="secondaire">Secondaire</SelectItem>
+                      <SelectItem value="occasionnel">Occasionnel</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1">
+                  <Label>Activité</Label>
+                  <Select
+                    value={activite}
+                    onValueChange={(v) => setActivite(v === "toute" ? "" : v)}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Toutes périodes" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="toute">Toutes périodes</SelectItem>
+                      <SelectItem value="annee">Actif sur l'année</SelectItem>
+                      <SelectItem value="3ans">Actif sur 3 ans</SelectItem>
+                      <SelectItem value="5ans">Actif sur 5 ans</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="flex flex-wrap items-end gap-4">
+                  <div className="flex items-center gap-2">
+                    <Checkbox
+                      id="sansCmd"
+                      checked={sansCmdVisible}
+                      onCheckedChange={(v) => setSansCmdVisible(v !== false)}
+                    />
+                    <Label htmlFor="sansCmd" className="text-sm font-normal leading-none">
+                      Afficher les entreprises sans commande
+                    </Label>
+                  </div>
+                  <Button
+                    variant={favorisOnly ? "default" : "outline"}
+                    onClick={() => setFavorisOnly((v) => !v)}
+                    disabled={!favorisDisponibles}
+                  >
+                    <Star className={`size-4 ${favorisOnly ? "fill-current" : ""}`} /> Favoris
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Entreprises ({triees.length})</CardTitle>
+              </CardHeader>
+              <CardContent className="p-0">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="w-10">★</TableHead>
+                      <TableHead
+                        className="cursor-pointer select-none"
+                        onClick={() => sortClick("ref_isis")}
+                      >
+                        Ref ISIS {sortIndicator("ref_isis")}
+                      </TableHead>
+                      <TableHead
+                        className="cursor-pointer select-none"
+                        onClick={() => sortClick("nom")}
+                      >
+                        Entreprise {sortIndicator("nom")}
+                      </TableHead>
+                      <TableHead
+                        className="cursor-pointer select-none"
+                        onClick={() => sortClick("activites")}
+                      >
+                        Activités principales {sortIndicator("activites")}
+                      </TableHead>
+                      <TableHead
+                        className="cursor-pointer select-none"
+                        onClick={() => sortClick("famille")}
+                      >
+                        Famille {sortIndicator("famille")}
+                      </TableHead>
+                      <TableHead
+                        className="cursor-pointer select-none"
+                        onClick={() => sortClick("derniere_commande_date")}
+                      >
+                        Dernière commande {sortIndicator("derniere_commande_date")}
+                      </TableHead>
+                      <TableHead
+                        className="cursor-pointer select-none text-right"
+                        onClick={() => sortClick("commandes_annee")}
+                      >
+                        Commandes {sortIndicator("commandes_annee")}
+                      </TableHead>
+                      <TableHead
+                        className="cursor-pointer select-none text-right"
+                        onClick={() => sortClick("montant_annee")}
+                      >
+                        Montant {sortIndicator("montant_annee")}
+                      </TableHead>
+                      <TableHead
+                        className="cursor-pointer select-none text-right"
+                        onClick={() => sortClick("evolution_montant")}
+                      >
+                        Évolution {sortIndicator("evolution_montant")}
+                      </TableHead>
+                      <TableHead
+                        className="cursor-pointer select-none text-right"
+                        onClick={marcheClick}
+                      >
+                        {marche.sort
+                          ? marche.mode === "principaux"
+                            ? "Part de marché — principaux"
+                            : "Part de marché — tous"
+                          : "Part de marché"}{" "}
+                        {marche.sort ? (
+                          marche.sort === "desc" ? (
+                            <ArrowDown className="ml-1 inline size-3.5" />
                           ) : (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="h-6 gap-1 px-1.5 font-mono text-xs"
-                              onClick={() => renseignerRef(l.ref_isis as string)}
-                              title="Créer la fiche fournisseur depuis cette Ref ISIS"
-                            >
-                              {l.ref_isis} <Plus className="size-3" />
-                            </Button>
+                            <ArrowUp className="ml-1 inline size-3.5" />
                           )
-                        ) : (
-                          "—"
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        {l.id ? (
-                          <Link
-                            to="/fournisseurs/$fournisseurId"
-                            params={{ fournisseurId: l.id }}
-                            search={{ cmd: undefined, annee: undefined }}
-                            className="font-medium text-primary hover:underline"
-                          >
-                            {libelleEntreprise(l.nom)}
-                          </Link>
-                        ) : (
-                          <span className="italic text-muted-foreground">
-                            Entreprise non renseignée
-                          </span>
-                        )}
-                        {/* V8.16p — pastille jaune « à compléter » (nom ou email manquant) */}
-                        {l.a_completer &&
-                          (l.id ? (
-                            <Link
-                              to="/fournisseurs/$fournisseurId"
-                              params={{ fournisseurId: l.id }}
-                              search={{ cmd: undefined, annee: undefined }}
-                              className="ml-1.5 inline-block size-2.5 rounded-full bg-amber-400 align-middle"
-                              title="Fiche à compléter : email fournisseur manquant"
-                            />
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => l.ref_isis && renseignerRef(l.ref_isis)}
-                              className="ml-1.5 inline-block size-2.5 rounded-full bg-amber-400 align-middle"
-                              title="Créer la fiche fournisseur (nom/email manquants)"
-                            />
-                          ))}
-                        <div className="text-[10px] text-muted-foreground">
-                          {(l.identifiants ?? []).join(", ") || "aucun identifiant"}
-                        </div>
-                      </TableCell>
-                      <TableCell>{ActivitesPrincipalesCell({ ligne: l })}</TableCell>
-                      <TableCell>
-                        <FamilleCell famille={l.famille} />
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap">
-                        {l.derniere_commande_date ? (
-                          <span className="flex items-center gap-1">
-                            <span>{formatDateCommandeFr(l.derniere_commande_date)}</span>
-                            {l.derniere_commande_numero ? (
-                              <Link
-                                to="/dashboard-travaux"
-                                search={{
-                                  commande: l.derniere_commande_numero,
-                                  de: undefined,
-                                  a: undefined,
-                                }}
-                                className="font-semibold text-primary hover:underline"
-                              >
-                                #{l.derniere_commande_numero}
-                              </Link>
-                            ) : null}
-                          </span>
-                        ) : (
-                          "—"
-                        )}
-                      </TableCell>
-                      <TableCell className="text-right">{l.commandes_annee}</TableCell>
-                      <TableCell className="text-right font-semibold">
-                        {money2(l.montant_annee)}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <EvoCell v={l.evolution_montant} />
-                      </TableCell>
-                      <TableCell className="text-right">
-                        {pct(
-                          marche.mode === "principaux"
-                            ? l.part_marche_annee_principaux
-                            : l.part_marche_annee,
-                        )}
-                      </TableCell>
-                      <TableCell className="text-right">{l.nb_corps_etat}</TableCell>
+                        ) : null}
+                      </TableHead>
+                      <TableHead
+                        className="cursor-pointer select-none text-right"
+                        onClick={() => sortClick("nb_corps_etat")}
+                      >
+                        Nb corps d'état {sortIndicator("nb_corps_etat")}
+                      </TableHead>
                     </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
+                  </TableHeader>
+                  <TableBody>
+                    {triees.length === 0 ? (
+                      <TableRow>
+                        <TableCell
+                          colSpan={11}
+                          className="py-6 text-center text-sm text-muted-foreground"
+                        >
+                          Aucun fournisseur ne correspond aux critères.
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      triees.map((l) => (
+                        <TableRow key={l.id ?? `ref:${l.ref_isis ?? l.identifiants[0] ?? "?"}`}>
+                          <TableCell>
+                            {favorisDisponibles && l.id ? (
+                              <button
+                                onClick={() => onToggleFavori(l)}
+                                title={
+                                  estFavori(l.id) ? "Retirer des favoris" : "Ajouter aux favoris"
+                                }
+                                className="text-amber-500 hover:scale-110"
+                              >
+                                <Star
+                                  className={`size-4 ${estFavori(l.id) ? "fill-current" : ""}`}
+                                />
+                              </button>
+                            ) : (
+                              <span className="text-slate-300">
+                                <Star className="size-4" />
+                              </span>
+                            )}
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap">
+                            {l.ref_isis ? (
+                              l.id ? (
+                                <Link
+                                  to="/fournisseurs/$fournisseurId"
+                                  params={{ fournisseurId: l.id }}
+                                  search={{ cmd: undefined, annee: undefined }}
+                                  className="font-mono text-sm font-semibold text-primary hover:underline"
+                                >
+                                  {l.ref_isis}
+                                </Link>
+                              ) : (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="h-6 gap-1 px-1.5 font-mono text-xs"
+                                  onClick={() => renseignerRef(l.ref_isis as string)}
+                                  title="Créer la fiche fournisseur depuis cette Ref ISIS"
+                                >
+                                  {l.ref_isis} <Plus className="size-3" />
+                                </Button>
+                              )
+                            ) : (
+                              "—"
+                            )}
+                          </TableCell>
+                          <TableCell>
+                            {l.id ? (
+                              <Link
+                                to="/fournisseurs/$fournisseurId"
+                                params={{ fournisseurId: l.id }}
+                                search={{ cmd: undefined, annee: undefined }}
+                                className="font-medium text-primary hover:underline"
+                              >
+                                {libelleEntreprise(l.nom)}
+                              </Link>
+                            ) : (
+                              <span className="italic text-muted-foreground">
+                                Entreprise non renseignée
+                              </span>
+                            )}
+                            {/* V8.16p — pastille jaune « à compléter » (nom ou email manquant) */}
+                            {l.a_completer &&
+                              (l.id ? (
+                                <Link
+                                  to="/fournisseurs/$fournisseurId"
+                                  params={{ fournisseurId: l.id }}
+                                  search={{ cmd: undefined, annee: undefined }}
+                                  className="ml-1.5 inline-block size-2.5 rounded-full bg-amber-400 align-middle"
+                                  title="Fiche à compléter : email fournisseur manquant"
+                                />
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => l.ref_isis && renseignerRef(l.ref_isis)}
+                                  className="ml-1.5 inline-block size-2.5 rounded-full bg-amber-400 align-middle"
+                                  title="Créer la fiche fournisseur (nom/email manquants)"
+                                />
+                              ))}
+                            <div className="text-[10px] text-muted-foreground">
+                              {(l.identifiants ?? []).join(", ") || "aucun identifiant"}
+                            </div>
+                          </TableCell>
+                          <TableCell>{ActivitesPrincipalesCell({ ligne: l })}</TableCell>
+                          <TableCell>
+                            <FamilleCell famille={l.famille} />
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap">
+                            {l.derniere_commande_date ? (
+                              <span className="flex items-center gap-1">
+                                <span>{formatDateCommandeFr(l.derniere_commande_date)}</span>
+                                {l.derniere_commande_numero ? (
+                                  <Link
+                                    to="/dashboard-travaux"
+                                    search={{
+                                      commande: l.derniere_commande_numero,
+                                      de: undefined,
+                                      a: undefined,
+                                    }}
+                                    className="font-semibold text-primary hover:underline"
+                                  >
+                                    #{l.derniere_commande_numero}
+                                  </Link>
+                                ) : null}
+                              </span>
+                            ) : (
+                              "—"
+                            )}
+                          </TableCell>
+                          <TableCell className="text-right">{l.commandes_annee}</TableCell>
+                          <TableCell className="text-right font-semibold">
+                            {money2(l.montant_annee)}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <EvoCell v={l.evolution_montant} />
+                          </TableCell>
+                          <TableCell className="text-right">
+                            {pct(
+                              marche.mode === "principaux"
+                                ? l.part_marche_annee_principaux
+                                : l.part_marche_annee,
+                            )}
+                          </TableCell>
+                          <TableCell className="text-right">{l.nb_corps_etat}</TableCell>
+                        </TableRow>
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+          </>
+        )}
       </main>
 
       <AjouterFournisseurDialog

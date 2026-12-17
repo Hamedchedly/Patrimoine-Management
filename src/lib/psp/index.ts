@@ -16,7 +16,8 @@
  *  - aucune ligne n'est supprimée : les anomalies sont marquées
  *    `valide` / `a_controler` / `erreur` et listées dans `erreurs_psp`.
  */
-import * as XLSX from "xlsx";
+import type * as Xlsx from "xlsx";
+import { chargerXlsx, xlsxCharge } from "../xlsx.ts";
 
 // ── Types PSP ────────────────────────────────────────────────────────────────
 
@@ -534,7 +535,7 @@ function validerFinances(raw: Raw): {
  * La colonne « numéro de commande » est reconnue par alias classiques
  * (ex "No commande") OU par nom technique ISIS (ex "COMC_NOLIG.Ana_comd_trav_er").
  */
-function detectSheetAndHeader(workbook: XLSX.WorkBook): {
+function detectSheetAndHeader(workbook: Xlsx.WorkBook): {
   name: string;
   matrix: unknown[][];
   mainHeaderIndex: number;
@@ -546,7 +547,7 @@ function detectSheetAndHeader(workbook: XLSX.WorkBook): {
   for (const name of workbook.SheetNames) {
     const sheet = workbook.Sheets[name];
     if (!sheet) continue;
-    const matrix = XLSX.utils.sheet_to_json<unknown[]>(sheet, {
+    const matrix = xlsxCharge().utils.sheet_to_json<unknown[]>(sheet, {
       header: 1,
       defval: null,
     }) as unknown[][];
@@ -556,7 +557,7 @@ function detectSheetAndHeader(workbook: XLSX.WorkBook): {
   if (!best) throw new Error("Colonne obligatoire introuvable : No commande.");
 
   const sheet = workbook.Sheets[best.name]!;
-  const matrix = XLSX.utils.sheet_to_json<unknown[]>(sheet, {
+  const matrix = xlsxCharge().utils.sheet_to_json<unknown[]>(sheet, {
     header: 1,
     defval: null,
   }) as unknown[][];
@@ -581,7 +582,8 @@ function detectSheetAndHeader(workbook: XLSX.WorkBook): {
  *  - anomalies financières (invalide / négatif / incohérence) — aucune ligne
  *    supprimée.
  */
-export function parsePspWorkbook(data: ArrayBuffer): PspParsedTravaux {
+export async function parsePspWorkbook(data: ArrayBuffer): Promise<PspParsedTravaux> {
+  const XLSX = await chargerXlsx();
   const workbook = XLSX.read(data, { cellDates: true });
   const { name: feuille, matrix, mainHeaderIndex } = detectSheetAndHeader(workbook);
 

@@ -9,6 +9,7 @@ import PspAncienneProgrammation from "@/components/preparation-psp/PspAnciennePr
 import PspGroupingSelector, {
   type ModeAffichage,
 } from "@/components/preparation-psp/PspGroupingSelector";
+import ImportProgrammationDialog from "@/components/preparation-psp/ImportProgrammationDialog";
 import PspHeader from "@/components/preparation-psp/PspHeader";
 import PspKpi from "@/components/preparation-psp/PspKpi";
 import PspOperationDetail from "@/components/preparation-psp/PspOperationDetail";
@@ -40,7 +41,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { money0 } from "@/lib/formats";
-import * as XLSX from "xlsx";
+import { chargerXlsx } from "@/lib/xlsx";
 import {
   construireDonneesExportXlsx,
   FILTRES_VIDES,
@@ -63,8 +64,10 @@ import {
   construireReferencePatrimoine,
   enrichirOperationsAvecReference,
   parseEsquisse2027Workbook,
+  parseProgrammationWorkbook,
   type ReferencePatrimoine,
 } from "@/lib/psp/prep.data";
+import { planifierImportProgrammation, type PlanImport } from "@/lib/psp/import.programmation";
 import { getPspFichiers2026, getPspReferencePatrimoine } from "@/lib/psp/prep.data.functions";
 import {
   HISTORIQUE_MODIFICATIONS_MOCK,
@@ -90,6 +93,7 @@ import {
   deletePspLigne,
   getPspBrouillon,
   getPspRevueAnciennes,
+  importerProgrammationPsp,
   savePspEnveloppes,
   updatePspDevis,
   updatePspLigne,
@@ -107,6 +111,7 @@ import {
   type PerimetreLigne,
   programmeParAnneeCategorie,
   extraireCodeCorpsEtat,
+  categorieDepuisCorpsEtat,
 } from "@/lib/psp/prep.v7";
 
 export const Route = createFileRoute("/preparation-psp")({
@@ -647,7 +652,7 @@ function PreparationPspPage() {
       setExportIncompletes(incompletes);
       return;
     }
-    telechargerXlsx(enrichies);
+    void telechargerXlsx(enrichies);
     toast.success("Export Excel généré (données locales).");
   };
 
@@ -662,7 +667,8 @@ function PreparationPspPage() {
     });
 
   /** V7.7 §1 + V7.8 §9 — export VRAI fichier Excel .xlsx (13 colonnes exactes). */
-  const telechargerXlsx = (ops: PspOperation[]) => {
+  const telechargerXlsx = async (ops: PspOperation[]) => {
+    const XLSX = await chargerXlsx();
     const donnees = construireDonneesExportXlsx(ops, {
       // V7.8 §9 — Arl/sect = IDENTIFIANT PERSONNEL du référentiel CC
       // (tranches.sous_secteur → psp_charges_clientele.identifiant_personnel).
@@ -686,7 +692,7 @@ function PreparationPspPage() {
   const exporterMalgreTout = () => {
     const enrichies = operationsAvecAdresseExport();
     setExportIncompletes(null);
-    telechargerXlsx(enrichies);
+    void telechargerXlsx(enrichies);
     toast.info("Export généré malgré les lignes incomplètes (aucune donnée inventée).");
   };
 
@@ -984,29 +990,88 @@ function PreparationPspPage() {
     }
   };
 
+  // V9 — import de la programmation : lecture → aperçu → enregistrement en base.
+  const importerFn = useServerFn(importerProgrammationPsp);
+  const [importEnCours, setImportEnCours] = useState<{
+    fichier: string;
+    buffer: ArrayBuffer;
+    plan: PlanImport;
+    erreurs: string[];
+  } | null>(null);
+
   const handleChargerEsquisse = (fichier: File) => {
     fichier
       .arrayBuffer()
-      .then((buf) => {
-        const resultat = parseEsquisse2027Workbook(buf, fichier.name);
-        if (resultat.operations.length === 0) {
+      .then(async (buf) => {
+        const lu = await parseProgrammationWorkbook(buf, { nom: fichier.name });
+        if (lu.lignes.length === 0) {
           toast.error(
-            `Aucune opération lue dans « ${fichier.name} ».${
-              resultat.erreurs[0] ? ` ${resultat.erreurs[0]}` : ""
-            }`,
+            `Aucune opération lue dans « ${fichier.name} ».${lu.erreurs[0] ? ` ${lu.erreurs[0]}` : ""}`,
           );
           return;
         }
-        setOperations(enrichirOperationsAvecReference(resultat.operations, reference));
-        setSource({ type: "fichier", fichier: fichier.name });
-        if (resultat.erreurs.length > 0) {
-          toast.warning(
-            `${resultat.erreurs.length} ligne(s) signalée(s) — ex. ${resultat.erreurs[0]}`,
-          );
-        }
-        toast.success(`Esquisse chargée : ${resultat.operations.length} opérations (locale).`);
+        const plan = planifierImportProgrammation({
+          lignes: lu.lignes,
+          existantes: operations.map((o) => ({
+            tranche: o.tranche,
+            corps_etat: o.corps_etat,
+            nature_travaux: o.nature_travaux,
+          })),
+          tranchesConnues:
+            reference && reference.tranches.size > 0 ? new Set(reference.tranches.keys()) : null,
+          annees: PSP_ANNEES,
+          categorieDepuisCorps: categorieDepuisCorpsEtat,
+        });
+        setImportEnCours({ fichier: fichier.name, buffer: buf, plan, erreurs: lu.erreurs });
       })
       .catch((e) => toast.error(`Lecture du fichier impossible : ${String(e)}`));
+  };
+
+  /** Ancien comportement : affiche le fichier dans le tableau, sans rien enregistrer. */
+  const afficherEsquisseSansEnregistrer = async () => {
+    if (!importEnCours) return;
+    const resultat = await parseEsquisse2027Workbook(importEnCours.buffer, importEnCours.fichier);
+    setOperations(enrichirOperationsAvecReference(resultat.operations, reference));
+    setSource({ type: "fichier", fichier: importEnCours.fichier });
+    toast.success(`Fichier affiché : ${resultat.operations.length} opérations (non enregistrées).`);
+    setImportEnCours(null);
+  };
+
+  const enregistrerImport = async () => {
+    if (!importEnCours) return;
+    if (figee) {
+      toast.error("Programmation figée : import impossible.");
+      return;
+    }
+    try {
+      let programmationId = programmation?.id ?? null;
+      if (!programmationId) {
+        const creee = (await createProgFn()) as { id: string };
+        programmationId = creee.id;
+      }
+      const lignes = importEnCours.plan.lignes
+        .filter((l) => l.decision === "creer")
+        .map((l) => ({
+          tranche: l.tranche,
+          categorie: l.categorie,
+          corps_etat: l.corps_etat,
+          nature_travaux: l.nature_travaux,
+          ligne_budget: l.ligne_budget,
+          remarques: l.remarques,
+          programme: l.programme,
+        }));
+      const res = await importerFn({ data: { programmationId, lignes } });
+      await queryClient.invalidateQueries({ queryKey: ["psp-brouillon-supabase"] });
+      setSource({ type: "mock" });
+      toast.success(
+        `${res.crees} opération(s) enregistrée(s) dans la programmation.${
+          res.ecartees.length > 0 ? ` ${res.ecartees.length} écartée(s) par le serveur.` : ""
+        }`,
+      );
+      setImportEnCours(null);
+    } catch (e) {
+      toast.error(`Import impossible : ${(e as Error).message}`);
+    }
   };
 
   return (
@@ -1019,6 +1084,15 @@ function PreparationPspPage() {
         onChargerEsquisse={handleChargerEsquisse}
         sourceLabel={sourceLabel}
         referenceResume={referenceResume}
+      />
+      <ImportProgrammationDialog
+        fichier={importEnCours?.fichier ?? ""}
+        plan={importEnCours?.plan ?? null}
+        erreursLecture={importEnCours?.erreurs ?? []}
+        ouvert={importEnCours !== null}
+        onFermer={() => setImportEnCours(null)}
+        onEnregistrer={enregistrerImport}
+        onAfficherSeulement={afficherEsquisseSansEnregistrer}
       />
 
       <main className="mx-auto max-w-[2200px] space-y-4 px-4 pt-4 sm:px-6">

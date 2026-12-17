@@ -150,11 +150,11 @@ export const getPspFichiers2026 = createServerFn({ method: "GET" }).handler(asyn
     return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
   };
 
-  const programmation = parseProgrammationWorkbook(arrayBuffer(cheminProg), {
+  const programmation = await parseProgrammationWorkbook(arrayBuffer(cheminProg), {
     nom: "Prog_Secteur_11_2026.xlsx",
     feuille: "Prog 2026",
   });
-  const suivi = parseTravauxWorkbook(arrayBuffer(cheminSuivi));
+  const suivi = await parseTravauxWorkbook(arrayBuffer(cheminSuivi));
 
   return { disponible: true as const, programmation, suivi };
 });

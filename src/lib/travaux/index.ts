@@ -1,4 +1,4 @@
-import * as XLSX from "xlsx";
+import { chargerXlsx, xlsxCharge } from "../xlsx.ts";
 
 import type { ImportTravaux } from "@/lib/travaux/dashboard.functions";
 
@@ -85,7 +85,7 @@ const date = (value: unknown) => {
   if (value === null || value === undefined || value === "") return null;
   if (value instanceof Date) return value.toISOString().slice(0, 10);
   if (typeof value === "number") {
-    const parsed = XLSX.SSF.parse_date_code(value);
+    const parsed = xlsxCharge().SSF.parse_date_code(value);
     return parsed
       ? `${parsed.y}-${String(parsed.m).padStart(2, "0")}-${String(parsed.d).padStart(2, "0")}`
       : null;
@@ -228,7 +228,8 @@ const normaliserEtatANM = (value: string | null | undefined): string | null => {
 const moneyFields = new Set(["budget", "engage", "ecart", "paye", "solde"]);
 const dateFields = new Set(["date_demarrage", "date_fin_travaux", "date_communication"]);
 
-export function parseTravauxWorkbook(data: ArrayBuffer): ParsedTravaux {
+export async function parseTravauxWorkbook(data: ArrayBuffer): Promise<ParsedTravaux> {
+  const XLSX = await chargerXlsx();
   const workbook = XLSX.read(data, { cellDates: true });
   const sheet = workbook.Sheets[workbook.SheetNames[0]!];
   if (!sheet) throw new Error("Le classeur ne contient aucune feuille.");

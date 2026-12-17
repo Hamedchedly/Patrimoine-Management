@@ -18,7 +18,7 @@
  * Le fichier « esquisse PSP 2027 » est traité comme une SOURCE DE PRÉPARATION :
  * `parseEsquisse2027Workbook` le convertit en `PspOperation[]` sans rien stocker.
  */
-import * as XLSX from "xlsx";
+import { chargerXlsx } from "../xlsx.ts";
 
 import {
   PSP_ANNEES,
@@ -271,10 +271,11 @@ const normaliserCategorie = (v: unknown): PspCategorie | null => {
  *    (« 2026.old » et libellés texte sont ignorés) ;
  *  - C = catégorie budgétaire (GE/GT/CP) — jamais le code corps d'état.
  */
-export const parseProgrammationWorkbook = (
+export const parseProgrammationWorkbook = async (
   data: ArrayBuffer,
   opts: { nom?: string; feuille?: string | number } = {},
-): ResultatProgrammation => {
+): Promise<ResultatProgrammation> => {
+  const XLSX = await chargerXlsx();
   const classeur = XLSX.read(data, { type: "array" });
   const source = opts.nom ?? "programmation";
 
@@ -379,11 +380,11 @@ export const parseProgrammationWorkbook = (
  * Wrapper compatible V2 : convertit le fichier « esquisse 2027 » (années
  * 2027-2031) en `PspOperation[]` pour le brouillon courant.
  */
-export const parseEsquisse2027Workbook = (
+export const parseEsquisse2027Workbook = async (
   data: ArrayBuffer,
   fileName = "esquisse-psp-2027.xlsx",
-): ResultatEsquisse => {
-  const r = parseProgrammationWorkbook(data, { nom: fileName });
+): Promise<ResultatEsquisse> => {
+  const r = await parseProgrammationWorkbook(data, { nom: fileName });
   const operations = r.lignes.map((l, i) => {
     const programme = PSP_ANNEES.map((a) => l.programme[String(a)] ?? 0);
     const premier = PSP_ANNEES.findIndex((a, i2) => (programme[i2] ?? 0) > 0);

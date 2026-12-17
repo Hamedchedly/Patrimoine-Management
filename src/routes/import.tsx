@@ -55,7 +55,7 @@ function ImportPage() {
     setProgress(0);
     try {
       setMessage("Analyse du fichier…");
-      const parsed = parseIsisWorkbook(await file.arrayBuffer());
+      const parsed = await parseIsisWorkbook(await file.arrayBuffer());
       const runDate = new Date().toISOString().slice(0, 10);
 
       const steps: Array<() => Promise<unknown>> = [];

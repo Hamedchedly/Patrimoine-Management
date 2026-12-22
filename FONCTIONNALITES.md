@@ -57,6 +57,7 @@
 | `/dashboard-travaux` | Dashboard annuel | `src/routes/dashboard-travaux.tsx` |
 | `/suivi` | Suivi devis | `src/routes/suivi.tsx` |
 | `/preparation-psp` | Préparation PSP | `src/routes/preparation-psp.tsx` |
+| `/arbitrages` | Arbitrages | `src/routes/arbitrages.tsx` → `components/arbitrages/ArbitragesPage.tsx` |
 | `/pilotage` | Pilotage | `src/routes/pilotage.tsx` → `components/kanban/KanbanDevisDialog.tsx` |
 | `/import` | Admin › Import Patrimoine (ISIS) | `src/routes/import.tsx` |
 | `/import-travaux` | Admin › Import Suivi budgétaire annuel | `src/routes/import-travaux.tsx` |
@@ -250,6 +251,15 @@ Programmation pluriannuelle **2027 → 2031** (`PSP_ANNEES`). Statuts : brouillo
 | PSP-18 | Paramètres PSP (`PspSettingsDialog`) | Onglets Chargés clientèle, Corps d'état, Enveloppes budgétaires | [ ] Identiques à PAR-01/02 |
 | PSP-19 | Aperçu suivi (`PspSuiviApercu`) | Relance nécessaire, programmé, commandé, engagé, payé, reste | [ ] — |
 | PSP-20 | Opérations hors PSP | Création d'opérations sans programmation de rattachement (`origine` = hors_psp), lignes « suivi » matérialisées depuis l'import annuel | [ ] Anti-doublon TR + corps d'état + nature |
+
+### 8.1 Arbitrages (`/arbitrages`)
+
+| ID | Fonctionnalité | Règles | À vérifier |
+| --- | --- | --- | --- |
+| ARB-01 | Reprise des arbitrages (.json) | Ajoute seulement ce qui manque ; une ligne déjà présente n'est jamais écrasée. Le fichier de données n'est pas dans le dépôt (public) | [ ] Relancer l'import ne perd aucune décision |
+| ARB-02 | Synthèse | Budget, programmation fournie, retenu et écart par catégorie et par année ; signale les enveloppes PSP différentes | [ ] Sécurité « à programmer » comptée dans le retenu |
+| ARB-03 | Décision par opération | Valider, ajuster, garder la fournie, retirer, hors périmètre, à clarifier ; montants retenus toujours calculés ; chaque décision est ajoutée au journal | [ ] Accès non restreint (cf. §14) |
+| ARB-04 | Écarts avec la PSP | Comparaison en lecture seule avec le brouillon (`psp_lignes`) ; aucune correspondance ambiguë retenue | [ ] Rapprochements « à vérifier » |
 
 ---
 

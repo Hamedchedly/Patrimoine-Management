@@ -80,26 +80,26 @@ function FicheLotCard({
     return (
       <div className="rounded-md border bg-card px-2 py-1.5">
         <div className="flex items-center justify-between gap-2">
-          <span className="font-mono text-[11px] font-black text-primary">{fiche.code}</span>
+          <span className="font-mono text-xs font-semibold text-primary">{fiche.code}</span>
           <span className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={() => setEdition(true)}
-              className="inline-flex items-center gap-1 text-[9px] font-bold text-primary hover:underline"
+              className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline"
             >
               <Pencil className="size-2.5" /> Modifier
             </button>
             <button
               type="button"
               onClick={onSupprimer}
-              className="inline-flex items-center gap-1 text-[9px] font-bold text-muted-foreground hover:text-destructive"
+              className="inline-flex items-center gap-1 text-[11px] font-semibold text-muted-foreground hover:text-destructive"
               title="Retirer de cette demande (le lot du référentiel n'est pas touché)"
             >
               <Trash2 className="size-2.5" /> Supprimer
             </button>
           </span>
         </div>
-        <p className="mt-0.5 text-[10px] leading-snug text-muted-foreground">
+        <p className="mt-0.5 text-xs leading-snug text-muted-foreground">
           {lignesFiche(fiche).join("\n") || "Aucune information disponible."}
         </p>
       </div>
@@ -109,17 +109,17 @@ function FicheLotCard({
   return (
     <div className="space-y-1.5 rounded-md border bg-card p-2">
       <div className="flex items-center justify-between gap-2">
-        <span className="font-mono text-[11px] font-black text-primary">{fiche.code}</span>
+        <span className="font-mono text-xs font-semibold text-primary">{fiche.code}</span>
         <button
           type="button"
           onClick={() => setEdition(false)}
-          className="text-[9px] font-bold text-muted-foreground hover:text-primary"
+          className="text-[11px] font-semibold text-muted-foreground hover:text-primary"
         >
           Fermer l'édition
         </button>
       </div>
       {/* Identification — référentiel (lecture seule, jamais modifié) */}
-      <div className="rounded bg-muted/40 px-1.5 py-1 text-[10px] leading-snug text-muted-foreground">
+      <div className="rounded bg-muted/40 px-1.5 py-1 text-xs leading-snug text-muted-foreground">
         {[
           fiche.adresse ? (fiche.ville ? `${fiche.adresse}, ${fiche.ville}` : fiche.adresse) : null,
           fiche.batiment ? `Bâtiment ${fiche.batiment}` : null,
@@ -138,14 +138,12 @@ function FicheLotCard({
       {/* Occupation + champs pour la demande (mail uniquement) */}
       <div className="grid grid-cols-2 gap-1.5">
         <label className="space-y-0.5">
-          <span className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
-            Statut
-          </span>
+          <span className="text-[11px] font-semibold text-muted-foreground">Statut</span>
           <Select
             value={fiche.statut_occupation}
             onValueChange={(v) => set({ statut_occupation: v as StatutOccupation })}
           >
-            <SelectTrigger className="h-7 text-[10px]">
+            <SelectTrigger className="h-7 text-xs">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -158,42 +156,36 @@ function FicheLotCard({
           </Select>
         </label>
         <label className="space-y-0.5">
-          <span className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
-            Locataire
-          </span>
+          <span className="text-[11px] font-semibold text-muted-foreground">Locataire</span>
           <Input
             value={fiche.locataire_nom ?? ""}
             onChange={(e) => set({ locataire_nom: e.target.value || null })}
-            className="h-7 text-[10px]"
+            className="h-7 text-xs"
             placeholder="Nom du locataire"
           />
         </label>
         <label className="space-y-0.5">
-          <span className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
-            Téléphone
-          </span>
+          <span className="text-[11px] font-semibold text-muted-foreground">Téléphone</span>
           <Input
             value={fiche.locataire_telephone ?? ""}
             onChange={(e) => set({ locataire_telephone: e.target.value || null })}
-            className="h-7 text-[10px]"
+            className="h-7 text-xs"
             placeholder="Téléphone"
           />
         </label>
         <label className="space-y-0.5">
-          <span className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
+          <span className="text-[11px] font-semibold text-muted-foreground">
             Contact complémentaire
           </span>
           <Input
             value={fiche.contact_complement}
             onChange={(e) => set({ contact_complement: e.target.value })}
-            className="h-7 text-[10px]"
+            className="h-7 text-xs"
             placeholder="Email, gardien…"
           />
         </label>
         <label className="space-y-0.5">
-          <span className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
-            Surface (m²)
-          </span>
+          <span className="text-[11px] font-semibold text-muted-foreground">Surface (m²)</span>
           <Input
             inputMode="numeric"
             value={fiche.surface ?? ""}
@@ -201,77 +193,71 @@ function FicheLotCard({
               const n = Number(e.target.value.replace(/[^\d]/g, "")) || 0;
               set({ surface: e.target.value === "" ? null : n });
             }}
-            className="h-7 text-[10px]"
+            className="h-7 text-xs"
             placeholder="Surface"
           />
         </label>
         <label className="space-y-0.5">
-          <span className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
-            Nb de pièces
-          </span>
+          <span className="text-[11px] font-semibold text-muted-foreground">Nb de pièces</span>
           <Input
             value={fiche.nb_pieces}
             onChange={(e) => set({ nb_pieces: e.target.value })}
-            className="h-7 text-[10px]"
+            className="h-7 text-xs"
             placeholder="Nombre de pièces"
           />
         </label>
       </div>
       <label className="space-y-0.5">
-        <span className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
+        <span className="text-[11px] font-semibold text-muted-foreground">
           Localisation précise de l'intervention
         </span>
         <Input
           value={fiche.localisation_intervention}
           onChange={(e) => set({ localisation_intervention: e.target.value })}
-          className="h-7 text-[10px]"
+          className="h-7 text-xs"
           placeholder="Cuisine, salle de bain, toiture…"
         />
       </label>
       <label className="space-y-0.5">
-        <span className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
-          Conditions d'accès
-        </span>
+        <span className="text-[11px] font-semibold text-muted-foreground">Conditions d'accès</span>
         <Input
           value={fiche.conditions_acces}
           onChange={(e) => set({ conditions_acces: e.target.value })}
-          className="h-7 text-[10px]"
+          className="h-7 text-xs"
           placeholder="Accès, présence du locataire…"
         />
       </label>
       <div className="grid grid-cols-2 gap-1.5">
         <label className="space-y-0.5">
-          <span className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
-            Contraintes
-          </span>
+          <span className="text-[11px] font-semibold text-muted-foreground">Contraintes</span>
           <Input
             value={fiche.contraintes}
             onChange={(e) => set({ contraintes: e.target.value })}
-            className="h-7 text-[10px]"
+            className="h-7 text-xs"
             placeholder="Contraintes particulières"
           />
         </label>
         <label className="space-y-0.5">
-          <span className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
+          <span className="text-[11px] font-semibold text-muted-foreground">
             Créneaux / disponibilités
           </span>
           <Input
             value={fiche.creneaux}
             onChange={(e) => set({ creneaux: e.target.value })}
-            className="h-7 text-[10px]"
+            className="h-7 text-xs"
             placeholder="Créneaux possibles"
           />
         </label>
       </div>
       <label className="space-y-0.5">
-        <span className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
+        <span className="text-[11px] font-semibold text-muted-foreground">
           Observations complémentaires
         </span>
         <Textarea
           value={fiche.observations}
           onChange={(e) => set({ observations: e.target.value })}
           rows={2}
-          className="text-[10px]"
+          className="text-xs"
           placeholder="Informations utiles à l'entreprise"
         />
       </label>
@@ -327,7 +313,7 @@ export default function PspLotsDevisSection({
 
   if (lotIds.length === 0) {
     return (
-      <p className="text-[10px] text-muted-foreground">
+      <p className="text-xs text-muted-foreground">
         Aucun lot concerné dans le périmètre (adresse/périmètre) de la ligne.
       </p>
     );
@@ -335,17 +321,17 @@ export default function PspLotsDevisSection({
 
   return (
     <div className="space-y-1.5">
-      <p className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+      <p className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
         <MapPin className="size-3" /> Informations de l'intervention — Lots concernés
       </p>
       {isLoading ? (
-        <p className="text-[10px] text-muted-foreground">Chargement des informations des lots…</p>
+        <p className="text-xs text-muted-foreground">Chargement des informations des lots…</p>
       ) : isError ? (
-        <p className="text-[10px] font-bold text-destructive">
+        <p className="text-xs font-semibold text-destructive">
           Impossible de charger les informations des lots.
         </p>
       ) : fiches.length === 0 ? (
-        <p className="text-[10px] text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           Aucune information disponible pour les lots du périmètre.
         </p>
       ) : (
@@ -362,7 +348,7 @@ export default function PspLotsDevisSection({
       )}
       {fiches.length > 0 && onAjouterAuMail ? (
         <div className="space-y-1.5 rounded-md border bg-card px-2 py-1.5">
-          <p className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
+          <p className="text-[11px] font-semibold text-muted-foreground">
             Champs à inclure dans le mail
           </p>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -375,7 +361,7 @@ export default function PspLotsDevisSection({
                 ["observations", "Observations"],
               ] as const
             ).map(([cle, label]) => (
-              <label key={cle} className="flex cursor-pointer items-center gap-1 text-[10px]">
+              <label key={cle} className="flex cursor-pointer items-center gap-1 text-xs">
                 <input
                   type="checkbox"
                   checked={optionsMail[cle]}
@@ -391,8 +377,8 @@ export default function PspLotsDevisSection({
             size="sm"
             variant={confirme ? "default" : "outline"}
             className={cn(
-              "h-6 gap-1 text-[10px]",
-              confirme && "border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-600",
+              "h-6 gap-1 text-xs",
+              confirme && "border-success/40 bg-success text-success-foreground hover:bg-success",
             )}
             onClick={() => {
               onAjouterAuMail(composerBlocLotsMail(fiches, optionsMail));

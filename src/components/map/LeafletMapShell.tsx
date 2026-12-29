@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from "react";
-import { MapContainer, TileLayer, useMap } from "react-leaflet";
+import { MapContainer, useMap } from "react-leaflet";
+import FondDeCarte from "@/components/map/FondDeCarte";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 
@@ -42,7 +43,7 @@ export default function LeafletMapShell({
         style={{ height: "100%", width: "100%" }}
         zoomControl={false}
       >
-        <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+        <FondDeCarte />
         <FitBounds points={points} />
         {children}
       </MapContainer>

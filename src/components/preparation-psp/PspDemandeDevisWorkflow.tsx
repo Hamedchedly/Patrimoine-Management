@@ -201,7 +201,7 @@ export default function PspDemandeDevisWorkflow({
 
   return (
     <div className="rounded-lg border bg-card p-3">
-      <p className="mb-2 flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+      <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
         <Mail className="size-3.5" /> Demande de devis — entreprises suggérées
       </p>
 
@@ -224,7 +224,7 @@ export default function PspDemandeDevisWorkflow({
             return (
               <li
                 key={s.fournisseur_id}
-                className="flex flex-wrap items-center gap-2 rounded border border-dashed px-2 py-1 text-[11px]"
+                className="flex flex-wrap items-center gap-2 rounded border border-dashed px-2 py-1 text-xs"
               >
                 <button
                   type="button"
@@ -240,12 +240,12 @@ export default function PspDemandeDevisWorkflow({
                 </button>
                 <Badge
                   variant={s.correspondance === "forte" ? "default" : "secondary"}
-                  className="text-[9px]"
+                  className="text-[11px]"
                 >
                   {s.correspondance === "forte" ? "Correspondance forte" : "Entreprise compatible"}
                 </Badge>
                 <span className="text-muted-foreground">{s.etiquettes.join(" · ")}</span>
-                <span className="text-[9px] text-muted-foreground">
+                <span className="text-[11px] text-muted-foreground">
                   {s.commandes_total > 0
                     ? `${s.commandes_total} commande(s) historique(s)${
                         s.commandes_corps_etat > 0
@@ -254,33 +254,33 @@ export default function PspDemandeDevisWorkflow({
                       }`
                     : "Aucun historique de commandes"}
                 </span>
-                {s.email && <span className="text-[9px] text-muted-foreground">{s.email}</span>}
+                {s.email && <span className="text-[11px] text-muted-foreground">{s.email}</span>}
               </li>
             );
           })}
         </ul>
       ) : (
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           Aucune donnée disponible (activités manuelles non renseignées).
         </p>
       )}
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <Button
           size="sm"
-          className="h-7 text-[10px]"
+          className="h-7 text-xs"
           disabled={figee || selectionComplete.length === 0}
           onClick={() => setEditeur(selectionComplete[0] ?? null)}
         >
           <Mail className="size-3" /> Préparer la demande de devis
         </Button>
-        <span className="text-[9px] text-muted-foreground">
+        <span className="text-[11px] text-muted-foreground">
           {selectionComplete.length} entreprise(s) sélectionnée(s)
         </span>
       </div>
 
       {/* V8.8 §2 — recherche libre d'une AUTRE entreprise (référentiel fournisseurs) */}
       <div className="mt-2 border-t border-dashed pt-2">
-        <p className="mb-1 text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+        <p className="mb-1 text-xs font-semibold text-muted-foreground">
           <Search className="mr-1 inline size-3" />
           Rechercher une autre entreprise
         </p>
@@ -311,36 +311,32 @@ export default function PspDemandeDevisWorkflow({
               {editeur?.email ? (
                 editeur.email
               ) : (
-                <span className="font-semibold text-amber-700">
+                <span className="font-semibold text-warning-text">
                   Email fournisseur non renseigné
                 </span>
               )}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2">
-            <label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-              Sujet
-            </label>
+            <label className="text-xs font-semibold text-muted-foreground">Sujet</label>
             <Input
               value={sujet}
               onChange={(e) => setSujet(e.target.value)}
-              className="h-8 text-[11px]"
+              className="h-8 text-xs"
             />
-            <label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-              Corps
-            </label>
+            <label className="text-xs font-semibold text-muted-foreground">Corps</label>
             <Textarea
               value={corps}
               onChange={(e) => setCorps(e.target.value)}
               rows={12}
-              className="text-[11px]"
+              className="text-xs"
             />
           </div>
           <DialogFooter className="flex-wrap items-center gap-2">
             <Button
               variant="outline"
               size="sm"
-              className="h-7 text-[10px]"
+              className="h-7 text-xs"
               onClick={() => {
                 const m = modele();
                 setSujet(m.sujet);
@@ -352,7 +348,7 @@ export default function PspDemandeDevisWorkflow({
             <Button
               variant="outline"
               size="sm"
-              className="h-7 text-[10px]"
+              className="h-7 text-xs"
               onClick={() => navigator.clipboard?.writeText(`${sujet}\n\n${corps}`)}
             >
               Copier
@@ -374,8 +370,8 @@ export default function PspDemandeDevisWorkflow({
               }
               className={
                 editeur?.email
-                  ? "inline-flex h-7 items-center gap-1 rounded-md bg-primary px-3 text-[10px] font-medium text-primary-foreground hover:bg-primary/90"
-                  : "inline-flex h-7 cursor-not-allowed items-center gap-1 rounded-md bg-muted px-3 text-[10px] font-medium text-muted-foreground"
+                  ? "inline-flex h-7 items-center gap-1 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground hover:bg-primary/90"
+                  : "inline-flex h-7 cursor-not-allowed items-center gap-1 rounded-md bg-muted px-3 text-xs font-medium text-muted-foreground"
               }
             >
               <Mail className="size-3" /> Ouvrir dans ma messagerie
@@ -383,7 +379,7 @@ export default function PspDemandeDevisWorkflow({
             {/* V8.16p — confirmation SÉPARÉE de l'ouverture du mail */}
             <AlertDialog>
               <AlertDialogTrigger asChild>
-                <Button variant="outline" size="sm" className="h-7 text-[10px]">
+                <Button variant="outline" size="sm" className="h-7 text-xs">
                   <CheckSquare className="size-3" /> Confirmer l'envoi
                 </Button>
               </AlertDialogTrigger>
@@ -406,7 +402,7 @@ export default function PspDemandeDevisWorkflow({
             </AlertDialog>
           </DialogFooter>
           {enregistre && (
-            <p className="text-[11px] font-semibold text-emerald-700">
+            <p className="text-xs font-semibold text-success">
               ✓ Demande enregistrée — visible dans le Suivi.
             </p>
           )}

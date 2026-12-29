@@ -97,7 +97,7 @@ export default function FournisseursParLot() {
                   <span className="font-semibold">{lot.corps_etat}</span>
                   <Badge variant="secondary">{lot.entreprises.length} entreprise(s)</Badge>
                   {sansEmail > 0 && (
-                    <Badge variant="outline" className="border-amber-300 text-amber-800">
+                    <Badge variant="outline" className="border-warning/40 text-warning-text">
                       {sansEmail} sans e-mail
                     </Badge>
                   )}
@@ -123,13 +123,15 @@ export default function FournisseursParLot() {
                           : "activité compatible"}
                       </span>
                       {e.correspondance === "forte" && (
-                        <Badge className="bg-emerald-600 text-[10px] text-white">Habituelle</Badge>
+                        <Badge className="bg-success text-xs text-success-foreground">
+                          Habituelle
+                        </Badge>
                       )}
                       <span className="ml-auto text-xs">
                         {e.email ? (
                           <span className="text-muted-foreground">{e.email}</span>
                         ) : (
-                          <span className="font-semibold text-amber-700">e-mail manquant</span>
+                          <span className="font-semibold text-warning-text">e-mail manquant</span>
                         )}
                       </span>
                     </li>

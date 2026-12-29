@@ -33,7 +33,7 @@ export const moneyCents = (v: number): string => money2(v);
 
 /** Pourcentage ratio → « 12,3 % » (null → « — »). */
 export const pct = (v: number | null | undefined): string =>
-  v == null ? "—" : `${(v * 100).toFixed(1)} %`;
+  v == null ? "—" : `${(v * 100).toFixed(1).replace(".", ",")} %`;
 
 /**
  * Évolution ratio → « +12 % » / « -8 % » / « 0 % ».

@@ -155,7 +155,9 @@ export default function ArbitragesOperations({
                       {prioriteRetenue(l) ? <span>· {prioriteRetenue(l)}</span> : null}
                     </span>
                     {l.contexte.alerte ? (
-                      <span className="mt-1 block text-xs text-amber-700">{l.contexte.alerte}</span>
+                      <span className="mt-1 block text-xs text-warning-text">
+                        {l.contexte.alerte}
+                      </span>
                     ) : null}
                   </TableCell>
                   {retenu.map((v, i) => {

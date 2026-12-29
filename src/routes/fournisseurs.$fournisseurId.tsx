@@ -11,7 +11,6 @@ import {
   type ReactNode,
 } from "react";
 import {
-  Building2,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -32,6 +31,9 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
+import PageHeader, { LARGEUR_PAGE } from "@/components/PageHeader";
+import { EtatChargement, EtatVide } from "@/components/commun/Etats";
+import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -131,14 +133,14 @@ function CarteVillesClient({ villes }: { villes: VilleFournisseur[] }) {
   }, []);
   if (!isClient)
     return (
-      <div className="flex h-full w-full items-center justify-center bg-slate-50 text-[10px] font-black uppercase tracking-widest text-slate-300">
+      <div className="flex h-full w-full items-center justify-center bg-muted/40 text-xs font-semibold text-muted-foreground">
         Chargement carte...
       </div>
     );
   return (
     <Suspense
       fallback={
-        <div className="flex h-full w-full items-center justify-center bg-slate-50 text-[10px] font-black uppercase tracking-widest text-slate-300">
+        <div className="flex h-full w-full items-center justify-center bg-muted/40 text-xs font-semibold text-muted-foreground">
           Chargement carte...
         </div>
       }
@@ -312,7 +314,10 @@ function FournisseurFiche() {
   const autresAlias = aliases.filter(
     (a) => a.source !== "travaux_commandes" && a.source !== "psp_import_rows",
   );
-  const commandes = (data?.commandes ?? []) as CommandeFournisseur[];
+  const commandes = useMemo(
+    () => (data?.commandes ?? []) as CommandeFournisseur[],
+    [data?.commandes],
+  );
 
   // Fiche commande pilotée par l'URL (`?cmd=<commandeId>`, back-aware) :
   //  - le param présent ouvre l'overlay dès que les commandes du fournisseur sont chargées ;
@@ -325,7 +330,6 @@ function FournisseurFiche() {
     if (commandes.length === 0) return;
     const found = commandes.find((c) => c.id === cmdParam);
     if (found) setCommandeOuverte(found);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cmdParam, commandes]);
   const profil = (data?.profil ?? null) as ProfilActivite | null;
   const historique = (data?.historique_annuel ?? []) as {
@@ -334,7 +338,10 @@ function FournisseurFiche() {
     montant: number;
     part_marche: number | null;
   }[];
-  const activitesEffectives = (data?.activites_effectives ?? []) as ActiviteEffective[];
+  const activitesEffectives = useMemo(
+    () => (data?.activites_effectives ?? []) as ActiviteEffective[],
+    [data?.activites_effectives],
+  );
   const activitesManuel = (data?.activites_manuel ?? []) as ActiviteManuelle[];
   const activitesDisponibles = data?.activites_disponibles === true;
   const corpsDisponibles = (data?.corps_disponibles ?? []) as {
@@ -473,53 +480,56 @@ function FournisseurFiche() {
 
   return (
     <div className="min-h-screen bg-background">
-      <header className="border-b bg-card">
-        <div className="mx-auto flex max-w-[2200px] flex-wrap items-center gap-3 px-4 py-4 sm:px-6">
-          <div className="mr-auto">
-            <h1 className="flex items-center gap-2 text-lg font-semibold leading-tight">
-              <Building2 className="size-5 text-primary" />{" "}
-              {fournisseur ? libelleEntreprise(fournisseur.nom) : "Fournisseur"}
-            </h1>
-            <p className="text-sm text-muted-foreground">
-              {(data?.aliases as { identifiant_source?: string }[] | undefined)
-                ?.map((a) => a.identifiant_source)
-                .join(", ") ?? "aucun identifiant source"}
-            </p>
-          </div>
-          {fournisseur ? (
-            <Button onClick={() => setEditOpen(true)}>
-              <Pencil className="size-4" /> Modifier
-            </Button>
-          ) : null}
-          {fournisseur ? (
-            <Button variant={favori ? "default" : "outline"} onClick={onToggleFavori}>
-              <Star className={`size-4 ${favori ? "fill-current" : ""}`} />{" "}
-              {favori ? "Favori" : "Favoris"}
-            </Button>
-          ) : null}
-          <Button asChild variant="outline">
-            {/* Retour contextuel (P0-2) : restaure les filtres/tri de la liste s'ils ont
-                été persistés (sessionStorage) par /fournisseurs — sinon liste vierge. */}
-            <Link to="/fournisseurs" search={retourListeSearch}>
-              Retour
-            </Link>
+      <PageHeader
+        largeur="large"
+        title={fournisseur ? libelleEntreprise(fournisseur.nom) : "Fournisseur"}
+        subtitle={
+          (data?.aliases as { identifiant_source?: string }[] | undefined)?.length
+            ? `Numéro ${(data?.aliases as { identifiant_source?: string }[])
+                .map((a) => a.identifiant_source)
+                .join(", ")}`
+            : "Aucun numéro de fournisseur connu"
+        }
+      >
+        {fournisseur ? (
+          <Button onClick={() => setEditOpen(true)}>
+            <Pencil className="size-4" /> Modifier
           </Button>
-        </div>
-      </header>
+        ) : null}
+        {fournisseur ? (
+          <Button variant={favori ? "default" : "outline"} onClick={onToggleFavori}>
+            <Star className={`size-4 ${favori ? "fill-current" : ""}`} />{" "}
+            {favori ? "Favori" : "Favoris"}
+          </Button>
+        ) : null}
+        <Button asChild variant="outline">
+          {/* Retour contextuel (P0-2) : restaure les filtres/tri de la liste s'ils ont
+                été persistés (sessionStorage) par /fournisseurs — sinon liste vierge. */}
+          <Link to="/fournisseurs" search={retourListeSearch}>
+            Tous les fournisseurs
+          </Link>
+        </Button>
+      </PageHeader>
 
-      <main className="mx-auto max-w-[2200px] space-y-5 px-4 py-6 sm:px-6">
+      <main className={cn(LARGEUR_PAGE.large, "space-y-5 py-6")}>
         {isLoading ? (
-          <p className="px-4 py-8 text-sm text-muted-foreground">Chargement&</p>
+          <EtatChargement />
         ) : !fournisseur ? (
-          <Card>
-            <CardContent className="p-4 text-sm text-muted-foreground">
-              Fournisseur introuvable ou référentiel non disponible.
-            </CardContent>
-          </Card>
+          <EtatVide
+            titre="Fournisseur introuvable"
+            texte="Cette fiche n'existe pas ou a été supprimée."
+            action={
+              <Button asChild variant="outline">
+                <Link to="/fournisseurs" search={retourListeSearch}>
+                  Voir tous les fournisseurs
+                </Link>
+              </Button>
+            }
+          />
         ) : (
           <>
             <div className="flex flex-wrap items-end justify-between gap-3">
-              <h2 className="text-base font-bold">Analyse</h2>
+              <h2 className="text-base font-semibold">Analyse</h2>
               <div className="flex items-center gap-1">
                 <Button
                   size="icon"
@@ -576,7 +586,7 @@ function FournisseurFiche() {
             <div className="grid gap-5 lg:grid-cols-3">
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-base">ACTIVITÉS</CardTitle>
+                  <CardTitle className="text-base">Activités</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-3 text-sm">
                   <div className="flex items-center gap-2">
@@ -589,11 +599,13 @@ function FournisseurFiche() {
                         ] ?? ""
                       }
                     >
-                      {profil?.est_tce ? "TCE" : (profil?.famille_principale ?? "AUTRE")}
+                      {profil?.est_tce
+                        ? "TCE"
+                        : (profil?.famille_principale ?? "AUTRE").replace("AUTRE", "Autre")}
                     </Badge>
                   </div>
                   <div>
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                    <p className="text-xs font-semibold text-muted-foreground">
                       Activités principales
                     </p>
                     <div className="flex flex-wrap gap-1 pt-1">
@@ -609,9 +621,7 @@ function FournisseurFiche() {
                     </div>
                   </div>
                   <div>
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                      Autres activités
-                    </p>
+                    <p className="text-xs font-semibold text-muted-foreground">Autres activités</p>
                     <div className="flex flex-wrap gap-1 pt-1">
                       {autres.length ? (
                         autres.map((a) => (
@@ -629,27 +639,32 @@ function FournisseurFiche() {
 
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-base">KPIs — année {anneeSelect ?? "—"}</CardTitle>
+                  <CardTitle className="text-base">
+                    {anneeSelect ? `Chiffres ${anneeSelect}` : "Chiffres"}
+                  </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-1 text-sm">
                   <Ligne label="Commandes" value={String(kpisAnnee?.commandes ?? 0)} />
                   <Ligne label="Montant engagé" value={money2(kpisAnnee?.montant ?? 0)} />
                   <Ligne
-                    label="Évol. commandes"
+                    label="Évolution des commandes"
                     value={<EvoCell v={kpisAnnee?.evolution_commandes} />}
                   />
                   <Ligne
-                    label="Évol. montant"
+                    label="Évolution du montant"
                     value={<EvoCell v={kpisAnnee?.evolution_montant} />}
                   />
                   <Ligne label="Part de marché" value={pct(kpisAnnee?.part_marche)} />
-                  <Ligne label="Part marché moyenne" value={pct(kpisAnnee?.part_marche_moyenne)} />
+                  <Ligne
+                    label="Part de marché moyenne"
+                    value={pct(kpisAnnee?.part_marche_moyenne)}
+                  />
                 </CardContent>
               </Card>
 
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-base">CONTACTS</CardTitle>
+                  <CardTitle className="text-base">Contacts</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-3 text-sm">
                   {contacts.length === 0 ? (
@@ -683,7 +698,7 @@ function FournisseurFiche() {
 
             <Card>
               <CardHeader>
-                <CardTitle className="text-base">HISTORIQUE ANNUEL</CardTitle>
+                <CardTitle className="text-base">Année par année</CardTitle>
               </CardHeader>
               <CardContent className="space-y-1 text-sm">
                 {historique.length === 0 ? (
@@ -704,7 +719,7 @@ function FournisseurFiche() {
             <Card>
               <CardHeader>
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <CardTitle className="text-base">DÉTAIL DES ACTIVITÉS</CardTitle>
+                  <CardTitle className="text-base">Détail des activités</CardTitle>
                   {activitesDisponibles ? (
                     editActivites ? (
                       <div className="flex flex-wrap gap-2">
@@ -728,7 +743,7 @@ function FournisseurFiche() {
                     )
                   ) : (
                     <span className="text-xs text-muted-foreground">
-                      Couche « fournisseur_activites » non disponible (migration à valider).
+                      La modification des activités n'est pas encore activée.
                     </span>
                   )}
                 </div>
@@ -816,7 +831,7 @@ function FournisseurFiche() {
                                 <Tooltip>
                                   <TooltipTrigger asChild>
                                     <span className="inline-flex cursor-help" tabIndex={0}>
-                                      <Info className="size-3.5 text-amber-500" />
+                                      <Info className="size-3.5 text-warning" />
                                     </span>
                                   </TooltipTrigger>
                                   <TooltipContent>
@@ -836,7 +851,7 @@ function FournisseurFiche() {
 
                 {editActivites && activitesDisponibles ? (
                   <div className="border-t p-3">
-                    <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                    <p className="mb-2 text-xs font-semibold text-muted-foreground">
                       Ajouter un corps d'état
                     </p>
                     <div className="flex flex-wrap items-end gap-2">
@@ -845,7 +860,7 @@ function FournisseurFiche() {
                         <Input
                           value={addSearch}
                           onChange={(e) => setAddSearch(e.target.value)}
-                          placeholder="Rechercher un corps d'état réel&"
+                          placeholder="Rechercher un corps d'état…"
                           className="pl-8"
                         />
                       </div>
@@ -891,7 +906,7 @@ function FournisseurFiche() {
                             className="flex w-full items-center justify-between rounded px-2 py-1 text-left text-xs hover:bg-muted"
                           >
                             <span className="font-mono">{c.corps_etat}</span>
-                            <Plus className="size-3.5 text-emerald-600" />
+                            <Plus className="size-3.5 text-success" />
                           </button>
                         ))
                       )}
@@ -904,10 +919,10 @@ function FournisseurFiche() {
             <div className="grid gap-5 lg:grid-cols-2">
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-base">PATRIMOINE — CARTE DES VILLES</CardTitle>
+                  <CardTitle className="text-base">Où il intervient</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-3 text-sm">
-                  <div className="h-72 overflow-hidden rounded-lg border bg-slate-50">
+                  <div className="h-72 overflow-hidden rounded-lg border bg-muted/40">
                     {villesCarte.length > 0 ? (
                       <CarteVillesClient villes={villesCarte} />
                     ) : (
@@ -917,11 +932,11 @@ function FournisseurFiche() {
                     )}
                   </div>
                   {villesNonLocalisees.length > 0 || commandesSansVille > 0 ? (
-                    <div className="rounded-lg border border-amber-200 bg-amber-50 p-3">
-                      <p className="text-xs font-semibold text-amber-700">
-                        Villes non géolocalisables (listées — jamais positionnées sur la carte)
+                    <div className="rounded-lg border border-warning/40 bg-warning/15 p-3">
+                      <p className="text-xs font-semibold text-warning-text">
+                        Villes absentes de la carte
                       </p>
-                      <p className="mt-0.5 text-xs text-amber-700">
+                      <p className="mt-0.5 text-xs text-warning-text">
                         {villesNonLocalisees.length > 0 ? villesNonLocalisees.join(", ") : ""}
                         {commandesSansVille > 0
                           ? `${villesNonLocalisees.length > 0 ? " · " : ""}${commandesSansVille} commande(s) sans ville déterminée`
@@ -975,21 +990,21 @@ function FournisseurFiche() {
               </Card>
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-base">IDENTITÉ</CardTitle>
+                  <CardTitle className="text-base">Identité</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-1 text-sm">
                   <Ligne label="Nom" value={libelleEntreprise(fournisseur?.nom) ?? "—"} />
-                  <div className="border-b border-slate-50 pb-1">
+                  <div className="border-b border-border pb-1">
                     <p className="text-muted-foreground">Identifiants sources</p>
                     <div className="mt-1 space-y-0.5">
                       <p className="flex items-center justify-between gap-3">
-                        <span className="text-muted-foreground">Ref ISIS</span>
+                        <span className="text-muted-foreground">Référence ISIS</span>
                         <span className="font-mono font-semibold">
                           {refIsis ?? "Non renseigné"}
                         </span>
                       </p>
                       <p className="flex items-center justify-between gap-3">
-                        <span className="text-muted-foreground">FRAN_NUM</span>
+                        <span className="text-muted-foreground">Numéro interne</span>
                         <span className="font-mono font-semibold">
                           {franNum ?? "Non renseigné"}
                         </span>
@@ -1001,7 +1016,7 @@ function FournisseurFiche() {
                         </p>
                       ))}
                     </div>
-                    <p className="mt-1 text-[10px] text-muted-foreground">
+                    <p className="mt-1 text-xs text-muted-foreground">
                       Rattachement FRAN_NUM soumis à validation humaine (aucun rapprochement
                       automatique).
                     </p>
@@ -1093,7 +1108,7 @@ function FournisseurFiche() {
                               >
                                 État
                                 {filtresEtat.length > 0 ? (
-                                  <span className="rounded-full bg-primary px-1.5 text-[9px] font-black text-primary-foreground">
+                                  <span className="rounded-full bg-primary px-1.5 text-[11px] font-semibold text-primary-foreground">
                                     {filtresEtat.length}
                                   </span>
                                 ) : (
@@ -1103,7 +1118,7 @@ function FournisseurFiche() {
                             </PopoverTrigger>
                             <PopoverContent className="w-64 p-3" align="start">
                               <div className="space-y-2">
-                                <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                                <p className="text-xs font-semibold text-muted-foreground">
                                   Filtrer par état ({filtresEtat.length})
                                 </p>
                                 {etatsDisponibles.length === 0 ? (
@@ -1218,7 +1233,7 @@ function FournisseurFiche() {
                                   {c.patrimoine}
                                   {c.patrimoine_ambigu ? (
                                     <span
-                                      className="ml-1 text-amber-500"
+                                      className="ml-1 text-warning"
                                       title="Rattachement patrimoine ambigu"
                                     >
                                       ⚠
@@ -1311,7 +1326,7 @@ function FournisseurFiche() {
 
 function Ligne({ label, value }: { label: string; value: ReactNode }) {
   return (
-    <p className="flex justify-between gap-3 border-b border-slate-50 pb-1">
+    <p className="flex justify-between gap-3 border-b border-border pb-1">
       <span className="text-muted-foreground">{label}</span>
       <span className="font-semibold">{value}</span>
     </p>
@@ -1436,18 +1451,14 @@ function ModifierFournisseurDialog({
         </DialogHeader>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="sm:col-span-2">
-            <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-              Identité
-            </p>
+            <p className="mb-2 text-xs font-semibold text-muted-foreground">Identité</p>
             <Labeled label="Nom entreprise *">
               <Input value={form.nom} onChange={setField("nom")} placeholder="Entreprise Dupont" />
             </Labeled>
           </div>
 
           <div className="sm:col-span-2">
-            <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-              Coordonnées
-            </p>
+            <p className="mb-2 text-xs font-semibold text-muted-foreground">Coordonnées</p>
           </div>
           <Labeled label="Adresse">
             <Input value={form.adresse} onChange={setField("adresse")} />
@@ -1469,9 +1480,7 @@ function ModifierFournisseurDialog({
           </Labeled>
 
           <div className="space-y-3 sm:col-span-2">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-              Contacts
-            </p>
+            <p className="text-xs font-semibold text-muted-foreground">Contacts</p>
             {form.contacts.length === 0 ? (
               <p className="text-xs text-muted-foreground">
                 Aucun contact. Cliquez sur « Ajouter un contact ».
@@ -1480,9 +1489,7 @@ function ModifierFournisseurDialog({
               form.contacts.map((c, i) => (
                 <div key={c.id ?? `nouveau-${i}`} className="space-y-2 rounded-lg border p-3">
                   <div className="flex items-center justify-between">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                      Contact {i + 1}
-                    </p>
+                    <p className="text-xs font-semibold text-muted-foreground">Contact {i + 1}</p>
                     <Button
                       size="sm"
                       variant="ghost"
@@ -1531,9 +1538,7 @@ function ModifierFournisseurDialog({
           </div>
 
           <div className="sm:col-span-2">
-            <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-              Notes
-            </p>
+            <p className="mb-2 text-xs font-semibold text-muted-foreground">Notes</p>
             <Labeled label="Notes internes">
               <Textarea
                 value={form.notes}
@@ -1604,21 +1609,21 @@ function ReinitialiserActivitesDialog({
                   const actuel = a.niveau;
                   const auto = a.niveau_auto;
                   let effet: string;
-                  let classe = "text-slate-500";
+                  let classe = "text-muted-foreground";
                   if (auto == null) {
                     effet = "Sera retirée du profil automatique";
-                    classe = "text-red-500";
+                    classe = "text-destructive";
                   } else if (actuel === auto) {
                     effet = "Inchangée";
-                    classe = "text-slate-500";
+                    classe = "text-muted-foreground";
                   } else if (
                     (ORDRE_NIVEAU[actuel ?? "occasionnel"] ?? 3) < (ORDRE_NIVEAU[auto] ?? 3)
                   ) {
                     effet = "Descendra";
-                    classe = "text-red-500";
+                    classe = "text-destructive";
                   } else {
                     effet = "Montera";
-                    classe = "text-emerald-600";
+                    classe = "text-success";
                   }
                   return (
                     <TableRow key={a.code}>

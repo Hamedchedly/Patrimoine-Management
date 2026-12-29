@@ -56,7 +56,7 @@ export default function ArbitragesSynthese({
         {sansDecision ? ` · Sans décision : ${sansDecision}` : ""}
       </p>
       {enveloppesDifferentes.length > 0 ? (
-        <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+        <div className="rounded-md border border-warning/40 bg-warning/15 p-3 text-sm text-warning-text">
           <p className="font-semibold">
             Les enveloppes de la Préparation PSP ne sont pas celles de l'arbitrage
           </p>
@@ -93,7 +93,7 @@ export default function ArbitragesSynthese({
                       key={i}
                       className={cn(
                         "tabnum whitespace-nowrap text-right font-semibold",
-                        v > 0 ? "text-destructive" : v < 0 ? "text-amber-700" : "text-emerald-700",
+                        v > 0 ? "text-destructive" : v < 0 ? "text-warning-text" : "text-success",
                       )}
                     >
                       {v > 0 ? "+" : ""}

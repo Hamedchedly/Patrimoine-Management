@@ -159,14 +159,14 @@ export default function PspDevisPanel({
   return (
     <div className="rounded-lg border bg-surface/60 p-3">
       <div className="flex items-center justify-between gap-2">
-        <p className="flex items-center gap-1.5 text-xs font-black uppercase tracking-widest text-muted-foreground">
+        <p className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
           <Building2 className="size-3.5" />
           Devis
         </p>
         <div className="flex items-center gap-2">
           {/* V7.9 §3 — case Oui/Non unifiée : NON → aucun formulaire ; OUI →
               formulaire (ajout si aucun devis, sinon édition existante). */}
-          <label className="flex cursor-pointer items-center gap-1.5 text-xs font-bold">
+          <label className="flex cursor-pointer items-center gap-1.5 text-xs font-semibold">
             <input
               type="checkbox"
               checked={devisOui || ajoutOuvert}
@@ -190,9 +190,9 @@ export default function PspDevisPanel({
           </label>
           <Badge
             className={cn(
-              "font-bold",
+              "font-semibold",
               devisRecu
-                ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                ? "border-success/40 bg-success/10 text-success"
                 : "border-border bg-muted text-muted-foreground",
             )}
           >
@@ -284,7 +284,7 @@ export default function PspDevisPanel({
                   <span className="flex flex-wrap items-center gap-1.5 text-xs font-medium">
                     {/* V8.8 §1 — nom absent → « Fournisseur n°… » / « Entreprise non
                         renseignée » (aucune valeur vide, aucun nom inventé). */}
-                    <span className="font-black">
+                    <span className="font-semibold">
                       {libelleEntrepriseAvecId(
                         d.entreprise,
                         (d as PspDevis & { numero_fournisseur?: string | null }).numero_fournisseur,
@@ -292,33 +292,33 @@ export default function PspDevisPanel({
                       )}
                     </span>
                     {d.document_reference ? (
-                      <span className="font-mono text-[10px] text-muted-foreground">
+                      <span className="font-mono text-xs text-muted-foreground">
                         N° {d.document_reference}
                       </span>
                     ) : null}
                     {d.date_demande ? (
-                      <span className="text-[10px] text-muted-foreground">
+                      <span className="text-xs text-muted-foreground">
                         Demande le {new Date(d.date_demande).toLocaleDateString("fr-FR")}
                       </span>
                     ) : null}
                     {d.date_devis ? (
-                      <span className="text-[10px] text-muted-foreground">
+                      <span className="text-xs text-muted-foreground">
                         Devis le {new Date(d.date_devis).toLocaleDateString("fr-FR")}
                       </span>
                     ) : null}
                     {d.statut ? (
-                      <span className="text-[10px] text-muted-foreground">
+                      <span className="text-xs text-muted-foreground">
                         {DEVIS_STATUT_LABELS[d.statut] ?? d.statut}
                       </span>
                     ) : null}
                     {d.commentaire ? (
-                      <span className="text-[10px] font-normal text-muted-foreground">
+                      <span className="text-xs font-normal text-muted-foreground">
                         — {d.commentaire}
                       </span>
                     ) : null}
                   </span>
                   <span className="flex items-center gap-1">
-                    <span className="tabnum text-xs font-bold">{money0(d.montant)}</span>
+                    <span className="tabnum text-xs font-semibold">{money0(d.montant)}</span>
                     {!figee ? (
                       <>
                         <Button
@@ -446,14 +446,14 @@ export default function PspDevisPanel({
               icone={<TrendingDown className="size-3" />}
               label="Minimum"
               valeur={money0(stats?.min)}
-              className="text-emerald-600"
+              className="text-success"
             />
             <MiniStat label="Moyenne" valeur={money0(stats?.moyenne)} className="text-foreground" />
             <MiniStat
               icone={<TrendingUp className="size-3" />}
               label="Maximum"
               valeur={money0(stats?.max)}
-              className="text-orange-600"
+              className="text-warning-text"
             />
           </div>
 
@@ -464,14 +464,14 @@ export default function PspDevisPanel({
               valeur={estimation !== null ? money0(estimation) : "—"}
             />
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-muted-foreground">Écart</span>
+              <span className="text-xs font-semibold text-muted-foreground">Écart</span>
               <span
                 className={cn(
-                  "tabnum text-xs font-black",
+                  "tabnum text-xs font-semibold",
                   ecart === null
                     ? "text-muted-foreground"
                     : ecart >= 0
-                      ? "text-emerald-600"
+                      ? "text-success"
                       : "text-destructive",
                 )}
               >
@@ -482,9 +482,9 @@ export default function PspDevisPanel({
         </>
       ) : null}
 
-      <p className="mt-2 text-[10px] text-muted-foreground">
-        Programmation couverte : {PSP_ANNEES[0] ?? 2027} →{" "}
-        {PSP_ANNEES[PSP_ANNEES.length - 1] ?? 2031} — devis persistés dans psp_devis.
+      <p className="mt-2 text-xs text-muted-foreground">
+        Programmation couverte : {PSP_ANNEES[0] ?? 2027} à{" "}
+        {PSP_ANNEES[PSP_ANNEES.length - 1] ?? 2031}.
       </p>
     </div>
   );
@@ -503,11 +503,11 @@ function MiniStat({
 }) {
   return (
     <div className="rounded-md border bg-card px-2 py-1.5">
-      <p className="flex items-center gap-1 text-[9px] font-black uppercase tracking-widest text-muted-foreground">
+      <p className="flex items-center gap-1 text-[11px] font-semibold text-muted-foreground">
         {icone}
         {label}
       </p>
-      <p className={cn("tabnum mt-0.5 text-xs font-black", className)}>{valeur}</p>
+      <p className={cn("tabnum mt-0.5 text-xs font-semibold", className)}>{valeur}</p>
     </div>
   );
 }
@@ -516,7 +516,7 @@ function LigneComparaison({ label, valeur }: { label: string; valeur: string }) 
   return (
     <div className="flex items-center justify-between">
       <span className="text-xs font-medium text-muted-foreground">{label}</span>
-      <span className="tabnum text-xs font-bold">{valeur}</span>
+      <span className="tabnum text-xs font-semibold">{valeur}</span>
     </div>
   );
 }

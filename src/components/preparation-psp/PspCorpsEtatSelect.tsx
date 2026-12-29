@@ -63,12 +63,12 @@ export default function PspCorpsEtatSelect({
         </div>
         <div className="max-h-52 overflow-auto p-1">
           {groupes.length === 0 && !q.trim() ? (
-            <p className="px-2 py-2 text-[10px] text-muted-foreground">Aucun corps d'état.</p>
+            <p className="px-2 py-2 text-xs text-muted-foreground">Aucun corps d'état.</p>
           ) : null}
           {q.trim() ? (
             <button
               type="button"
-              className="flex w-full items-center justify-between gap-2 rounded bg-primary/5 px-2 py-1 text-left text-xs font-bold text-primary hover:bg-accent"
+              className="flex w-full items-center justify-between gap-2 rounded bg-primary/5 px-2 py-1 text-left text-xs font-semibold text-primary hover:bg-accent"
               onClick={() => {
                 onValueChange(q.trim());
                 setOuvert(false);
@@ -80,7 +80,7 @@ export default function PspCorpsEtatSelect({
           ) : null}
           {groupes.map((g) => (
             <div key={g.categorie}>
-              <p className="px-2 pb-0.5 pt-2 text-[9px] font-black uppercase tracking-widest text-muted-foreground">
+              <p className="px-2 pb-0.5 pt-2 text-[11px] font-semibold text-muted-foreground">
                 {g.categorie}
               </p>
               {g.items.map((c) => (
@@ -89,7 +89,7 @@ export default function PspCorpsEtatSelect({
                   type="button"
                   className={cn(
                     "flex w-full items-center justify-between gap-2 rounded px-2 py-1 text-left text-xs hover:bg-accent",
-                    value === c && "bg-primary/10 font-bold",
+                    value === c && "bg-primary/10 font-semibold",
                   )}
                   onClick={() => {
                     onValueChange(c);

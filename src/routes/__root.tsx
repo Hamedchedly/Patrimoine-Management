@@ -7,7 +7,7 @@ import {
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import type { ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { Toaster } from "@/components/ui/sonner";
@@ -18,7 +18,7 @@ function NotFoundComponent() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
-        <h1 className="text-7xl font-bold text-foreground">404</h1>
+        <h1 className="text-5xl font-semibold text-foreground">404</h1>
         <h2 className="mt-4 text-xl font-semibold text-foreground">Page introuvable</h2>
         <p className="mt-2 text-sm text-muted-foreground">
           La page demandée n'existe pas ou a été déplacée.
@@ -39,7 +39,6 @@ function NotFoundComponent() {
 function ErrorComponent({ error, reset }: { error: unknown; reset: () => void }) {
   console.error(error);
   const router = useRouter();
-  useEffect(() => {}, [error]);
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -120,11 +119,13 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       {/* Navigation globale persistante (Phase 6, P1) — pôles métier. */}
       <AppNavigation />
-      {/* Bouton flottant universel « Signaler un bug » (V8.20). */}
+      {/* Formulaire « Signaler un problème », ouvert depuis le menu Admin. */}
       <BugReportLauncher />
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <Outlet />
-      <Toaster />
+      <div id="contenu" tabIndex={-1} className="outline-none">
+        <Outlet />
+      </div>
+      <Toaster position="bottom-right" />
     </QueryClientProvider>
   );
 }

@@ -1,14 +1,7 @@
-import { useRef, useState } from "react";
-import {
-  CalendarRange,
-  Download,
-  FlaskConical,
-  HelpCircle,
-  History,
-  ScanSearch,
-  Upload,
-} from "lucide-react";
+import { useRef, useState, type ReactNode } from "react";
+import { ChevronDown, Download, HelpCircle, Plus, Settings2, Upload } from "lucide-react";
 
+import PageHeader from "@/components/PageHeader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -18,156 +11,132 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { PSP_ANNEES } from "@/lib/psp/prep";
 
-/**
- * En-tête du module « Préparation PSP » :
- * titre, sous-titre, badge « Brouillon », badge de source de données
- * (mock / esquisse fichier / référence réelle), et actions.
- * Le sélecteur d'exercice vit dans la répartition annuelle (filtre unique) ;
- * V9 — l'import affiche un aperçu puis enregistre les nouvelles lignes en base.
- */
+const COLONNES_FICHIER = [
+  "TR (numéro de tranche)",
+  "Arl/sect (référence ou secteur)",
+  "ADRESSE",
+  "Ville",
+  "C (GT, GE ou CP)",
+  "CORPS D'ÉTAT",
+  "Ch. Op. (chargé d'opération)",
+  "Ligne budgétaire",
+  "NATURE TRAVAUX",
+  "Remarques",
+  ...PSP_ANNEES.map(String),
+];
+
+/** En-tête de la préparation : une action principale, le reste dans le menu « Fichier ». */
 export default function PspHeader({
-  onAncienneProgrammation,
-  onAnalyser,
-  onSimulation,
+  onAjouter,
+  onParametres,
   onExporter,
   onChargerEsquisse,
-  sourceLabel,
-  referenceResume,
+  figee,
+  bas,
 }: {
-  onAncienneProgrammation: () => void;
-  onAnalyser: () => void;
-  onSimulation: () => void;
+  /** Absent tant qu'aucune programmation n'existe ou quand elle est figée. */
+  onAjouter: (() => void) | undefined;
+  onParametres: () => void;
   onExporter: () => void;
   onChargerEsquisse: (file: File) => void;
-  sourceLabel: string;
-  referenceResume: string | null;
+  figee: boolean;
+  bas?: ReactNode;
 }) {
   const fichierRef = useRef<HTMLInputElement>(null);
-  const [esquisseAideOuverte, setEsquisseAideOuverte] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const [aide, setAide] = useState(false);
+  const choisir = (action: () => void) => () => {
+    setMenu(false);
+    action();
+  };
 
   return (
-    <header className="sticky top-11 z-30 border-b bg-white/90 shadow-sm backdrop-blur-lg">
-      <div className="mx-auto max-w-[2200px] px-4 py-3 sm:px-6">
-        <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-          <div className="flex items-center gap-3">
-            <div className="rounded-lg bg-primary p-2 text-primary-foreground shadow-md shadow-primary/20">
-              <CalendarRange className="size-5" />
-            </div>
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-lg font-black uppercase tracking-tight text-foreground">
-                  Préparation PSP
-                </h1>
-                <Badge className="border-amber-200 bg-amber-100 text-amber-800 hover:bg-amber-100">
-                  Brouillon
-                </Badge>
-                <Badge
-                  variant="outline"
-                  className="border-primary/30 bg-primary/5 font-mono text-[10px] font-bold text-primary"
-                  title="Source des opérations de la programmation en préparation"
-                >
-                  Source : {sourceLabel}
-                </Badge>
-              </div>
-              <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
-                Programmation pluriannuelle des travaux
-                {referenceResume ? ` · ${referenceResume}` : ""}
-              </p>
-            </div>
-          </div>
+    <>
+      <PageHeader
+        largeur="large"
+        title={
+          <>
+            Préparation PSP {PSP_ANNEES[0]}-{PSP_ANNEES[PSP_ANNEES.length - 1]}
+            <Badge variant={figee ? "secondary" : "outline"}>{figee ? "Figée" : "Brouillon"}</Badge>
+          </>
+        }
+        subtitle="Programmation des travaux sur cinq ans, à ajuster aux enveloppes."
+        bas={bas}
+      >
+        <input
+          ref={fichierRef}
+          type="file"
+          accept=".xlsx,.xls"
+          className="hidden"
+          aria-label="Fichier de programmation"
+          onChange={(e) => {
+            const fichier = e.target.files?.[0];
+            if (fichier) onChargerEsquisse(fichier);
+            e.target.value = "";
+          }}
+        />
+        <Button variant="ghost" size="sm" onClick={onParametres}>
+          <Settings2 className="size-4" />
+          Paramètres
+        </Button>
+        <Popover open={menu} onOpenChange={setMenu}>
+          <PopoverTrigger asChild>
+            <Button variant="outline" size="sm">
+              Fichier
+              <ChevronDown className="size-4" />
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent align="end" className="w-64 p-1">
+            <EntreeMenu onClick={choisir(() => fichierRef.current?.click())}>
+              <Upload /> Importer une programmation
+            </EntreeMenu>
+            <EntreeMenu onClick={choisir(onExporter)}>
+              <Download /> Exporter en Excel
+            </EntreeMenu>
+            <EntreeMenu onClick={choisir(() => setAide(true))}>
+              <HelpCircle /> Colonnes attendues à l'import
+            </EntreeMenu>
+          </PopoverContent>
+        </Popover>
+        {onAjouter ? (
+          <Button size="sm" onClick={onAjouter}>
+            <Plus className="size-4" />
+            Ajouter une opération
+          </Button>
+        ) : null}
+      </PageHeader>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <input
-              ref={fichierRef}
-              type="file"
-              accept=".xlsx,.xls"
-              className="hidden"
-              onChange={(e) => {
-                const fichier = e.target.files?.[0];
-                if (fichier) onChargerEsquisse(fichier);
-                e.target.value = "";
-              }}
-            />
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => fichierRef.current?.click()}
-              title="Importer un fichier de programmation (ex. esquisse 2027) : aperçu, puis enregistrement dans la programmation"
-            >
-              <Upload className="size-3.5" />
-              Importer la programmation
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="size-8 text-muted-foreground"
-              onClick={() => setEsquisseAideOuverte(true)}
-              title="Colonnes attendues dans le fichier Esquisse 2027"
-            >
-              <HelpCircle className="size-4" />
-            </Button>
-            <Button variant="outline" size="sm" onClick={onAncienneProgrammation}>
-              <History className="size-3.5" />
-              Ancienne programmation
-            </Button>
-            <Button variant="outline" size="sm" onClick={onAnalyser}>
-              <ScanSearch className="size-3.5" />
-              Analyser
-            </Button>
-            <Button variant="outline" size="sm" onClick={onSimulation}>
-              <FlaskConical className="size-3.5" />
-              Simulation
-            </Button>
-            <Button variant="outline" size="sm" onClick={onExporter}>
-              <Download className="size-3.5" />
-              Exporter
-            </Button>
-          </div>
-        </div>
-      </div>
-
-      {/* V8.16x — aide : ordre des colonnes attendu par le parser Esquisse 2027. */}
-      <Dialog open={esquisseAideOuverte} onOpenChange={setEsquisseAideOuverte}>
-        <DialogContent className="w-[min(94vw,520px)] sm:max-w-[520px]">
+      <Dialog open={aide} onOpenChange={setAide}>
+        <DialogContent className="w-[min(94vw,480px)] sm:max-w-[480px]">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <HelpCircle className="size-4 text-primary" />
-              Fichier de programmation — colonnes attendues
-            </DialogTitle>
+            <DialogTitle>Colonnes attendues à l'import</DialogTitle>
             <DialogDescription>
-              Ordre exact des colonnes du fichier Excel lu par le parser (ligne d'en-tête avec la
-              cellule « TR » ; les années sont des en-têtes numériques à 4 chiffres).
+              Le fichier Excel doit contenir une ligne d'en-tête avec « TR », puis ces colonnes dans
+              cet ordre.
             </DialogDescription>
           </DialogHeader>
-          <ol className="space-y-1 text-sm">
-            {[
-              "TR (numéro de tranche)",
-              "Arl/sect (référence / secteur)",
-              "ADRESSE",
-              "Ville",
-              "C (catégorie budgétaire GT / GE / CP)",
-              "CORPS D'ÉTAT",
-              "Ch. Op. (charge d'opération)",
-              "Ligne budgétaire",
-              "NATURE TRAVAUX",
-              "Remarques",
-              "2027",
-              "2028",
-              "2029",
-              "2030",
-              "2031",
-            ].map((c, i) => (
-              <li key={c} className="flex gap-2">
-                <span className="w-6 shrink-0 text-right font-mono text-[10px] font-black text-primary">
-                  {i + 1}
-                </span>
-                <span className="font-medium">{c}</span>
-              </li>
+          <ol className="list-decimal space-y-1 pl-6 text-sm marker:text-muted-foreground">
+            {COLONNES_FICHIER.map((c) => (
+              <li key={c}>{c}</li>
             ))}
           </ol>
         </DialogContent>
       </Dialog>
-    </header>
+    </>
+  );
+}
+
+function EntreeMenu({ onClick, children }: { onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex w-full cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-accent [&_svg]:size-4 [&_svg]:text-muted-foreground"
+    >
+      {children}
+    </button>
   );
 }

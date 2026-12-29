@@ -153,7 +153,7 @@ export default function SuiviOperationFiche({
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[92vh] w-[min(94vw,960px)] gap-0 p-0 sm:max-w-[960px]">
+      <DialogContent className="max-h-[92vh] w-[min(94vw,960px)] gap-0 p-0 sm:p-0 sm:max-w-[960px]">
         <ScrollArea className="max-h-[calc(92vh-4rem)]">
           <div className="p-5">
             <DialogHeader className="space-y-2">
@@ -161,10 +161,10 @@ export default function SuiviOperationFiche({
                 <Workflow className="size-4 text-primary" />
                 Suivi opération — TR {operation.identite.tranche}
                 <Badge variant="outline">{operation.identite.categorie}</Badge>
-                <Badge variant={horsPsp ? "secondary" : "outline"} className="text-[10px]">
+                <Badge variant={horsPsp ? "secondary" : "outline"} className="text-xs">
                   {horsPsp ? "Hors programmation PSP" : `PSP : ${p.statut_psp_label}`}
                 </Badge>
-                <Badge variant="outline" className="text-[10px]">
+                <Badge variant="outline" className="text-xs">
                   Opération : {ex.statut_label}
                 </Badge>
               </DialogTitle>
@@ -175,26 +175,24 @@ export default function SuiviOperationFiche({
             </DialogHeader>
             {/* V8.2.1 §5 — chaîne d avancement (états RÉELS) */}
             <div className="mt-3 rounded-lg border bg-muted/30 p-2">
-              <p className="mb-1 text-[10px] font-black uppercase tracking-widest text-muted-foreground">
-                Avancement
-              </p>
+              <p className="mb-1 text-xs font-semibold text-muted-foreground">Avancement</p>
               <ol className="space-y-0.5">
                 {etapesAvancement(operation).map((etape) => (
-                  <li key={etape.code} className="flex items-center gap-2 text-[11px]">
-                    <span className={etape.atteint ? "text-emerald-600" : "text-muted-foreground"}>
+                  <li key={etape.code} className="flex items-center gap-2 text-xs">
+                    <span className={etape.atteint ? "text-success" : "text-muted-foreground"}>
                       {etape.atteint ? "●" : "○"}
                     </span>
                     <span className={etape.atteint ? "font-semibold" : "text-muted-foreground"}>
                       {etape.label}
                     </span>
-                    <span className="text-[9px] text-muted-foreground">↓</span>
+                    <span className="text-[11px] text-muted-foreground">↓</span>
                   </li>
                 ))}
               </ol>
             </div>{" "}
             {/* V8.2.2 — IDENTITÉ (patrimoine) */}
             <Section title="Identité" icon={MapPin}>
-              <div className="grid grid-cols-2 gap-1.5 text-[11px] sm:grid-cols-4">
+              <div className="grid grid-cols-2 gap-1.5 text-xs sm:grid-cols-4">
                 <Cell label="TR" value={operation.identite.tranche} />
                 <Cell
                   label="Origine"
@@ -214,24 +212,24 @@ export default function SuiviOperationFiche({
             {/* ── PROGRAMMATION ── */}
             <Section title="Programmation" icon={Wallet}>
               {horsPsp ? (
-                <p className="rounded border border-dashed px-2 py-1.5 text-[11px] text-muted-foreground">
+                <p className="rounded border border-dashed px-2 py-1.5 text-xs text-muted-foreground">
                   Hors programmation PSP — aucune année ni ligne budgétaire (les montants de
                   programmation sont « — »).
                 </p>
               ) : (
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  <div className="rounded border border-dashed p-2 text-[11px]">
+                  <div className="rounded border border-dashed p-2 text-xs">
                     <p className="text-muted-foreground">Répartition par année</p>
                     <ul className="mt-1 grid grid-cols-2 gap-x-3 gap-y-0.5">
                       {p.annees.map((a) => (
                         <li key={a.annee} className="flex justify-between gap-2">
-                          <span className="font-bold">{a.annee}</span>
+                          <span className="font-semibold">{a.annee}</span>
                           <span>{a.montant > 0 ? money0(a.montant) : "—"}</span>
                         </li>
                       ))}
                     </ul>
                   </div>
-                  <div className="grid grid-cols-2 gap-1.5 text-[11px]">
+                  <div className="grid grid-cols-2 gap-1.5 text-xs">
                     <Cell
                       label="Budget estimatif"
                       value={p.montant_total > 0 ? money0(p.montant_total) : "—"}
@@ -242,13 +240,13 @@ export default function SuiviOperationFiche({
                       strong
                     />
                   </div>
-                  <p className="text-[9px] text-muted-foreground">
+                  <p className="text-[11px] text-muted-foreground">
                     Source : programmation (estimation) — jamais un montant de commande.
                   </p>
                 </div>
               )}
               {/* Commandes / engagement — données RÉELLES (travaux_commandes liées). */}
-              <div className="mt-2 grid grid-cols-2 gap-1.5 text-[11px] sm:grid-cols-4">
+              <div className="mt-2 grid grid-cols-2 gap-1.5 text-xs sm:grid-cols-4">
                 <Cell
                   label="Commandé"
                   value={cmd.budget_commande > 0 ? money0(cmd.budget_commande) : "—"}
@@ -261,24 +259,24 @@ export default function SuiviOperationFiche({
                   strong
                 />
               </div>
-              <p className="mt-1 text-[9px] text-muted-foreground">
+              <p className="mt-1 text-[11px] text-muted-foreground">
                 Source : commandes importées liées (travaux_commandes) — lecture seule.
               </p>
             </Section>
             {/* ── CONSULTATION ── */}
             <Section title="Consultation" icon={Building2}>
-              <div className="mb-2 flex flex-wrap items-center gap-1.5 text-[11px]">
+              <div className="mb-2 flex flex-wrap items-center gap-1.5 text-xs">
                 <Badge variant="outline">Statut : {c.statut_label}</Badge>
                 <span className="text-muted-foreground">
                   {c.nb_entreprises_consultees} entreprise(s) · {c.nb_demandes} demande(s) ·{" "}
                   {c.nb_devis_recus} devis reçu(s)
                 </span>
                 {c.relance_necessaire && (
-                  <Badge className="bg-amber-100 text-amber-800">Relance nécessaire</Badge>
+                  <Badge className="bg-warning/15 text-warning-text">Relance nécessaire</Badge>
                 )}
               </div>
               {c.entreprises.length === 0 ? (
-                <p className="text-[11px] text-muted-foreground">Aucune donnée disponible.</p>
+                <p className="text-xs text-muted-foreground">Aucune donnée disponible.</p>
               ) : (
                 <ul className="space-y-1">
                   {c.entreprises.map((e) => {
@@ -286,7 +284,7 @@ export default function SuiviOperationFiche({
                     return (
                       <li
                         key={e.fournisseur_id ?? e.entreprise}
-                        className="rounded border border-dashed px-2 py-1 text-[11px]"
+                        className="rounded border border-dashed px-2 py-1 text-xs"
                       >
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
                           <span className="font-semibold">
@@ -317,13 +315,13 @@ export default function SuiviOperationFiche({
                           </span>
                           {e.relance_necessaire ? (
                             <>
-                              <Badge className="bg-amber-100 text-amber-800 text-[9px]">
+                              <Badge className="bg-warning/15 text-warning-text text-[11px]">
                                 Relance nécessaire
                               </Badge>
                               <Button
                                 variant="outline"
                                 size="sm"
-                                className="h-6 text-[9px]"
+                                className="h-6 text-[11px]"
                                 onClick={() => setRelance(e)}
                               >
                                 <Mail className="size-3" /> Préparer une relance
@@ -333,7 +331,7 @@ export default function SuiviOperationFiche({
                         </div>
                         {/* V8.4 §11 — chronologie de consultation (dérivée de psp_devis) */}
                         {chrono.length > 0 && (
-                          <ul className="mt-1 space-y-0.5 border-t border-dashed pt-1 text-[10px] text-muted-foreground">
+                          <ul className="mt-1 space-y-0.5 border-t border-dashed pt-1 text-xs text-muted-foreground">
                             {chrono.map((ev) => (
                               <li
                                 key={`${ev.type}-${ev.date ?? ev.libelle}`}
@@ -374,7 +372,7 @@ export default function SuiviOperationFiche({
             </Section>
             {/* ── DEVIS ── */}
             <Section title="Devis" icon={FileText}>
-              <div className="mb-2 flex flex-wrap gap-1.5 text-[11px]">
+              <div className="mb-2 flex flex-wrap gap-1.5 text-xs">
                 <Badge variant="outline">{comparatif.nb_devises} devis reçu(s)</Badge>
                 <Badge variant="outline">
                   Min {comparatif.min == null ? "—" : money0(comparatif.min)}
@@ -392,13 +390,13 @@ export default function SuiviOperationFiche({
                 )}
               </div>
               {comparatif.retenu ? (
-                <div className="rounded border border-emerald-300 bg-emerald-50 px-2 py-1 text-[11px] text-emerald-800">
+                <div className="rounded border border-success/40 bg-success/10 px-2 py-1 text-xs text-success">
                   Devis retenu — {comparatif.retenu.entreprise} ·{" "}
                   {fmtDate(comparatif.retenu.date_devis)} ·{" "}
                   {comparatif.retenu.montant == null ? "—" : money0(comparatif.retenu.montant)}
                 </div>
               ) : (
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   Aucun devis retenu (la décision reste à l'utilisateur).
                 </p>
               )}
@@ -406,7 +404,7 @@ export default function SuiviOperationFiche({
             {/* ── COMMANDES (données importées) ── */}
             <Section title="Commandes" icon={GitBranch}>
               {cmd.liees.length === 0 ? (
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   Aucune donnée disponible — opération sans commande (situation normale).
                 </p>
               ) : (
@@ -414,7 +412,7 @@ export default function SuiviOperationFiche({
                   {cmd.liees.map((l) => (
                     <li
                       key={l.lien_id}
-                      className="grid grid-cols-2 gap-x-3 gap-y-0.5 rounded border border-dashed px-2 py-1 text-[11px] sm:grid-cols-4"
+                      className="grid grid-cols-2 gap-x-3 gap-y-0.5 rounded border border-dashed px-2 py-1 text-xs sm:grid-cols-4"
                     >
                       <span className="font-semibold">{l.numero_commande ?? "—"}</span>
                       <span>
@@ -432,7 +430,7 @@ export default function SuiviOperationFiche({
                       <span className="text-muted-foreground">
                         État trav. : {l.etat_travaux ?? "—"}
                       </span>
-                      <Badge variant="outline" className="text-[9px]">
+                      <Badge variant="outline" className="text-[11px]">
                         {l.statut_rapprochement_label}
                       </Badge>
                       <span className="text-muted-foreground">{fmtDate(l.date_import)}</span>
@@ -443,7 +441,7 @@ export default function SuiviOperationFiche({
             </Section>
             {/* ── TRAVAUX / EXÉCUTION ── */}
             <Section title="Travaux" icon={MapPin}>
-              <div className="flex flex-wrap items-center gap-2 text-[11px]">
+              <div className="flex flex-wrap items-center gap-2 text-xs">
                 <Badge>{ex.statut_label}</Badge>
                 <span className="text-muted-foreground">
                   Démarrage : {fmtDate(ex.date_demarrage)} · Fin : {fmtDate(ex.date_fin)}
@@ -455,13 +453,13 @@ export default function SuiviOperationFiche({
             </Section>
             {/* V8.6.1.1 §3 — ÉTAT RÉEL / SYSTÈME vs ÉTAT DE PILOTAGE (manuel). */}
             <Section title="État de suivi" icon={FileSearch}>
-              <div className="space-y-1.5 rounded border border-dashed px-2 py-1.5 text-[11px]">
+              <div className="space-y-1.5 rounded border border-dashed px-2 py-1.5 text-xs">
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+                  <span className="text-xs font-semibold text-muted-foreground">
                     État réel / système
                   </span>
-                  <Badge className="text-[10px]">{ETAT_SUIVI_LABEL[etatReel]}</Badge>
-                  <span className="text-[10px] text-muted-foreground">
+                  <Badge className="text-xs">{ETAT_SUIVI_LABEL[etatReel]}</Badge>
+                  <span className="text-xs text-muted-foreground">
                     (dérivé automatiquement des commandes importées : payé / engagé)
                   </span>
                 </div>
@@ -472,7 +470,7 @@ export default function SuiviOperationFiche({
                     paye: l.paye,
                   });
                   return (
-                    <p key={l.lien_id} className="text-[10px] text-muted-foreground">
+                    <p key={l.lien_id} className="text-xs text-muted-foreground">
                       {l.numero_commande ?? "—"} : Commandé {money0(l.budget)} · Engagé{" "}
                       {l.engage == null ? "—" : money0(l.engage)} · Payé{" "}
                       {l.paye == null ? "—" : money0(l.paye)} →{" "}
@@ -481,28 +479,24 @@ export default function SuiviOperationFiche({
                   );
                 })}
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-dashed pt-1">
-                  <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
-                    État importé
-                  </span>
-                  <span className="text-[10px]">
+                  <span className="text-xs font-semibold text-muted-foreground">État importé</span>
+                  <span className="text-xs">
                     {cmd.liees[0]?.etat_commande ?? "—"} · {ex.etat_travaux ?? "—"}
                   </span>
-                  <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
-                    Consultation
-                  </span>
-                  <span className="text-[10px]">{c.statut_label}</span>
+                  <span className="text-xs font-semibold text-muted-foreground">Consultation</span>
+                  <span className="text-xs">{c.statut_label}</span>
                 </div>
                 {/* V8.8 §9 — ÉTAT DE PILOTAGE MANUEL (distinct de l'état réel dérivé
                     et de l'état importé ; historisé dans psp_ligne_historique). */}
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-dashed pt-1">
-                  <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+                  <span className="text-xs font-semibold text-muted-foreground">
                     Statut de pilotage (manuel)
                   </span>
                   <Select
                     value={pilotage ?? "aucun"}
                     onValueChange={(v) => void changerPilotage(v === "aucun" ? null : v)}
                   >
-                    <SelectTrigger className="h-7 w-[180px] text-[10px]">
+                    <SelectTrigger className="h-7 w-[180px] text-xs">
                       <SelectValue placeholder="—" />
                     </SelectTrigger>
                     <SelectContent>
@@ -515,11 +509,11 @@ export default function SuiviOperationFiche({
                     </SelectContent>
                   </Select>
                   {pilotage && (
-                    <span className="text-[10px] text-muted-foreground">
+                    <span className="text-xs text-muted-foreground">
                       {ETAT_PILOTAGE_LABELS[pilotage] ?? pilotage}
                     </span>
                   )}
-                  <span className="text-[10px] text-muted-foreground">
+                  <span className="text-xs text-muted-foreground">
                     (ne remplace pas l'état réel dérivé ni l'état importé)
                   </span>
                 </div>
@@ -533,7 +527,7 @@ export default function SuiviOperationFiche({
                 <Button
                   variant="outline"
                   size="sm"
-                  className="text-[11px]"
+                  className="text-xs"
                   onClick={() => setRechercheCommandeOuverte(true)}
                 >
                   Rechercher une commande
@@ -583,7 +577,7 @@ function Section({
 }) {
   return (
     <div className="mt-4">
-      <p className="mb-1.5 flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+      <p className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
         <Icon className="size-3.5" />
         {title}
       </p>
@@ -603,7 +597,7 @@ function Cell({
 }) {
   return (
     <div className="rounded border border-dashed px-2 py-1">
-      <p className="text-[9px] text-muted-foreground">{label}</p>
+      <p className="text-[11px] text-muted-foreground">{label}</p>
       <p className={`font-semibold ${strong ? "text-primary" : ""}`}>{value}</p>
     </div>
   );
@@ -651,14 +645,14 @@ function HistoriqueSection({ pspLigneId }: { pspLigneId: string }) {
 
   if (isLoading) {
     return (
-      <p className="flex items-center gap-2 text-[11px] text-muted-foreground">
+      <p className="flex items-center gap-2 text-xs text-muted-foreground">
         <Loader2 className="size-3 animate-spin" /> Chargement de l'historique…
       </p>
     );
   }
   if (entrees.length === 0) {
     return (
-      <p className="text-[11px] text-muted-foreground">
+      <p className="text-xs text-muted-foreground">
         Aucune donnée disponible — pas encore d'événement historisé pour cette opération.
       </p>
     );
@@ -668,12 +662,12 @@ function HistoriqueSection({ pspLigneId }: { pspLigneId: string }) {
       {entrees.map((e) => (
         <li
           key={e.id}
-          className="flex flex-wrap items-center gap-x-3 gap-y-0.5 rounded border border-dashed px-2 py-1 text-[11px]"
+          className="flex flex-wrap items-center gap-x-3 gap-y-0.5 rounded border border-dashed px-2 py-1 text-xs"
         >
-          <span className="text-[10px] text-muted-foreground">{fmtDate(e.created_at)}</span>
+          <span className="text-xs text-muted-foreground">{fmtDate(e.created_at)}</span>
           <span className="font-semibold">{libelleHistorique(e.operation, e.motif)}</span>
           {e.motif && e.motif !== libelleHistorique(e.operation, e.motif) && (
-            <span className="text-[10px] text-muted-foreground">— {e.motif}</span>
+            <span className="text-xs text-muted-foreground">— {e.motif}</span>
           )}
         </li>
       ))}
@@ -755,12 +749,14 @@ function RelanceDialog({
             {email ? (
               email
             ) : (
-              <span className="font-semibold text-amber-700">Email fournisseur non renseigné</span>
+              <span className="font-semibold text-warning-text">
+                Email fournisseur non renseigné
+              </span>
             )}
           </DialogDescription>
         </DialogHeader>
         {/* V8.4 §5 — date limite de réponse */}
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           Demande le {fmtDate(entreprise.date_demande)} · Date souhaitée de réponse :{" "}
           <span className="font-semibold">
             {dateLimite ? dateLimite.toLocaleDateString("fr-FR") : "—"}
@@ -772,29 +768,21 @@ function RelanceDialog({
           )}
         </p>
         <div className="space-y-2">
-          <label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-            Sujet
-          </label>
-          <Input
-            value={sujet}
-            onChange={(e) => setSujet(e.target.value)}
-            className="h-8 text-[11px]"
-          />
-          <label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-            Corps
-          </label>
+          <label className="text-xs font-semibold text-muted-foreground">Sujet</label>
+          <Input value={sujet} onChange={(e) => setSujet(e.target.value)} className="h-8 text-xs" />
+          <label className="text-xs font-semibold text-muted-foreground">Corps</label>
           <Textarea
             value={corps}
             onChange={(e) => setCorps(e.target.value)}
             rows={12}
-            className="text-[11px]"
+            className="text-xs"
           />
         </div>
         <DialogFooter className="flex-wrap items-center gap-2">
           <Button
             variant="outline"
             size="sm"
-            className="h-7 text-[10px]"
+            className="h-7 text-xs"
             onClick={() => {
               setSujet(modele.sujet);
               setCorps(modele.corps);
@@ -805,12 +793,12 @@ function RelanceDialog({
           <Button
             variant="outline"
             size="sm"
-            className="h-7 text-[10px]"
+            className="h-7 text-xs"
             onClick={() => navigator.clipboard?.writeText(`${sujet}\n\n${corps}`)}
           >
             <Copy className="size-3" /> Copier
           </Button>
-          <Button asChild size="sm" className="h-7 text-[10px]">
+          <Button asChild size="sm" className="h-7 text-xs">
             <a href={mailto} target="_blank" rel="noreferrer">
               <Mail className="size-3" /> Ouvrir dans ma messagerie (mailto:)
             </a>
@@ -819,15 +807,15 @@ function RelanceDialog({
           <Button
             size="sm"
             variant={enregistre ? "outline" : "default"}
-            className="h-7 text-[10px]"
+            className="h-7 text-xs"
             disabled={saving || !devisRef}
             onClick={marquerEnvoyee}
           >
             {enregistre ? "✓ Relance enregistrée" : "Marquer comme envoyée"}
           </Button>
         </DialogFooter>
-        {erreur && <p className="text-[11px] font-semibold text-red-700">{erreur}</p>}
-        <p className="text-[10px] text-muted-foreground">
+        {erreur && <p className="text-xs font-semibold text-destructive">{erreur}</p>}
+        <p className="text-xs text-muted-foreground">
           Le mail s'ouvre en BROUILLON dans votre messagerie — PAT S11 ne prétend jamais avoir
           envoyé le mail. « Relance nécessaire » reste dérivée jusqu'à réception d'un devis.
         </p>

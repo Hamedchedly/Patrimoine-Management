@@ -3,7 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, Loader2, MapPinOff, RefreshCw } from "lucide-react";
-import { CircleMarker, MapContainer, Popup, TileLayer, useMap } from "react-leaflet";
+import { CircleMarker, MapContainer, Popup, useMap } from "react-leaflet";
+import FondDeCarte from "@/components/map/FondDeCarte";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 
@@ -15,6 +16,7 @@ import {
   adressesDeVille,
   type AdressesGeoApercu,
 } from "@/lib/patrimoine.home";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -76,7 +78,10 @@ export default function PatrimoineHomeMapLeaflet({ lots }: { lots?: LotItem[] | 
     queryKey: ["patrimoine"],
     queryFn: () => fetchPatrimoine(),
   });
-  const lotsEffectifs = lots ?? ((dataPatrimoine?.lots ?? []) as LotItem[]);
+  const lotsEffectifs = useMemo(
+    () => lots ?? ((dataPatrimoine?.lots ?? []) as LotItem[]),
+    [lots, dataPatrimoine?.lots],
+  );
 
   // Coordonnées des adresses (cache adresses_geo, jamais un appel par adresse).
   const fetchGeo = useServerFn(getAdressesGeo);
@@ -212,11 +217,23 @@ export default function PatrimoineHomeMapLeaflet({ lots }: { lots?: LotItem[] | 
   );
   const points = ville ? pointsAdresses : pointsVilles;
 
+  // Au-delà de ce délai sans aucun repère, on le dit au lieu de laisser « en cours ».
+  const [tropLong, setTropLong] = useState(false);
+  const aucunRepere = villes.length === 0;
+  useEffect(() => {
+    if (!aucunRepere) {
+      setTropLong(false);
+      return;
+    }
+    const t = window.setTimeout(() => setTropLong(true), 15_000);
+    return () => window.clearTimeout(t);
+  }, [aucunRepere]);
+
   const placees = adresses.length;
   const nonGeolocalisees = ville ? 0 : nonGeolocaliseesAdresses;
 
   return (
-    <div className="overflow-hidden rounded-xl border bg-card shadow-panel">
+    <div className="overflow-hidden rounded-xl border bg-card">
       <div className="relative h-[420px] w-full">
         <MapContainer
           center={[48.8566, 2.3522]}
@@ -224,7 +241,7 @@ export default function PatrimoineHomeMapLeaflet({ lots }: { lots?: LotItem[] | 
           style={{ height: "100%", width: "100%" }}
           zoomControl={false}
         >
-          <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+          <FondDeCarte />
           <FitBounds points={points} />
           {ville
             ? adressesVille.map((a) => {
@@ -263,22 +280,22 @@ export default function PatrimoineHomeMapLeaflet({ lots }: { lots?: LotItem[] | 
                   >
                     <Popup>
                       <div className="p-2 font-sans">
-                        <p className="mb-1 text-xs font-black text-slate-900">{a.adresse}</p>
-                        <p className="text-[10px] font-bold uppercase text-slate-400">
+                        <p className="mb-1 text-xs font-semibold text-foreground">{a.adresse}</p>
+                        <p className="text-xs font-semibold text-muted-foreground">
                           {a.codePostal ? `${a.codePostal} ` : ""}
                           {a.ville}
                         </p>
-                        <p className="mt-1 text-xs font-black text-slate-700">
+                        <p className="mt-1 text-xs font-semibold text-foreground">
                           {pluriel(a.lots, "lot")}
                         </p>
                         {a.garages > 0 && (
-                          <p className="text-xs font-black text-slate-500">
+                          <p className="text-xs font-semibold text-muted-foreground">
                             dont {pluriel(a.garages, "garage")}
                           </p>
                         )}
                         {a.tranches.length > 1 && (
-                          <div className="mt-1.5 border-t border-slate-200 pt-1.5">
-                            <p className="mb-1 text-[9px] font-bold uppercase tracking-wide text-slate-400">
+                          <div className="mt-1.5 border-t border-border pt-1.5">
+                            <p className="mb-1 text-[11px] font-semibold text-muted-foreground">
                               Répartis sur {a.tranches.length} tranches
                             </p>
                             {a.tranches.map((t) => (
@@ -290,7 +307,7 @@ export default function PatrimoineHomeMapLeaflet({ lots }: { lots?: LotItem[] | 
                                     search: { ville: a.ville, tranche: t.code, rue: a.rue },
                                   })
                                 }
-                                className="block w-full text-left text-[11px] font-semibold text-blue-600 hover:underline"
+                                className="block w-full text-left text-xs font-semibold text-primary hover:underline"
                               >
                                 Tranche {t.code} · {pluriel(t.lots, "lot")}
                                 {t.garages > 0 ? ` · ${pluriel(t.garages, "garage")}` : ""}
@@ -330,17 +347,17 @@ export default function PatrimoineHomeMapLeaflet({ lots }: { lots?: LotItem[] | 
                   >
                     <Popup>
                       <div className="p-2 font-sans">
-                        <p className="mb-1 text-[10px] font-black uppercase text-slate-400">
+                        <p className="mb-1 text-xs font-semibold text-muted-foreground">
                           {v.ville}
                         </p>
-                        <p className="text-xs font-black text-slate-700">
+                        <p className="text-xs font-semibold text-foreground">
                           {pluriel(v.tranches, "tranche")}
                         </p>
-                        <p className="text-xs font-black text-slate-700">
+                        <p className="text-xs font-semibold text-foreground">
                           {pluriel(v.lots, "lot")}
                         </p>
                         {v.garages > 0 && (
-                          <p className="text-xs font-black text-slate-500">
+                          <p className="text-xs font-semibold text-muted-foreground">
                             dont {pluriel(v.garages, "garage")}
                           </p>
                         )}
@@ -352,9 +369,11 @@ export default function PatrimoineHomeMapLeaflet({ lots }: { lots?: LotItem[] | 
         </MapContainer>
 
         {villes.length === 0 && (
-          <div className="absolute inset-0 z-[1000] flex items-center justify-center bg-card/60 text-xs text-muted-foreground">
+          <div className="absolute inset-0 z-[1000] flex items-center justify-center bg-card/60 px-6 text-center text-sm text-muted-foreground">
             {manquantes.length > 0
-              ? "Localisation des adresses en cours…"
+              ? tropLong
+                ? "Les adresses n'ont pas pu être placées sur la carte. La liste des adresses reste disponible."
+                : "Localisation des adresses en cours…"
               : "Aucune adresse localisée pour le moment."}
           </div>
         )}
@@ -362,34 +381,26 @@ export default function PatrimoineHomeMapLeaflet({ lots }: { lots?: LotItem[] | 
         {ville && (
           <button
             onClick={() => setVille(null)}
-            className="absolute left-3 top-3 z-[1000] flex items-center gap-1 rounded-lg border bg-card px-3 py-2 text-xs font-medium shadow-panel transition-colors hover:bg-accent"
+            className="absolute left-3 top-3 z-[1000] flex items-center gap-1 rounded-lg border bg-card px-3 py-2 text-xs font-medium transition-colors hover:bg-accent"
           >
             <ArrowLeft className="size-4" /> Toutes les villes
           </button>
         )}
 
         {/* Légende : peu de lots (jaune) → beaucoup de lots (rouge) */}
-        <div className="absolute bottom-3 left-1/2 z-[1000] -translate-x-1/2 rounded-xl border border-slate-200 bg-white/95 px-4 py-2 shadow-lg backdrop-blur">
+        <div className="absolute bottom-3 left-1/2 z-[1000] -translate-x-1/2 rounded-xl border border-border bg-card px-4 py-2 backdrop-blur">
           <div className="flex items-center gap-2">
-            <span className="text-[8px] font-black uppercase tracking-widest text-slate-400">
-              Peu de lots
-            </span>
+            <span className="text-[11px] font-semibold text-muted-foreground">Peu de lots</span>
             <div
               className="h-2 w-32 rounded-full"
               style={{
                 background: "linear-gradient(90deg, #facc15 0%, #f97316 50%, #ef4444 100%)",
               }}
             />
-            <span className="text-[8px] font-black uppercase tracking-widest text-slate-400">
+            <span className="text-[11px] font-semibold text-muted-foreground">
               Beaucoup de lots
             </span>
           </div>
-          {!ville && villesNonLocalisees > 0 && (
-            <p className="mt-1 text-center text-[8px] font-bold text-amber-600">
-              {villesNonLocalisees} ville{villesNonLocalisees > 1 ? "s" : ""} non localisée
-              {villesNonLocalisees > 1 ? "s" : ""}
-            </p>
-          )}
         </div>
       </div>
 
@@ -398,7 +409,7 @@ export default function PatrimoineHomeMapLeaflet({ lots }: { lots?: LotItem[] | 
           ? `${ville} · ${adressesVille.length} adresse${adressesVille.length > 1 ? "s" : ""} localisée${adressesVille.length > 1 ? "s" : ""}`
           : `${villes.length} ville${villes.length > 1 ? "s" : ""} · ${placees} adresse${placees > 1 ? "s" : ""} localisée${placees > 1 ? "s" : ""}`}
         {!ville && villesNonLocalisees > 0 && (
-          <span className="text-amber-600">
+          <span className="text-warning-text">
             {" "}
             · {villesNonLocalisees} ville{villesNonLocalisees > 1 ? "s" : ""} non localisée
             {villesNonLocalisees > 1 ? "s" : ""}
@@ -407,42 +418,42 @@ export default function PatrimoineHomeMapLeaflet({ lots }: { lots?: LotItem[] | 
         {!ville && nonGeolocalisees > 0 && (
           <button
             onClick={() => setRetryOuvert(true)}
-            className="inline-flex items-center gap-1 text-amber-600 underline decoration-dotted underline-offset-2 transition-colors hover:text-amber-700"
-            title="Afficher la liste des adresses non localisées et relancer le géocodage"
+            className="inline-flex items-center gap-1 text-warning-text underline decoration-dotted underline-offset-2 transition-colors hover:text-warning-text"
+            title="Afficher la liste des adresses non localisées et relancer la recherche"
           >
             {" "}
             · {nonGeolocalisees} adresse{nonGeolocalisees > 1 ? "s" : ""} non localisée
             {nonGeolocalisees > 1 ? "s" : ""}
           </button>
         )}
-        {manquantes.length > 0 && " · localisation des adresses restantes en cours…"}
+        {manquantes.length > 0 && !tropLong && " · localisation en cours…"}
       </p>
 
       <Dialog open={retryOuvert} onOpenChange={setRetryOuvert}>
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <MapPinOff className="size-4 text-amber-600" />
+              <MapPinOff className="size-4 text-warning-text" />
               Adresses non localisées
             </DialogTitle>
             <DialogDescription>
-              {nonLocalisees.length} adresse{nonLocalisees.length > 1 ? "s" : ""} sans coordonnées
-              valides dans le cache. Voies absentes de la base de référence ou saisies à corriger.
+              {nonLocalisees.length} adresse{nonLocalisees.length > 1 ? "s" : ""} sans position
+              connue. Le nom de la rue est peut-être à corriger.
             </DialogDescription>
           </DialogHeader>
-          <div className="max-h-64 overflow-y-auto rounded-lg border border-slate-200 custom-scrollbar">
+          <div className="max-h-64 overflow-y-auto rounded-lg border border-border custom-scrollbar">
             {nonLocalisees.length === 0 ? (
-              <p className="p-4 text-center text-xs font-semibold text-emerald-600">
+              <p className="p-4 text-center text-xs font-semibold text-success">
                 Toutes les adresses sont localisées ✓
               </p>
             ) : (
-              <ul className="divide-y divide-slate-100">
+              <ul className="divide-y divide-border">
                 {nonLocalisees.map((a) => {
                   const statut = connues.get(a.cle)?.statut;
                   return (
                     <li key={a.cle} className="px-3 py-2">
-                      <p className="text-[11px] font-black text-slate-800">{a.adresse}</p>
-                      <p className="text-[10px] font-bold uppercase text-slate-400">
+                      <p className="text-xs font-semibold text-foreground">{a.adresse}</p>
+                      <p className="text-xs font-semibold text-muted-foreground">
                         {a.ville}
                         {statut ? ` · ${statut}` : ""}
                       </p>
@@ -453,24 +464,23 @@ export default function PatrimoineHomeMapLeaflet({ lots }: { lots?: LotItem[] | 
             )}
           </div>
           {retryMessage && (
-            <p className="text-[11px] font-semibold text-slate-500">{retryMessage}</p>
+            <p className="text-xs font-semibold text-muted-foreground">{retryMessage}</p>
           )}
           <DialogFooter>
-            <button
+            <Button
               onClick={() => void forcerRetentative()}
               disabled={retryEnCours || nonLocalisees.length === 0}
-              className="inline-flex items-center gap-2 rounded-lg bg-amber-600 px-4 py-2 text-xs font-black uppercase text-white transition-colors hover:bg-amber-700 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {retryEnCours ? (
                 <>
-                  <Loader2 className="size-3.5 animate-spin" /> Re-géocodage…
+                  <Loader2 className="size-3.5 animate-spin" /> Recherche…
                 </>
               ) : (
                 <>
-                  <RefreshCw className="size-3.5" /> Relancer le géocodage
+                  <RefreshCw className="size-3.5" /> Relancer la recherche
                 </>
               )}
-            </button>
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

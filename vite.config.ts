@@ -10,7 +10,9 @@ export default defineConfig({
     // `server.entry: "server"` -> utilise src/server.ts (wrapper SSR d'erreurs) comme
     // entrée serveur TanStack Start ; nitro/vite construit à partir de cette entrée.
     tanstackStart({ server: { entry: "server" } }),
-    nitro(),
+    // Même région que la base Supabase (Irlande) : chaque lecture évite un aller-retour
+    // transatlantique.
+    nitro({ vercel: { functions: { regions: ["dub1"] } } }),
     react(),
     tailwindcss(),
     tsconfigPaths(),

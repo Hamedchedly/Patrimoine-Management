@@ -160,12 +160,10 @@ export default function PspOperationForm({
       {/* TR + CC + Ch.Op */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div className="space-y-1 sm:col-span-2">
-          <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
-            TR (recherche)
-          </Label>
+          <Label className="text-xs font-semibold text-muted-foreground">TR (recherche)</Label>
           {rec.tranche ? (
             <div className="flex items-center justify-between gap-1 rounded-md border border-primary/40 bg-primary/10 px-2 py-1.5">
-              <span className="font-mono text-xs font-black">
+              <span className="font-mono text-xs font-semibold">
                 {rec.tranche}
                 {rec.referenceTranche?.localite ? ` — ${rec.referenceTranche.localite}` : ""}
               </span>
@@ -191,14 +189,14 @@ export default function PspOperationForm({
               />
               {rec.trPanelOuvert &&
               (rec.sugTranches.length > 0 || rec.sugLotsVisibles.length > 0) ? (
-                <div className="absolute z-40 mt-1 max-h-44 w-full overflow-auto rounded-lg border bg-popover p-1 shadow-lg">
+                <div className="absolute z-40 mt-1 max-h-44 w-full overflow-auto rounded-lg border bg-popover p-1">
                   {rec.sugTranches.map((t) => (
                     <button
                       key={t.code}
                       className="flex w-full justify-between gap-2 rounded px-2 py-1 text-left text-xs hover:bg-accent"
                       onClick={() => rec.choisirTranche(t.code)}
                     >
-                      <span className="font-mono font-bold">{t.code}</span>
+                      <span className="font-mono font-semibold">{t.code}</span>
                       <span className="text-muted-foreground">{t.localite ?? t.libelle}</span>
                     </button>
                   ))}
@@ -208,7 +206,7 @@ export default function PspOperationForm({
                       className="flex w-full justify-between gap-2 rounded px-2 py-1 text-left text-xs hover:bg-accent"
                       onClick={() => rec.choisirLotGlobal(l)}
                     >
-                      <span className="font-mono font-bold">{l.code_patrimoine}</span>
+                      <span className="font-mono font-semibold">{l.code_patrimoine}</span>
                       <span className="truncate text-muted-foreground">
                         {l.locataire_nom ? `${l.locataire_nom} · ` : ""}
                         {l.adresse}
@@ -220,32 +218,30 @@ export default function PspOperationForm({
             </div>
           )}
           {rec.alerteTranche ? (
-            <p className="text-[10px] font-bold text-amber-600">{rec.alerteTranche}</p>
+            <p className="text-xs font-semibold text-warning-text">{rec.alerteTranche}</p>
           ) : null}
-          <p className="text-[10px] text-muted-foreground">
-            Tranche : <span className="font-mono font-bold">{rec.tranche ?? "—"}</span> · CC :{" "}
-            <span className="font-bold">{rec.cc || "calculée"}</span>
+          <p className="text-xs text-muted-foreground">
+            Tranche : <span className="font-mono font-semibold">{rec.tranche ?? "—"}</span> · CC :{" "}
+            <span className="font-semibold">{rec.cc || "calculée"}</span>
           </p>
         </div>
 
         <div className="space-y-1">
-          <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+          <Label className="text-xs font-semibold text-muted-foreground">
             C — catégorie (auto)
           </Label>
           <div className="flex h-8 items-center gap-2 rounded-md border bg-surface px-2">
             <PspSecteurBadge categorie={categorie} />
-            <span className="font-mono text-xs font-black text-primary">{categorie}</span>
+            <span className="font-mono text-xs font-semibold text-primary">{categorie}</span>
           </div>
         </div>
 
         <div className="space-y-1">
-          <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
-            Ch. Op.
-          </Label>
+          <Label className="text-xs font-semibold text-muted-foreground">Ch. Op.</Label>
           <Input
             value={CHARGE_OPERATION}
             readOnly
-            className="h-8 text-xs font-black uppercase"
+            className="h-8 text-xs font-semibold"
             title="Chargé d'opération fixe pour cette programmation"
           />
         </div>
@@ -262,7 +258,7 @@ export default function PspOperationForm({
         </div>
       ) : null}
       {rec.alerteCc ? (
-        <p className="flex items-start gap-1.5 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-[10px] font-bold leading-tight text-amber-800">
+        <p className="flex items-start gap-1.5 rounded-lg border border-warning/40 bg-warning/15 p-2.5 text-xs font-semibold leading-tight text-warning-text">
           <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
           {rec.alerteCc}
         </p>
@@ -270,33 +266,29 @@ export default function PspOperationForm({
 
       {/* Périmètre patrimonial — hiérarchie TR → rues → numéros → lots (V7.4) */}
       <div className="rounded-lg border bg-surface/60 p-2.5">
-        <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
-          Périmètre patrimonial
-        </p>
+        <p className="text-xs font-semibold text-muted-foreground">Périmètre patrimonial</p>
         <div className="relative mt-1">
           <PspAdressePanel rec={rec} />
         </div>
         {rec.conflit ? (
-          <p className="mt-1 text-[10px] font-bold text-destructive">{rec.conflit}</p>
+          <p className="mt-1 text-xs font-semibold text-destructive">{rec.conflit}</p>
         ) : null}
       </div>
 
       {/* Corps d'état + nature */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div className="space-y-1 sm:col-span-1">
-          <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+          <Label className="text-xs font-semibold text-muted-foreground">
             Corps d'état (GE / GT / CP)
           </Label>
           <PspCorpsEtatSelect value={corpsEtat} onValueChange={setCorpsEtat} />
-          <p className="text-[9px] text-muted-foreground">
+          <p className="text-[11px] text-muted-foreground">
             Catégorie C recalculée automatiquement.
           </p>
         </div>
 
         <div className="space-y-1 sm:col-span-2">
-          <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
-            Nature des travaux
-          </Label>
+          <Label className="text-xs font-semibold text-muted-foreground">Nature des travaux</Label>
           <Textarea
             value={nature}
             onChange={(e) => setNature(e.target.value)}
@@ -309,7 +301,7 @@ export default function PspOperationForm({
 
       {/* Montants 2027-2031 — masqués pour une opération HORS PSP (V8.3) */}
       {horsPsp ? (
-        <div className="rounded-lg border border-dashed bg-surface/40 px-2.5 py-2 text-[11px] text-muted-foreground">
+        <div className="rounded-lg border border-dashed bg-surface/40 px-2.5 py-2 text-xs text-muted-foreground">
           <p className="font-semibold text-foreground">Hors programmation PSP</p>
           <p className="mt-0.5">
             Aucun montant ni année programmée — l'opération est suivie dans le registre Opérations
@@ -318,13 +310,13 @@ export default function PspOperationForm({
         </div>
       ) : (
         <div>
-          <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+          <Label className="text-xs font-semibold text-muted-foreground">
             Montants programmés 2027-2031 (€)
           </Label>
           <div className="mt-1 grid grid-cols-5 gap-1.5">
             {PSP_ANNEES.map((a, i) => (
               <div key={a} className="space-y-1">
-                <span className="block text-center font-mono text-[10px] font-black text-muted-foreground">
+                <span className="block text-center font-mono text-xs font-semibold text-muted-foreground">
                   {a}
                 </span>
                 <Input
@@ -344,11 +336,11 @@ export default function PspOperationForm({
               </div>
             ))}
           </div>
-          <p className="tabnum mt-1.5 text-right text-xs font-black text-primary">
+          <p className="tabnum mt-1.5 text-right text-xs font-semibold text-primary">
             Total : {money0(total)}
           </p>
           {!anneeValide ? (
-            <p className="mt-1 rounded border border-dashed border-muted px-2 py-1 text-[10px] text-muted-foreground">
+            <p className="mt-1 rounded border border-dashed border-muted px-2 py-1 text-xs text-muted-foreground">
               Brouillon : les montants / années sont facultatifs à la saisie — la complétude est
               vérifiée au moment de l'export.
             </p>
@@ -359,9 +351,7 @@ export default function PspOperationForm({
       {/* Statut + Priorité */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div className="space-y-1">
-          <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
-            Statut
-          </Label>
+          <Label className="text-xs font-semibold text-muted-foreground">Statut</Label>
           <Select value={statut} onValueChange={setStatut}>
             <SelectTrigger className="h-8 text-xs">
               <SelectValue />
@@ -376,9 +366,7 @@ export default function PspOperationForm({
           </Select>
         </div>
         <div className="space-y-1">
-          <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
-            Priorité
-          </Label>
+          <Label className="text-xs font-semibold text-muted-foreground">Priorité</Label>
           <Select value={priorite} onValueChange={setPriorite}>
             <SelectTrigger className="h-8 text-xs">
               <SelectValue />
@@ -393,15 +381,13 @@ export default function PspOperationForm({
           </Select>
         </div>
         <div className="space-y-1 sm:col-span-2">
-          <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
-            Notes / remarques
-          </Label>
+          <Label className="text-xs font-semibold text-muted-foreground">Notes / remarques</Label>
           <Textarea
             value={remarques}
             onChange={(e) => setRemarques(e.target.value)}
             rows={2}
             className="text-xs"
-            placeholder="Observations libres (persistées dans psp_lignes.remarques)"
+            placeholder="Observations libres"
           />
         </div>
       </div>
@@ -419,7 +405,7 @@ export default function PspOperationForm({
     </div>
   ) : (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[90vh] w-[min(92vw,760px)] gap-0 p-0 sm:max-w-[760px]">
+      <DialogContent className="max-h-[90vh] w-[min(92vw,760px)] gap-0 p-0 sm:p-0 sm:max-w-[760px]">
         <div className="max-h-[calc(90vh-4rem)] overflow-y-auto p-5">
           <DialogHeader>
             <DialogTitle>

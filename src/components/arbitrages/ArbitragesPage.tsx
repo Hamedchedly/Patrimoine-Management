@@ -13,7 +13,8 @@ import ArbitrageDecisionDialog from "@/components/arbitrages/ArbitrageDecisionDi
 import ArbitragesEcarts from "@/components/arbitrages/ArbitragesEcarts";
 import ArbitragesOperations from "@/components/arbitrages/ArbitragesOperations";
 import ArbitragesSynthese from "@/components/arbitrages/ArbitragesSynthese";
-import PageHeader from "@/components/PageHeader";
+import PageHeader, { LARGEUR_PAGE } from "@/components/PageHeader";
+import { EtatChargement, EtatErreur, EtatVide } from "@/components/commun/Etats";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -26,6 +27,7 @@ import {
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { money0 } from "@/lib/formats";
+import { cn } from "@/lib/utils";
 import {
   comparerAvecPsp,
   fichierArbitragesSchema,
@@ -85,60 +87,65 @@ export default function ArbitragesPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background pb-12 text-foreground">
-      <main className="mx-auto max-w-[2200px] space-y-4 px-4 pt-6 sm:px-6">
-        <PageHeader
-          title="Arbitrages 2027-2031"
-          subtitle="Décisions prises sur la programmation du secteur. Une décision enregistrée ici ne modifie pas la Préparation PSP."
-        >
-          {data?.disponible ? (
-            <>
-              <input
-                ref={fichierRef}
-                type="file"
-                accept=".json,application/json"
-                className="hidden"
-                aria-label="Fichier d'arbitrages"
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  e.target.value = "";
-                  if (f) void lireFichier(f);
-                }}
-              />
-              <Button
-                variant={data.lignes.length ? "outline" : "default"}
-                size="sm"
-                disabled={importEnCours}
-                onClick={() => fichierRef.current?.click()}
-              >
-                {importEnCours ? (
-                  <Loader2 className="size-4 animate-spin" />
-                ) : (
-                  <Upload className="size-4" />
-                )}
-                Importer les arbitrages
-              </Button>
-            </>
-          ) : null}
-        </PageHeader>
-
-        {isPending ? (
-          <Message titre="Chargement des arbitrages…" />
-        ) : error ? (
-          <Message titre="Impossible de lire les arbitrages" detail={error.message}>
-            <Button className="mt-4" onClick={() => void refetch()}>
-              Réessayer
+    <div className="min-h-screen bg-background text-foreground">
+      <PageHeader
+        largeur="large"
+        title="Arbitrages 2027-2031"
+        subtitle="Décisions prises sur la programmation du secteur. Une décision enregistrée ici ne modifie pas la Préparation PSP."
+      >
+        {data?.disponible ? (
+          <>
+            <input
+              ref={fichierRef}
+              type="file"
+              accept=".json,application/json"
+              className="hidden"
+              aria-label="Fichier d'arbitrages"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                e.target.value = "";
+                if (f) void lireFichier(f);
+              }}
+            />
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={importEnCours}
+              onClick={() => fichierRef.current?.click()}
+            >
+              {importEnCours ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <Upload className="size-4" />
+              )}
+              Importer les arbitrages
             </Button>
-          </Message>
+          </>
+        ) : null}
+      </PageHeader>
+      <main className={cn(LARGEUR_PAGE.large, "space-y-4 py-6")}>
+        {isPending ? (
+          <EtatChargement libelle="Chargement des arbitrages…" />
+        ) : error ? (
+          <EtatErreur
+            titre="Impossible de lire les arbitrages"
+            erreur={error}
+            surReessayer={() => void refetch()}
+          />
         ) : !data.disponible ? (
-          <Message
-            titre="Les tables des arbitrages n'existent pas encore"
-            detail="Appliquez la migration supabase/migrations/20261222_psp_arbitrages.sql, puis rechargez la page."
+          <EtatVide
+            titre="Cet écran n'est pas encore activé"
+            texte="La base de données attend une mise à jour avant de pouvoir enregistrer les arbitrages."
           />
         ) : data.lignes.length === 0 ? (
-          <Message
+          <EtatVide
             titre="Aucun arbitrage enregistré"
-            detail="Importez le fichier d'arbitrages (.json) pour remplir cet écran."
+            texte="Importez le fichier d'arbitrages (.json) pour remplir cet écran."
+            action={
+              <Button disabled={importEnCours} onClick={() => fichierRef.current?.click()}>
+                <Upload className="size-4" /> Importer les arbitrages
+              </Button>
+            }
           />
         ) : (
           <Tabs defaultValue="synthese">
@@ -241,24 +248,6 @@ export default function ArbitragesPage() {
           onEnregistre={() => queryClient.invalidateQueries({ queryKey: CLE })}
         />
       ) : null}
-    </div>
-  );
-}
-
-function Message({
-  titre,
-  detail,
-  children,
-}: {
-  titre: string;
-  detail?: string;
-  children?: React.ReactNode;
-}) {
-  return (
-    <div className="rounded-xl border border-dashed p-10 text-center">
-      <p className="text-lg font-black">{titre}</p>
-      {detail ? <p className="mt-1 text-sm text-muted-foreground">{detail}</p> : null}
-      {children}
     </div>
   );
 }

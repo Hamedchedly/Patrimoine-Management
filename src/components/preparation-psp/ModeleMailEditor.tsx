@@ -122,7 +122,7 @@ export default function ModeleMailEditor({
                   type="button"
                   size="sm"
                   variant={m.id === actifId ? "default" : "outline"}
-                  className="h-7 text-[10px]"
+                  className="h-7 text-xs"
                   onClick={() => charger(m)}
                 >
                   {m.libelle}
@@ -131,16 +131,14 @@ export default function ModeleMailEditor({
             </div>
 
             <div className="space-y-2">
-              <label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                Sujet
-              </label>
+              <label className="text-xs font-semibold text-muted-foreground">Sujet</label>
               <Input
                 value={sujet}
                 onChange={(e) => setSujet(e.target.value)}
-                className="h-8 text-[11px]"
+                className="h-8 text-xs"
               />
               <div className="flex items-center gap-2">
-                <label className="shrink-0 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                <label className="shrink-0 text-xs font-semibold text-muted-foreground">
                   Délai de réponse (jours)
                 </label>
                 <Input
@@ -149,34 +147,28 @@ export default function ModeleMailEditor({
                   max={365}
                   value={delai}
                   onChange={(e) => setDelai(Number(e.target.value) || JOURS_REPONSE_DEFAUT_MAIL)}
-                  className="h-8 w-24 text-[11px]"
+                  className="h-8 w-24 text-xs"
                   title="Date de retour souhaitée = date d'envoi + délai"
                 />
-                <span className="text-[10px] text-muted-foreground">
-                  (défaut : 7 = une semaine)
-                </span>
+                <span className="text-xs text-muted-foreground">(défaut : 7 = une semaine)</span>
               </div>
-              <label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                Corps
-              </label>
+              <label className="text-xs font-semibold text-muted-foreground">Corps</label>
               <Textarea
                 value={corps}
                 onChange={(e) => setCorps(e.target.value)}
                 rows={14}
-                className="text-[11px]"
+                className="text-xs"
               />
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5 border-t border-dashed pt-2">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                Variables :
-              </span>
+              <span className="text-xs font-semibold text-muted-foreground">Variables :</span>
               {VARIABLES_MAIL.map((v) => (
                 <button
                   key={v.cle}
                   type="button"
                   onClick={() => setCorps((c) => `${c}\n{${v.cle}}`)}
-                  className="rounded border border-dashed px-1.5 py-0.5 font-mono text-[9px] text-muted-foreground hover:bg-accent"
+                  className="rounded border border-dashed px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground hover:bg-accent"
                   title={v.libelle}
                 >
                   {`{${v.cle}}`}
@@ -185,7 +177,7 @@ export default function ModeleMailEditor({
             </div>
 
             {sauvegarde && (
-              <p className="text-[11px] font-semibold text-emerald-700">
+              <p className="text-xs font-semibold text-success">
                 ✓ Modèle enregistré — utilisé pour les prochains mails.
               </p>
             )}
@@ -196,7 +188,7 @@ export default function ModeleMailEditor({
           <Button
             variant="outline"
             size="sm"
-            className="h-7 text-[10px]"
+            className="h-7 text-xs"
             disabled={!actif}
             onClick={reinitialiser}
           >
@@ -204,7 +196,7 @@ export default function ModeleMailEditor({
           </Button>
           <Button
             size="sm"
-            className="h-7 text-[10px]"
+            className="h-7 text-xs"
             disabled={!actif}
             onClick={() => void enregistrer()}
           >

@@ -14,10 +14,14 @@ import {
   Search,
   ShieldAlert,
   Sparkles,
-  Undo2,
+  Upload,
   X,
 } from "lucide-react";
 
+import PageHeader, { LARGEUR_PAGE } from "@/components/PageHeader";
+import { EtatChargement, EtatErreur, EtatVide } from "@/components/commun/Etats";
+import { CarteChiffre } from "@/components/commun/Indicateurs";
+import { cn } from "@/lib/utils";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -84,8 +88,7 @@ export const Route = createFileRoute("/psp-validation")({
       { title: "Analyse historique des commandes" },
       {
         name: "description",
-        content:
-          "Analyse, classification et identification des commandes hors périmètre PSP. Aucune écriture hors psp_feedback.",
+        content: "Analyse, classification et identification des commandes hors périmètre PSP.",
       },
     ],
   }),
@@ -96,14 +99,14 @@ export const Route = createFileRoute("/psp-validation")({
 
 function BadgePriorite({ niveau }: { niveau: PspNiveauPriorite }) {
   const styles: Record<PspNiveauPriorite, string> = {
-    elevee: "bg-red-500/15 text-red-700 border-red-500/30",
-    moyenne: "bg-amber-500/15 text-amber-700 border-amber-500/30",
-    faible: "bg-slate-500/15 text-slate-600 border-slate-400/30",
+    elevee: "bg-destructive/10 text-destructive border-destructive/30",
+    moyenne: "bg-warning/15 text-warning-text border-warning/40",
+    faible: "bg-muted text-muted-foreground border-border",
   };
   const labels: Record<PspNiveauPriorite, string> = {
-    elevee: "ÉLEVÉE",
-    moyenne: "MOYENNE",
-    faible: "FAIBLE",
+    elevee: "Élevée",
+    moyenne: "Moyenne",
+    faible: "Faible",
   };
   return (
     <Badge variant="outline" className={styles[niveau]}>
@@ -123,7 +126,7 @@ function BadgePerimetre({
 }) {
   if (perimetre === "eligible") {
     return (
-      <Badge variant="outline" className="border-emerald-500/30 bg-emerald-500/10 text-emerald-700">
+      <Badge variant="outline" className="border-success/40 bg-success/10 text-success">
         Éligible
       </Badge>
     );
@@ -137,34 +140,15 @@ function BadgePerimetre({
           ? "Hors PSP · AC/HO"
           : "Hors PSP";
     return (
-      <Badge variant="outline" className="border-slate-400/30 bg-slate-500/10 text-slate-600">
+      <Badge variant="outline" className="border-border bg-muted text-muted-foreground">
         {label}
       </Badge>
     );
   }
   return (
-    <Badge variant="outline" className="border-amber-500/30 bg-amber-500/10 text-amber-700">
+    <Badge variant="outline" className="border-warning/40 bg-warning/15 text-warning-text">
       À examiner
     </Badge>
-  );
-}
-
-function StatCard({
-  label,
-  value,
-  accent,
-}: {
-  label: string;
-  value: string | number;
-  accent?: boolean;
-}) {
-  return (
-    <Card>
-      <CardContent className="pt-4">
-        <p className="text-xs font-medium text-muted-foreground">{label}</p>
-        <p className={`mt-1 text-2xl font-semibold ${accent ? "text-red-600" : ""}`}>{value}</p>
-      </CardContent>
-    </Card>
   );
 }
 
@@ -463,487 +447,506 @@ function PspValidationPage() {
     }
   };
 
-  if (loading) {
+  const entete = (
+    <PageHeader
+      largeur="large"
+      title="Historique des commandes"
+      subtitle="Vérifiez le classement des anciennes commandes et repérez celles qui relèvent de la programmation."
+    >
+      <Button variant="outline" asChild>
+        <Link to="/import-psp">
+          <Upload className="size-4" /> Importer un historique
+        </Link>
+      </Button>
+      <Button variant="ghost" size="icon" title="Recharger" onClick={() => void charger()}>
+        <RefreshCw className={cn("size-4", loading && "animate-spin")} />
+        <span className="sr-only">Recharger</span>
+      </Button>
+    </PageHeader>
+  );
+
+  if (!apercu) {
+    const aucunImport = error?.includes("Aucun import PSP");
     return (
-      <div className="container mx-auto max-w-6xl px-4 py-8">
-        <div className="flex items-center gap-2 text-muted-foreground">
-          <RefreshCw className="size-4 animate-spin" /> Chargement des classifications…
-        </div>
+      <div className="min-h-screen bg-background">
+        {entete}
+        <main className={cn(LARGEUR_PAGE.large, "py-6")}>
+          {loading ? (
+            <EtatChargement libelle="Chargement de l'historique…" />
+          ) : aucunImport ? (
+            <EtatVide
+              titre="Aucun historique importé"
+              texte="Importez l'export des commandes passées : elles seront classées ici, prêtes à être vérifiées."
+              action={
+                <Button asChild>
+                  <Link to="/import-psp">Importer l'historique</Link>
+                </Button>
+              }
+            />
+          ) : (
+            <EtatErreur
+              titre="Impossible de charger l'historique"
+              erreur={error}
+              surReessayer={() => void charger()}
+            />
+          )}
+        </main>
       </div>
     );
   }
-
-  if (error && !apercu) {
-    return (
-      <div className="container mx-auto max-w-6xl px-4 py-8">
-        <Alert variant="destructive">
-          <AlertCircle className="size-4" />
-          <AlertTitle>Impossible de charger la validation</AlertTitle>
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      </div>
-    );
-  }
-
-  if (!apercu) return null;
 
   return (
-    <div className="container mx-auto max-w-6xl px-4 py-8">
-      <div className="mb-6 flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Analyse historique des commandes</h1>
-          <p className="text-sm text-muted-foreground">
-            Analyse, classification et identification des commandes hors périmètre PSP
+    <div className="min-h-screen bg-background">
+      {entete}
+      <main className={cn(LARGEUR_PAGE.large, "py-6")}>
+        {apercu.import && (
+          <p className="mb-4 text-xs text-muted-foreground">
+            Import « {apercu.import.fichier_nom} » · exercice {apercu.import.exercice ?? "—"} ·
+            statut {apercu.import.statut ?? "—"}
           </p>
+        )}
+
+        {message && (
+          <Alert className="mb-4">
+            <CheckCircle2 className="size-4" />
+            <AlertTitle>Enregistré</AlertTitle>
+            <AlertDescription>{message}</AlertDescription>
+          </Alert>
+        )}
+        {error && apercu && (
+          <Alert variant="destructive" className="mb-4">
+            <AlertCircle className="size-4" />
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        )}
+
+        {/* Indicateurs */}
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <CarteChiffre
+            label="Commandes à vérifier"
+            valeur={apercu.stats.a_valider}
+            note={`${apercu.stats.groupes} groupes, ${apercu.stats.haute_priorite} commandes prioritaires`}
+          />
+          <CarteChiffre
+            label="Montant concerné par la programmation"
+            valeur={fmtEuro(apercu.stats.montant_psp)}
+            note={`sur ${fmtEuro(apercu.stats.montant_total)} au total`}
+          />
+          <CarteChiffre
+            label="Dans la programmation"
+            valeur={apercu.stats.eligible}
+            note={`${apercu.stats.a_examiner} à examiner`}
+          />
+          <CarteChiffre
+            label="Hors programmation"
+            valeur={apercu.stats.hors_psp}
+            note={`dont ${apercu.stats.pmr} travaux PMR`}
+          />
         </div>
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          <Button variant="ghost" size="sm" asChild>
-            <Link to="/import-psp">
-              <Undo2 className="size-3.5" /> Import Historique CMD
-            </Link>
-          </Button>
-          <Button variant="ghost" size="sm" onClick={() => void charger()}>
-            <RefreshCw className="size-3.5" /> Recharger
-          </Button>
-        </div>
-      </div>
 
-      {apercu.import && (
-        <p className="mb-4 text-xs text-muted-foreground">
-          Import « {apercu.import.fichier_nom} » · exercice {apercu.import.exercice ?? "—"} · statut{" "}
-          {apercu.import.statut ?? "—"}
-        </p>
-      )}
-
-      {message && (
-        <Alert className="mb-4">
-          <CheckCircle2 className="size-4" />
-          <AlertTitle>Enregistré</AlertTitle>
-          <AlertDescription>{message}</AlertDescription>
-        </Alert>
-      )}
-      {error && apercu && (
-        <Alert variant="destructive" className="mb-4">
-          <AlertCircle className="size-4" />
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      )}
-
-      {/* Indicateurs */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        <StatCard label="Commandes à valider" value={apercu.stats.a_valider} accent />
-        <StatCard label="Groupes de validation" value={apercu.stats.groupes} />
-        <StatCard label="Haute priorité" value={apercu.stats.haute_priorite} accent />
-        <StatCard label="Multi-domaines" value={apercu.stats.multi_domaines} />
-        <StatCard label="Commandes exceptionnelles" value={apercu.stats.exceptionnelles} />
-        <StatCard label="Montant PSP (éligible)" value={fmtEuro(apercu.stats.montant_psp)} accent />
-      </div>
-      {/* Périmètre PSP */}
-      <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        <StatCard label="Éligibles" value={apercu.stats.eligible} />
-        <StatCard label="Hors périmètre" value={apercu.stats.hors_psp} />
-        <StatCard label="À examiner" value={apercu.stats.a_examiner} />
-        <StatCard label="PMR (hors PSP)" value={apercu.stats.pmr} />
-        <StatCard label="Montant total (contexte)" value={fmtEuro(apercu.stats.montant_total)} />
-        <StatCard label="Chargés d'opération" value={apercu.stats.charges.length} />
-      </div>
-
-      {/* Suggestions de règles récurrentes */}
-      {apercu.suggestions.length > 0 && (
-        <Alert className="mt-4 border-violet-500/40 bg-violet-500/5">
-          <Sparkles className="size-4" />
-          <AlertTitle>Cette correction semble récurrente</AlertTitle>
-          <AlertDescription>
-            {apercu.suggestions.map((s) => (
-              <div
-                key={`${s.domaine}::${s.type}`}
-                className="mt-1 flex flex-wrap items-center gap-2"
-              >
-                <span>
-                  Vous avez corrigé <strong>{s.occurrences}</strong> commande(s) similaires en{" "}
-                  <strong>{s.domaine}</strong> / <strong>{s.type}</strong>
-                  {s.motif_exemple ? ` (ex. « ${s.motif_exemple} »)` : ""}.
-                </span>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() =>
-                    setConfirmation({
-                      type: "creer_regle",
-                      suggestion: { domaine: s.domaine, type: s.type, occurrences: s.occurrences },
-                    })
-                  }
+        {/* Suggestions de règles récurrentes */}
+        {apercu.suggestions.length > 0 && (
+          <Alert className="mt-4 border-info/40 bg-info/10">
+            <Sparkles className="size-4" />
+            <AlertTitle>Une correction revient souvent</AlertTitle>
+            <AlertDescription>
+              {apercu.suggestions.map((s) => (
+                <div
+                  key={`${s.domaine}::${s.type}`}
+                  className="mt-1 flex flex-wrap items-center gap-2"
                 >
-                  Créer une règle
-                </Button>
+                  <span>
+                    Vous avez corrigé <strong>{s.occurrences}</strong> commande(s) similaires en{" "}
+                    <strong>{s.domaine}</strong> / <strong>{s.type}</strong>
+                    {s.motif_exemple ? ` (ex. « ${s.motif_exemple} »)` : ""}.
+                  </span>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() =>
+                      setConfirmation({
+                        type: "creer_regle",
+                        suggestion: {
+                          domaine: s.domaine,
+                          type: s.type,
+                          occurrences: s.occurrences,
+                        },
+                      })
+                    }
+                  >
+                    Créer une règle
+                  </Button>
+                </div>
+              ))}
+            </AlertDescription>
+          </Alert>
+        )}
+
+        {/* Filtres */}
+        <Card className="mt-4">
+          <CardContent className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="space-y-1">
+              <Label className="text-xs">Recherche</Label>
+              <div className="relative">
+                <Search className="absolute left-2 top-2.5 size-3.5 text-muted-foreground" />
+                <Input
+                  className="pl-7"
+                  placeholder="Numéro, adresse, commune, nature…"
+                  value={recherche}
+                  onChange={(e) => setRecherche(e.target.value)}
+                />
               </div>
-            ))}
-          </AlertDescription>
-        </Alert>
-      )}
-
-      {/* Filtres */}
-      <Card className="mt-4">
-        <CardContent className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="space-y-1">
-            <Label className="text-xs">Recherche</Label>
-            <div className="relative">
-              <Search className="absolute left-2 top-2.5 size-3.5 text-muted-foreground" />
-              <Input
-                className="pl-7"
-                placeholder="COMN_NUM, COMC_NOLIG, ER, WNATURE, adresse, commune…"
-                value={recherche}
-                onChange={(e) => setRecherche(e.target.value)}
-              />
             </div>
-          </div>
-          <div className="space-y-1">
-            <Label className="text-xs">Priorité / cas</Label>
-            <Select value={filtre} onValueChange={(v) => setFiltre(v as PspFiltreValidation)}>
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="toutes">Toutes</SelectItem>
-                <SelectItem value="haute_priorite">Haute priorité</SelectItem>
-                <SelectItem value="moyenne_priorite">Moyenne priorité</SelectItem>
-                <SelectItem value="faible_priorite">Faible priorité</SelectItem>
-                <SelectItem value="multi_domaines">Multi-domaines</SelectItem>
-                <SelectItem value="exceptionnelles">Exceptionnelles</SelectItem>
-                <SelectItem value="faible_confiance">Faible confiance</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-1">
-            <Label className="text-xs">NAAC</Label>
-            <Select value={naac} onValueChange={setNaac}>
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="tous">Tous</SelectItem>
-                <SelectItem value="GE">GE</SelectItem>
-                <SelectItem value="GT">GT</SelectItem>
-                <SelectItem value="CP">CP</SelectItem>
-                <SelectItem value="AC">AC</SelectItem>
-                <SelectItem value="HO">HO</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-1">
-            <Label className="text-xs">Domaine technique</Label>
-            <Select value={domaine} onValueChange={setDomaine}>
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="tous">Tous</SelectItem>
-                {OPTIONS_DOMAINE_TECHNIQUE.map((d) => (
-                  <SelectItem key={d} value={d}>
-                    {d}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-1">
-            <Label className="text-xs">Type d'intervention</Label>
-            <Select value={typeInt} onValueChange={setTypeInt}>
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="tous">Tous</SelectItem>
-                {OPTIONS_TYPE_INTERVENTION.map((t) => (
-                  <SelectItem key={t} value={t}>
-                    {t}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-1">
-            <Label className="text-xs">Périmètre PSP</Label>
-            <Select value={perimetre} onValueChange={setPerimetre}>
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="tous">Tous</SelectItem>
-                <SelectItem value="eligible">Éligible</SelectItem>
-                <SelectItem value="hors_psp">Hors périmètre</SelectItem>
-                <SelectItem value="a_examiner">À examiner</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-1">
-            <Label className="text-xs">Motif d'exclusion</Label>
-            <Select value={motifExcl} onValueChange={setMotifExcl}>
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="tous">Tous</SelectItem>
-                <SelectItem value="pmr">PMR</SelectItem>
-                <SelectItem value="autre_charge_operation">Chargé d'opération exclu</SelectItem>
-                <SelectItem value="naac_hors_psp">NAAC AC/HO</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-1">
-            <Label className="text-xs">Chargé d'opération</Label>
-            <Select value={charge} onValueChange={setCharge}>
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="tous">Tous</SelectItem>
-                {apercu.stats.charges.map((c) => (
-                  <SelectItem key={c} value={c}>
-                    {c}
-                  </SelectItem>
-                ))}
-                <SelectItem value="__inconnu__">Inconnu / non importé</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="flex items-end gap-2">
-            <Button
-              variant={pmrSeul ? "default" : "outline"}
-              className="w-full"
-              onClick={() => setPmrSeul((v) => !v)}
-            >
-              <ShieldAlert className="size-3.5" /> PMR seulement
-            </Button>
-          </div>
-          <div className="flex items-end gap-2">
-            <Button
-              variant={aValiderSeul ? "default" : "outline"}
-              className="w-full"
-              onClick={() => setAValiderSeul((v) => !v)}
-            >
-              <Filter className="size-3.5" /> À valider seulement
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
+            <div className="space-y-1">
+              <Label className="text-xs">Priorité / cas</Label>
+              <Select value={filtre} onValueChange={(v) => setFiltre(v as PspFiltreValidation)}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="toutes">Toutes</SelectItem>
+                  <SelectItem value="haute_priorite">Haute priorité</SelectItem>
+                  <SelectItem value="moyenne_priorite">Moyenne priorité</SelectItem>
+                  <SelectItem value="faible_priorite">Faible priorité</SelectItem>
+                  <SelectItem value="multi_domaines">Multi-domaines</SelectItem>
+                  <SelectItem value="exceptionnelles">Exceptionnelles</SelectItem>
+                  <SelectItem value="faible_confiance">Faible confiance</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">Budget</Label>
+              <Select value={naac} onValueChange={setNaac}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="tous">Tous</SelectItem>
+                  <SelectItem value="GE">GE</SelectItem>
+                  <SelectItem value="GT">GT</SelectItem>
+                  <SelectItem value="CP">CP</SelectItem>
+                  <SelectItem value="AC">AC</SelectItem>
+                  <SelectItem value="HO">HO</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">Domaine technique</Label>
+              <Select value={domaine} onValueChange={setDomaine}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="tous">Tous</SelectItem>
+                  {OPTIONS_DOMAINE_TECHNIQUE.map((d) => (
+                    <SelectItem key={d} value={d}>
+                      {d}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">Type d'intervention</Label>
+              <Select value={typeInt} onValueChange={setTypeInt}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="tous">Tous</SelectItem>
+                  {OPTIONS_TYPE_INTERVENTION.map((t) => (
+                    <SelectItem key={t} value={t}>
+                      {t}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">Périmètre PSP</Label>
+              <Select value={perimetre} onValueChange={setPerimetre}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="tous">Tous</SelectItem>
+                  <SelectItem value="eligible">Éligible</SelectItem>
+                  <SelectItem value="hors_psp">Hors périmètre</SelectItem>
+                  <SelectItem value="a_examiner">À examiner</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">Motif d'exclusion</Label>
+              <Select value={motifExcl} onValueChange={setMotifExcl}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="tous">Tous</SelectItem>
+                  <SelectItem value="pmr">PMR</SelectItem>
+                  <SelectItem value="autre_charge_operation">Chargé d'opération exclu</SelectItem>
+                  <SelectItem value="naac_hors_psp">Budget AC ou HO</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">Chargé d'opération</Label>
+              <Select value={charge} onValueChange={setCharge}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="tous">Tous</SelectItem>
+                  {apercu.stats.charges.map((c) => (
+                    <SelectItem key={c} value={c}>
+                      {c}
+                    </SelectItem>
+                  ))}
+                  <SelectItem value="__inconnu__">Inconnu / non importé</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex items-end gap-2">
+              <Button
+                variant={pmrSeul ? "default" : "outline"}
+                className="w-full"
+                onClick={() => setPmrSeul((v) => !v)}
+              >
+                <ShieldAlert className="size-3.5" /> PMR seulement
+              </Button>
+            </div>
+            <div className="flex items-end gap-2">
+              <Button
+                variant={aValiderSeul ? "default" : "outline"}
+                className="w-full"
+                onClick={() => setAValiderSeul((v) => !v)}
+              >
+                <Filter className="size-3.5" /> À valider seulement
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
 
-      {/* Contenu : groupes / commandes */}
-      <Tabs
-        value={vue}
-        onValueChange={(v) => setVue(v as "groupes" | "commandes")}
-        className="mt-4"
-      >
-        <TabsList>
-          <TabsTrigger value="groupes">
-            <Layers className="mr-1.5 size-3.5" /> Groupes ({apercu.stats.groupes})
-          </TabsTrigger>
-          <TabsTrigger value="commandes">
-            <ListChecks className="mr-1.5 size-3.5" /> Commandes ({commandesFiltrees.length})
-          </TabsTrigger>
-        </TabsList>
+        {/* Contenu : groupes / commandes */}
+        <Tabs
+          value={vue}
+          onValueChange={(v) => setVue(v as "groupes" | "commandes")}
+          className="mt-4"
+        >
+          <TabsList>
+            <TabsTrigger value="groupes">
+              <Layers className="mr-1.5 size-3.5" /> Groupes ({apercu.stats.groupes})
+            </TabsTrigger>
+            <TabsTrigger value="commandes">
+              <ListChecks className="mr-1.5 size-3.5" /> Commandes ({commandesFiltrees.length})
+            </TabsTrigger>
+          </TabsList>
 
-        <TabsContent value="groupes" className="mt-3">
-          {apercu.groupes.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Aucun groupe à valider.</p>
-          ) : (
-            <div className="overflow-x-auto rounded-md border">
+          <TabsContent value="groupes" className="mt-3">
+            {apercu.groupes.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Aucun groupe à valider.</p>
+            ) : (
+              <div className="overflow-x-auto rounded-xl border bg-card">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Groupe</TableHead>
+                      <TableHead className="text-right">Nb</TableHead>
+                      <TableHead className="text-right">Montant</TableHead>
+                      <TableHead>Classement proposé</TableHead>
+                      <TableHead className="text-right">Confiance</TableHead>
+                      <TableHead>Priorité</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {apercu.groupes.map((g) => (
+                      <TableRow key={g.cle}>
+                        <TableCell className="max-w-[260px]">
+                          <p className="truncate font-medium" title={g.libelle_normalise}>
+                            {g.libelle_normalise}
+                          </p>
+                          <p className="text-xs text-muted-foreground">règle {g.regle_appliquee}</p>
+                        </TableCell>
+                        <TableCell className="text-right">{g.occurrences}</TableCell>
+                        <TableCell className="text-right">{fmtEuro(g.montant_total)}</TableCell>
+                        <TableCell>
+                          <Badge variant="secondary">{g.type_intervention}</Badge>{" "}
+                          <Badge variant="outline">{g.domaine_technique}</Badge>
+                        </TableCell>
+                        <TableCell className="text-right">{fmtConf(g.confiance_moyenne)}</TableCell>
+                        <TableCell>
+                          <BadgePriorite niveau={g.niveau_priorite} />
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <div className="flex justify-end gap-1">
+                            <Button
+                              size="sm"
+                              variant="default"
+                              onClick={() =>
+                                setConfirmation({ type: "validate_groupe", groupe: g })
+                              }
+                            >
+                              Valider
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => setModifierCible({ type: "groupe", groupe: g })}
+                            >
+                              <Pencil className="size-3.5" /> Modifier
+                            </Button>
+                            <Button size="sm" variant="ghost" onClick={() => setGroupeOuvert(g)}>
+                              <Eye className="size-3.5" /> Voir
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
+          </TabsContent>
+
+          <TabsContent value="commandes" className="mt-3">
+            <div className="overflow-x-auto rounded-xl border bg-card">
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Groupe</TableHead>
-                    <TableHead className="text-right">Nb</TableHead>
-                    <TableHead className="text-right">Montant</TableHead>
-                    <TableHead>Proposition IA</TableHead>
-                    <TableHead className="text-right">Confiance</TableHead>
                     <TableHead>Priorité</TableHead>
+                    <TableHead>N° interne</TableHead>
+                    <TableHead>N° commande</TableHead>
+                    <TableHead>Budget</TableHead>
+                    <TableHead>Périmètre</TableHead>
+                    <TableHead>Nature</TableHead>
+                    <TableHead>Type / Domaine</TableHead>
+                    <TableHead className="text-right">Montant</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {apercu.groupes.map((g) => (
-                    <TableRow key={g.cle}>
-                      <TableCell className="max-w-[260px]">
-                        <p className="truncate font-medium" title={g.libelle_normalise}>
-                          {g.libelle_normalise}
+                  {commandesFiltrees.slice(0, 200).map((c) => (
+                    <TableRow key={c.comn}>
+                      <TableCell>
+                        <BadgePriorite niveau={c.niveau_priorite} />
+                      </TableCell>
+                      <TableCell className="font-mono text-xs">{c.comn}</TableCell>
+                      <TableCell className="text-xs">{c.comc ?? "—"}</TableCell>
+                      <TableCell>
+                        <Badge variant="outline">{c.naac ?? "—"}</Badge>
+                      </TableCell>
+                      <TableCell>
+                        <BadgePerimetre
+                          perimetre={c.perimetre_psp}
+                          motif={c.motif_exclusion}
+                          estPmr={c.est_pmr}
+                        />
+                      </TableCell>
+                      <TableCell className="max-w-[220px]">
+                        <p className="truncate text-xs" title={c.wnature}>
+                          {c.wnature}
                         </p>
-                        <p className="text-xs text-muted-foreground">règle {g.regle_appliquee}</p>
                       </TableCell>
-                      <TableCell className="text-right">{g.occurrences}</TableCell>
-                      <TableCell className="text-right">{fmtEuro(g.montant_total)}</TableCell>
-                      <TableCell>
-                        <Badge variant="secondary">{g.type_intervention}</Badge>{" "}
-                        <Badge variant="outline">{g.domaine_technique}</Badge>
+                      <TableCell className="text-xs">
+                        {c.type_intervention} / {c.domaine_technique}
                       </TableCell>
-                      <TableCell className="text-right">{fmtConf(g.confiance_moyenne)}</TableCell>
-                      <TableCell>
-                        <BadgePriorite niveau={g.niveau_priorite} />
+                      <TableCell className="text-right text-xs">
+                        {fmtEuro(c.montant_engage ?? 0)}
                       </TableCell>
                       <TableCell className="text-right">
-                        <div className="flex justify-end gap-1">
-                          <Button
-                            size="sm"
-                            variant="default"
-                            onClick={() => setConfirmation({ type: "validate_groupe", groupe: g })}
-                          >
-                            Valider
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => setModifierCible({ type: "groupe", groupe: g })}
-                          >
-                            <Pencil className="size-3.5" /> Modifier
-                          </Button>
-                          <Button size="sm" variant="ghost" onClick={() => setGroupeOuvert(g)}>
-                            <Eye className="size-3.5" /> Voir
-                          </Button>
-                        </div>
+                        <Button size="sm" variant="ghost" onClick={() => void ouvrirCommande(c)}>
+                          <ChevronRight className="size-3.5" />
+                        </Button>
                       </TableCell>
                     </TableRow>
                   ))}
+                  {commandesFiltrees.length === 0 && (
+                    <TableRow>
+                      <TableCell colSpan={9} className="text-center text-muted-foreground">
+                        Aucune commande ne correspond aux filtres.
+                      </TableCell>
+                    </TableRow>
+                  )}
                 </TableBody>
               </Table>
             </div>
-          )}
-        </TabsContent>
+            {commandesFiltrees.length > 200 && (
+              <p className="mt-1 text-xs text-muted-foreground">
+                {commandesFiltrees.length} résultats — affichage limité à 200. Affinez avec la
+                recherche ou les filtres.
+              </p>
+            )}
+          </TabsContent>
+        </Tabs>
 
-        <TabsContent value="commandes" className="mt-3">
-          <div className="overflow-x-auto rounded-md border">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Priorité</TableHead>
-                  <TableHead>COMN_NUM</TableHead>
-                  <TableHead>COMC</TableHead>
-                  <TableHead>NAAC</TableHead>
-                  <TableHead>Périmètre</TableHead>
-                  <TableHead>WNATURE</TableHead>
-                  <TableHead>Type / Domaine</TableHead>
-                  <TableHead className="text-right">Montant</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {commandesFiltrees.slice(0, 200).map((c) => (
-                  <TableRow key={c.comn}>
-                    <TableCell>
-                      <BadgePriorite niveau={c.niveau_priorite} />
-                    </TableCell>
-                    <TableCell className="font-mono text-xs">{c.comn}</TableCell>
-                    <TableCell className="text-xs">{c.comc ?? "—"}</TableCell>
-                    <TableCell>
-                      <Badge variant="outline">{c.naac ?? "—"}</Badge>
-                    </TableCell>
-                    <TableCell>
-                      <BadgePerimetre
-                        perimetre={c.perimetre_psp}
-                        motif={c.motif_exclusion}
-                        estPmr={c.est_pmr}
-                      />
-                    </TableCell>
-                    <TableCell className="max-w-[220px]">
-                      <p className="truncate text-xs" title={c.wnature}>
-                        {c.wnature}
-                      </p>
-                    </TableCell>
-                    <TableCell className="text-xs">
-                      {c.type_intervention} / {c.domaine_technique}
-                    </TableCell>
-                    <TableCell className="text-right text-xs">
-                      {fmtEuro(c.montant_engage ?? 0)}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Button size="sm" variant="ghost" onClick={() => void ouvrirCommande(c)}>
-                        <ChevronRight className="size-3.5" />
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
-                {commandesFiltrees.length === 0 && (
-                  <TableRow>
-                    <TableCell colSpan={9} className="text-center text-muted-foreground">
-                      Aucune commande ne correspond aux filtres.
-                    </TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-            </Table>
-          </div>
-          {commandesFiltrees.length > 200 && (
-            <p className="mt-1 text-xs text-muted-foreground">
-              {commandesFiltrees.length} résultats — affichage limité à 200. Affinez avec la
-              recherche ou les filtres.
-            </p>
-          )}
-        </TabsContent>
-      </Tabs>
+        {/* Dialog : voir un groupe */}
+        <GroupeDialog
+          groupe={groupeOuvert}
+          onClose={() => setGroupeOuvert(null)}
+          onValider={(g) => setConfirmation({ type: "validate_groupe", groupe: g })}
+          onOuvrirCommande={(comn) => {
+            const c = apercu.commandes.find((x) => x.comn === comn);
+            setGroupeOuvert(null);
+            if (c) void ouvrirCommande(c);
+          }}
+        />
 
-      {/* Dialog : voir un groupe */}
-      <GroupeDialog
-        groupe={groupeOuvert}
-        onClose={() => setGroupeOuvert(null)}
-        onValider={(g) => setConfirmation({ type: "validate_groupe", groupe: g })}
-        onOuvrirCommande={(comn) => {
-          const c = apercu.commandes.find((x) => x.comn === comn);
-          setGroupeOuvert(null);
-          if (c) void ouvrirCommande(c);
-        }}
-      />
+        {/* Dialog : détail d'une commande */}
+        <DetailCommandeDialog
+          state={commandeDetail}
+          onClose={() => setCommandeDetail(null)}
+          onValider={(c) => void validerCommande(c, "")}
+          onModifier={(c) => setModifierCible({ type: "commande", commande: c })}
+          onRejeter={(c) => void rejeterCommande(c, "")}
+          onIndetermine={(c) => void marquerIndetermine(c, "")}
+        />
 
-      {/* Dialog : détail d'une commande */}
-      <DetailCommandeDialog
-        state={commandeDetail}
-        onClose={() => setCommandeDetail(null)}
-        onValider={(c) => void validerCommande(c, "")}
-        onModifier={(c) => setModifierCible({ type: "commande", commande: c })}
-        onRejeter={(c) => void rejeterCommande(c, "")}
-        onIndetermine={(c) => void marquerIndetermine(c, "")}
-      />
+        {/* Dialog : modifier (commande ou groupe) */}
+        <ModifierDialog
+          cible={modifierCible}
+          onClose={() => setModifierCible(null)}
+          onConfirmer={(correction, motif) => {
+            if (modifierCible?.type === "groupe") {
+              setConfirmation({
+                type: "modify_groupe",
+                groupe: modifierCible.groupe,
+                correction,
+                motif,
+              });
+              setModifierCible(null);
+            } else if (modifierCible?.type === "commande") {
+              const c = modifierCible.commande;
+              void (async () => {
+                const interdits = champsInterditsModification(correction);
+                if (interdits.length > 0) {
+                  setError(`Champs source non modifiables : ${interdits.join(", ")}`);
+                  return;
+                }
+                if (
+                  await enregistrer("modify", c.comn, propositionDe(c), correction, motif || null)
+                ) {
+                  setCommandeDetail(null);
+                }
+              })();
+            }
+          }}
+        />
 
-      {/* Dialog : modifier (commande ou groupe) */}
-      <ModifierDialog
-        cible={modifierCible}
-        onClose={() => setModifierCible(null)}
-        onConfirmer={(correction, motif) => {
-          if (modifierCible?.type === "groupe") {
-            setConfirmation({
-              type: "modify_groupe",
-              groupe: modifierCible.groupe,
-              correction,
-              motif,
-            });
-            setModifierCible(null);
-          } else if (modifierCible?.type === "commande") {
-            const c = modifierCible.commande;
-            void (async () => {
-              const interdits = champsInterditsModification(correction);
-              if (interdits.length > 0) {
-                setError(`Champs source non modifiables : ${interdits.join(", ")}`);
-                return;
-              }
-              if (
-                await enregistrer("modify", c.comn, propositionDe(c), correction, motif || null)
-              ) {
-                setCommandeDetail(null);
-              }
-            })();
-          }
-        }}
-      />
-
-      {/* Dialog : confirmation groupe / règle */}
-      <ConfirmationDialog
-        confirmation={confirmation}
-        onClose={() => setConfirmation(null)}
-        onConfirmer={() => {
-          if (confirmation?.type === "validate_groupe") void validerGroupe(confirmation.groupe);
-          else if (confirmation?.type === "modify_groupe")
-            void modifierGroupe(confirmation.groupe, confirmation.correction, confirmation.motif);
-          else if (confirmation?.type === "creer_regle")
-            void proposerRegle(confirmation.suggestion);
-        }}
-      />
+        {/* Dialog : confirmation groupe / règle */}
+        <ConfirmationDialog
+          confirmation={confirmation}
+          onClose={() => setConfirmation(null)}
+          onConfirmer={() => {
+            if (confirmation?.type === "validate_groupe") void validerGroupe(confirmation.groupe);
+            else if (confirmation?.type === "modify_groupe")
+              void modifierGroupe(confirmation.groupe, confirmation.correction, confirmation.motif);
+            else if (confirmation?.type === "creer_regle")
+              void proposerRegle(confirmation.suggestion);
+          }}
+        />
+      </main>
     </div>
   );
 }
@@ -1164,18 +1167,18 @@ function DetailCommandeDialog({
       <DialogContent className="max-w-3xl">
         <DialogHeader>
           <DialogTitle>Commande {c.comn}</DialogTitle>
-          <DialogDescription>Source historique + proposition IA</DialogDescription>
+          <DialogDescription>Données d'origine et classement proposé</DialogDescription>
         </DialogHeader>
         <ScrollArea className="max-h-[65vh] pr-3">
           <div className="rounded-md border p-3">
-            <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            <p className="mb-1 text-xs font-semibold text-muted-foreground">
               Données source (non modifiables)
             </p>
-            <Ligne label="COMC_NOLIG" value={c.comc ?? "—"} />
+            <Ligne label="N° de commande" value={c.comc ?? "—"} />
             <Ligne label="ER / patrimoine" value={c.patrimoine ?? "—"} />
             <Ligne label="Adresse" value={c.adresse ?? "—"} />
             <Ligne label="Commune" value={c.commune ?? "—"} />
-            <Ligne label="NAAC_CODE" value={c.naac ?? "—"} />
+            <Ligne label="Budget" value={c.naac ?? "—"} />
             <Ligne
               label="Montant budget"
               value={c.montant_budget != null ? fmtEuro(c.montant_budget) : "—"}
@@ -1186,7 +1189,7 @@ function DetailCommandeDialog({
             />
             <Ligne label="Fournisseur" value={c.fournisseur ?? "—"} />
             <Ligne label="Date commande" value={c.date_commande ?? "—"} />
-            <Ligne label="WNATURE" value={c.wnature} />
+            <Ligne label="Nature" value={c.wnature} />
             <Ligne
               label="Descriptif"
               value={String(
@@ -1204,9 +1207,7 @@ function DetailCommandeDialog({
           <Separator className="my-3" />
 
           <div className="rounded-md border p-3">
-            <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              Périmètre PSP
-            </p>
+            <p className="mb-1 text-xs font-semibold text-muted-foreground">Périmètre PSP</p>
             <Ligne
               label="Périmètre"
               value={
@@ -1225,7 +1226,7 @@ function DetailCommandeDialog({
                   : d.perimetre?.motif_exclusion === "autre_charge_operation"
                     ? "Chargé d'opération hors périmètre"
                     : d.perimetre?.motif_exclusion === "naac_hors_psp"
-                      ? "NAAC AC/HO"
+                      ? "Budget AC ou HO"
                       : "—"
               }
             />
@@ -1239,8 +1240,8 @@ function DetailCommandeDialog({
               )}
             />
             {decisionInfo ? (
-              <div className="mt-2 rounded-md border border-emerald-500/30 bg-emerald-500/10 p-2 text-xs text-emerald-700">
-                <span className="font-bold">Décision enregistrée — </span>
+              <div className="mt-2 rounded-md border border-success/40 bg-success/10 p-2 text-xs text-success">
+                <span className="font-semibold">Décision enregistrée — </span>
                 {decisionInfo}
               </div>
             ) : null}
@@ -1248,9 +1249,9 @@ function DetailCommandeDialog({
 
           <Separator className="my-3" />
 
-          <div className="rounded-md border border-violet-500/30 p-3">
-            <p className="mb-1 flex items-center gap-1 text-xs font-semibold uppercase tracking-wide text-violet-600">
-              <Sparkles className="size-3.5" /> Proposition IA
+          <div className="rounded-md border border-info/40 p-3">
+            <p className="mb-1 flex items-center gap-1 text-xs font-semibold text-info-text">
+              <Sparkles className="size-3.5" /> Classement proposé
             </p>
             <Ligne label="Type d'intervention" value={c.type_intervention} />
             <Ligne label="Domaine technique" value={c.domaine_technique} />
@@ -1259,7 +1260,7 @@ function DetailCommandeDialog({
             <Ligne label="Nature exceptionnelle" value={c.nature_exceptionnelle} />
             <Ligne label="Confiance" value={fmtConf(c.confiance)} />
             <Ligne label="Règle appliquée" value={<code>{c.regle_appliquee || "—"}</code>} />
-            <Ligne label="Justification IA" value={c.justification} />
+            <Ligne label="Justification" value={c.justification} />
             <Ligne label="Priorité" value={<BadgePriorite niveau={c.niveau_priorite} />} />
             <Ligne
               label="Pourquoi cette priorité ?"
@@ -1270,7 +1271,7 @@ function DetailCommandeDialog({
 
           {(row["donnees_brutes"] as Record<string, unknown> | null) && (
             <details className="mt-3 rounded-md border p-3 text-xs">
-              <summary className="cursor-pointer font-medium">donnees_brutes (JSON brut)</summary>
+              <summary className="cursor-pointer font-medium">Ligne d'origine complète</summary>
               <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap text-muted-foreground">
                 {JSON.stringify(row["donnees_brutes"], null, 2)}
               </pre>

@@ -158,13 +158,11 @@ export default function PspCorrespondancesSection({
   };
 
   if (isLoading)
-    return (
-      <p className="text-[11px] text-muted-foreground">Analyse des correspondances commandes…</p>
-    );
+    return <p className="text-xs text-muted-foreground">Analyse des correspondances commandes…</p>;
 
   if (propositions.length === 0) {
     return (
-      <p className="rounded border border-dashed px-2 py-1.5 text-[11px] text-muted-foreground">
+      <p className="rounded border border-dashed px-2 py-1.5 text-xs text-muted-foreground">
         Aucune commande à rapprocher — ce bloc sert uniquement à rattacher une commande réellement
         importée à cette opération ; il ne crée jamais d&apos;opération ni de commande.
       </p>
@@ -173,7 +171,7 @@ export default function PspCorrespondancesSection({
 
   return (
     <div className="space-y-2">
-      {erreur && <p className="text-[11px] font-semibold text-red-700">{erreur}</p>}
+      {erreur && <p className="text-xs font-semibold text-destructive">{erreur}</p>}
       {propositions.map((p) => {
         const cmd = p.commande;
         if (!cmd) return null;
@@ -183,10 +181,10 @@ export default function PspCorrespondancesSection({
         return (
           <div
             key={p.commandeId}
-            className={`rounded border px-2 py-1.5 text-[11px] ${historique ? "border-dashed opacity-80" : ""}`}
+            className={`rounded border px-2 py-1.5 text-xs ${historique ? "border-dashed opacity-80" : ""}`}
           >
             <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
-              <span className="font-bold">Commande {cmd.numero_commande ?? "—"}</span>
+              <span className="font-semibold">Commande {cmd.numero_commande ?? "—"}</span>
               <Badge variant={p.dejaLie ? "default" : "outline"}>
                 {p.dejaLie ? "Rapprochée" : (NIVEAU_LABEL[p.niveau] ?? p.niveau)}
               </Badge>
@@ -194,13 +192,13 @@ export default function PspCorrespondancesSection({
               {historique && <Badge variant="outline">{exercice.libelle}</Badge>}
               {!historique && <span className="text-muted-foreground">{exercice.libelle}</span>}
               {p.dejaLie && (
-                <span className="text-[10px] text-muted-foreground">
+                <span className="text-xs text-muted-foreground">
                   <Link2 className="mr-1 inline size-3" /> Méthode : {p.methodeLien ?? "manuel"} ·{" "}
                   {p.statutLien ?? ""}
                 </span>
               )}
             </div>
-            <div className="mt-1 grid grid-cols-2 gap-x-3 gap-y-0.5 text-[10px] text-muted-foreground sm:grid-cols-3">
+            <div className="mt-1 grid grid-cols-2 gap-x-3 gap-y-0.5 text-xs text-muted-foreground sm:grid-cols-3">
               <span>{cmd.tranche_code ?? "TR —"}</span>
               <span>{cmd.adresse ?? "Adresse —"}</span>
               <span>{cmd.corps_etat ?? "Corps d'état —"}</span>
@@ -209,17 +207,17 @@ export default function PspCorrespondancesSection({
               <span>{cmd.descriptif ?? "Descriptif —"}</span>
             </div>
             <details className="mt-1">
-              <summary className="cursor-pointer text-[10px] text-muted-foreground">
+              <summary className="cursor-pointer text-xs text-muted-foreground">
                 Pourquoi cette correspondance ?
               </summary>
-              <ul className="mt-1 space-y-0.5 text-[10px]">
+              <ul className="mt-1 space-y-0.5 text-xs">
                 {p.raisons?.map((r) => (
-                  <li key={r} className="text-emerald-700">
+                  <li key={r} className="text-success">
                     ✓ {r}
                   </li>
                 ))}
                 {p.conflits?.map((c) => (
-                  <li key={c} className="text-amber-700">
+                  <li key={c} className="text-warning-text">
                     âš {c}
                   </li>
                 ))}
@@ -234,7 +232,7 @@ export default function PspCorrespondancesSection({
               </ul>
             </details>
             {p.candidatsAlternatifs && p.candidatsAlternatifs.length > 0 && (
-              <p className="mt-1 text-[10px] font-semibold text-amber-700">
+              <p className="mt-1 text-xs font-semibold text-warning-text">
                 Plusieurs correspondances possibles — à confirmer :{" "}
                 {p.candidatsAlternatifs.map((c) => `CMD (${c.score} %)`).join(" · ")}
               </p>
@@ -244,7 +242,7 @@ export default function PspCorrespondancesSection({
                 <Button
                   size="sm"
                   variant={conflits.length > 0 ? "destructive" : "default"}
-                  className="h-6 text-[10px]"
+                  className="h-6 text-xs"
                   onClick={() => setARattacher(p)}
                 >
                   Rattacher cette commande
@@ -254,14 +252,14 @@ export default function PspCorrespondancesSection({
                   <Button
                     size="sm"
                     variant="outline"
-                    className="h-6 text-[10px]"
+                    className="h-6 text-xs"
                     onClick={() => setARetirer(p)}
                   >
                     <Unlink className="size-3" /> Retirer le rattachement
                   </Button>
                 )
               )}
-              <span className="flex items-center gap-1 text-[10px] text-muted-foreground">
+              <span className="flex items-center gap-1 text-xs text-muted-foreground">
                 <FileSearch className="size-3" />
                 {p.dejaLie
                   ? "Rapprochée manuellement"
@@ -280,7 +278,7 @@ export default function PspCorrespondancesSection({
             </AlertDialogTitle>
             <AlertDialogDescription>
               {aRattacher && (
-                <div className="space-y-1 text-[11px]">
+                <div className="space-y-1 text-xs">
                   <p>
                     Commande : {aRattacher.commande?.fournisseur ?? "—"} · Commandé :{" "}
                     {fmtMontant(aRattacher.commande?.budget)}
@@ -290,14 +288,14 @@ export default function PspCorrespondancesSection({
                     {aRattacher.score} %
                   </p>
                   {estConflitBloquant(aRattacher).length > 0 && (
-                    <p className="font-semibold text-amber-700">
+                    <p className="font-semibold text-warning-text">
                       Des incohérences ont été détectées (TR, corps d'état, montant, entreprise,
                       etc.). Vous êtes sur le point de créer un rattachement manuel malgré ces
                       différences.
                     </p>
                   )}
                   {aRattacher.niveau === "A_CONFIRMER" && (
-                    <p className="font-semibold text-amber-700">
+                    <p className="font-semibold text-warning-text">
                       Cette correspondance présente des éléments ambigus. Vérifiez les informations
                       avant de rattacher.
                     </p>

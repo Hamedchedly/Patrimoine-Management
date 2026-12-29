@@ -17,6 +17,7 @@ import { Route as FournisseursRouteImport } from './routes/fournisseurs'
 import { Route as ImportRouteImport } from './routes/import'
 import { Route as ImportPspRouteImport } from './routes/import-psp'
 import { Route as ImportTravauxRouteImport } from './routes/import-travaux'
+import { Route as OperationsRouteImport } from './routes/operations'
 import { Route as PilotageRouteImport } from './routes/pilotage'
 import { Route as PreparationPspRouteImport } from './routes/preparation-psp'
 import { Route as PspValidationRouteImport } from './routes/psp-validation'
@@ -64,6 +65,11 @@ const ImportTravauxRoute = ImportTravauxRouteImport.update({
   path: '/import-travaux',
   getParentRoute: () => rootRouteImport,
 } as any)
+const OperationsRoute = OperationsRouteImport.update({
+  id: '/operations',
+  path: '/operations',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PilotageRoute = PilotageRouteImport.update({
   id: '/pilotage',
   path: '/pilotage',
@@ -105,6 +111,7 @@ export interface FileRoutesByFullPath {
   '/import': typeof ImportRoute
   '/import-psp': typeof ImportPspRoute
   '/import-travaux': typeof ImportTravauxRoute
+  '/operations': typeof OperationsRoute
   '/pilotage': typeof PilotageRoute
   '/preparation-psp': typeof PreparationPspRoute
   '/psp-validation': typeof PspValidationRoute
@@ -120,6 +127,7 @@ export interface FileRoutesByTo {
   '/import': typeof ImportRoute
   '/import-psp': typeof ImportPspRoute
   '/import-travaux': typeof ImportTravauxRoute
+  '/operations': typeof OperationsRoute
   '/pilotage': typeof PilotageRoute
   '/preparation-psp': typeof PreparationPspRoute
   '/psp-validation': typeof PspValidationRoute
@@ -137,6 +145,7 @@ export interface FileRoutesById {
   '/import': typeof ImportRoute
   '/import-psp': typeof ImportPspRoute
   '/import-travaux': typeof ImportTravauxRoute
+  '/operations': typeof OperationsRoute
   '/pilotage': typeof PilotageRoute
   '/preparation-psp': typeof PreparationPspRoute
   '/psp-validation': typeof PspValidationRoute
@@ -155,6 +164,7 @@ export interface FileRouteTypes {
     | '/import'
     | '/import-psp'
     | '/import-travaux'
+    | '/operations'
     | '/pilotage'
     | '/preparation-psp'
     | '/psp-validation'
@@ -170,6 +180,7 @@ export interface FileRouteTypes {
     | '/import'
     | '/import-psp'
     | '/import-travaux'
+    | '/operations'
     | '/pilotage'
     | '/preparation-psp'
     | '/psp-validation'
@@ -186,6 +197,7 @@ export interface FileRouteTypes {
     | '/import'
     | '/import-psp'
     | '/import-travaux'
+    | '/operations'
     | '/pilotage'
     | '/preparation-psp'
     | '/psp-validation'
@@ -203,6 +215,7 @@ export interface RootRouteChildren {
   ImportRoute: typeof ImportRoute
   ImportPspRoute: typeof ImportPspRoute
   ImportTravauxRoute: typeof ImportTravauxRoute
+  OperationsRoute: typeof OperationsRoute
   PilotageRoute: typeof PilotageRoute
   PreparationPspRoute: typeof PreparationPspRoute
   PspValidationRoute: typeof PspValidationRoute
@@ -265,6 +278,13 @@ declare module '@tanstack/react-router' {
       path: '/import-travaux'
       fullPath: '/import-travaux'
       preLoaderRoute: typeof ImportTravauxRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/operations': {
+      id: '/operations'
+      path: '/operations'
+      fullPath: '/operations'
+      preLoaderRoute: typeof OperationsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/pilotage': {
@@ -335,6 +355,7 @@ const rootRouteChildren: RootRouteChildren = {
   ImportRoute: ImportRoute,
   ImportPspRoute: ImportPspRoute,
   ImportTravauxRoute: ImportTravauxRoute,
+  OperationsRoute: OperationsRoute,
   PilotageRoute: PilotageRoute,
   PreparationPspRoute: PreparationPspRoute,
   PspValidationRoute: PspValidationRoute,

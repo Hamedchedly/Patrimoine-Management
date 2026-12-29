@@ -25,7 +25,14 @@ const csrfMiddleware = createCsrfMiddleware({
   filter: (ctx) => ctx.handlerType === "serverFn",
 });
 
+// Code d'accès partagé : pages ET server functions (voir src/lib/acces.ts).
+const accesMiddleware = createMiddleware().server(async ({ next, request, handlerType }) => {
+  const { controlerAcces } = await import("./lib/acces");
+  const refus = await controlerAcces(request, handlerType);
+  return refus ?? next();
+});
+
 export const startInstance = createStart(() => ({
   functionMiddleware: [attachSupabaseAuth],
-  requestMiddleware: [errorMiddleware, csrfMiddleware],
+  requestMiddleware: [errorMiddleware, accesMiddleware, csrfMiddleware],
 }));

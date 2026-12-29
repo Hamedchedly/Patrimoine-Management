@@ -37,23 +37,19 @@ export default function DashboardMap({
       points={points}
       overlay={
         /* Légende : investissement faible (jaune) → élevé (rouge) */
-        <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-[1000] rounded-xl border border-slate-200 bg-white/95 px-4 py-2 shadow-lg backdrop-blur">
+        <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-[1000] rounded-xl border border-border bg-card px-4 py-2 backdrop-blur">
           <div className="flex items-center gap-2">
-            <span className="text-[8px] font-black uppercase tracking-widest text-slate-400">
-              Peu investi
-            </span>
+            <span className="text-[11px] font-semibold text-muted-foreground">Peu investi</span>
             <div
               className="h-2 w-32 rounded-full"
               style={{
                 background: "linear-gradient(90deg, #facc15 0%, #f97316 50%, #ef4444 100%)",
               }}
             />
-            <span className="text-[8px] font-black uppercase tracking-widest text-slate-400">
-              Très investi
-            </span>
+            <span className="text-[11px] font-semibold text-muted-foreground">Très investi</span>
           </div>
           {missing > 0 && (
-            <p className="mt-1 text-center text-[8px] font-bold text-amber-600">
+            <p className="mt-1 text-center text-[11px] font-semibold text-warning-text">
               {missing} ville{missing > 1 ? "s" : ""} non localisée{missing > 1 ? "s" : ""}
             </p>
           )}
@@ -78,12 +74,14 @@ export default function DashboardMap({
           >
             <Popup>
               <div className="p-2 font-sans">
-                <p className="text-[10px] font-black uppercase text-slate-400 mb-1">{d.ville}</p>
-                <p className="text-xs font-black text-slate-700">
+                <p className="text-xs font-semibold text-muted-foreground mb-1">{d.ville}</p>
+                <p className="text-xs font-semibold text-foreground">
                   {d.count} commande{d.count > 1 ? "s" : ""}
                 </p>
-                <p className="text-xs font-black text-slate-700">Engagé : {moneyCents(d.value)}</p>
-                <p className="text-xs font-black text-slate-700">Payé : {moneyCents(d.paye)}</p>
+                <p className="text-xs font-semibold text-foreground">
+                  Engagé : {moneyCents(d.value)}
+                </p>
+                <p className="text-xs font-semibold text-foreground">Payé : {moneyCents(d.paye)}</p>
               </div>
             </Popup>
           </CircleMarker>

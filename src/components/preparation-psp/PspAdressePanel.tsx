@@ -42,7 +42,7 @@ export default function PspAdressePanel({ rec }: { rec: Rec }) {
       {rec.rue || rec.lotsChoisis.length > 0 ? (
         <div className="rounded-md border border-primary/40 bg-primary/10 px-2 py-1">
           <div className="flex items-center justify-between gap-1">
-            <span className="flex min-w-0 items-center gap-1 text-[10px] font-bold">
+            <span className="flex min-w-0 items-center gap-1 text-xs font-semibold">
               <MapPin className="size-3 shrink-0 text-primary" />
               <span className="truncate">{rec.rue ?? "Adresse / périmètre"}</span>
             </span>
@@ -51,7 +51,7 @@ export default function PspAdressePanel({ rec }: { rec: Rec }) {
                 <button
                   type="button"
                   onClick={rec.reouvrirNumeros}
-                  className="text-[9px] font-bold text-muted-foreground hover:text-primary"
+                  className="text-[11px] font-semibold text-muted-foreground hover:text-primary"
                   title="Modifier la sélection (numéros / lots)"
                 >
                   Modifier
@@ -68,7 +68,7 @@ export default function PspAdressePanel({ rec }: { rec: Rec }) {
             </span>
           </div>
           {rec.resumeSelection.detail ? (
-            <p className="mt-0.5 truncate text-[9px] font-medium text-muted-foreground">
+            <p className="mt-0.5 truncate text-[11px] font-medium text-muted-foreground">
               {rec.resumeSelection.detail}
             </p>
           ) : null}
@@ -97,9 +97,9 @@ export default function PspAdressePanel({ rec }: { rec: Rec }) {
 
       {/* Suggestions : niveau rues (avec « Toute la rue » en premier) */}
       {rec.adressePanelOuvert && auNiveauRues && rec.rues.length > 0 ? (
-        <div className="absolute z-40 mt-1 max-h-40 w-72 overflow-auto rounded-lg border bg-popover p-1 shadow-lg">
+        <div className="absolute z-40 mt-1 max-h-40 w-72 overflow-auto rounded-lg border bg-popover p-1">
           <button
-            className="flex w-full items-center gap-2 rounded border-b border-dashed px-2 py-1 text-left text-xs font-bold text-primary hover:bg-accent"
+            className="flex w-full items-center gap-2 rounded border-b border-dashed px-2 py-1 text-left text-xs font-semibold text-primary hover:bg-accent"
             onClick={rec.choisirTouteLaRue}
           >
             <MapPin className="size-3" />
@@ -109,7 +109,7 @@ export default function PspAdressePanel({ rec }: { rec: Rec }) {
             <button
               key={r.rue}
               className={`flex w-full items-center justify-between gap-2 rounded px-2 py-1 text-left text-xs hover:bg-accent ${
-                rec.rue === r.rue ? "bg-primary/10 font-bold" : ""
+                rec.rue === r.rue ? "bg-primary/10 font-semibold" : ""
               }`}
               onClick={() => rec.choisirRue(r.rue)}
             >
@@ -127,12 +127,12 @@ export default function PspAdressePanel({ rec }: { rec: Rec }) {
             <button
               type="button"
               onClick={rec.retourRues}
-              className="text-[9px] font-bold text-muted-foreground hover:text-primary"
+              className="text-[11px] font-semibold text-muted-foreground hover:text-primary"
               title="Changer de rue"
             >
               ← Rues
             </button>
-            <label className="flex items-center gap-1.5 rounded px-1 py-0.5 text-[10px] font-bold text-primary hover:bg-accent">
+            <label className="flex items-center gap-1.5 rounded px-1 py-0.5 text-xs font-semibold text-primary hover:bg-accent">
               <input
                 type="checkbox"
                 checked={rec.adressesChoisies.length === 0 && rec.lotsChoisis.length === 0}
@@ -140,7 +140,7 @@ export default function PspAdressePanel({ rec }: { rec: Rec }) {
               />
               Toute la rue
             </label>
-            <label className="flex items-center gap-1.5 rounded px-1 py-0.5 text-[9px] text-muted-foreground hover:bg-accent">
+            <label className="flex items-center gap-1.5 rounded px-1 py-0.5 text-[11px] text-muted-foreground hover:bg-accent">
               <input
                 type="checkbox"
                 checked={rec.afficherGarages}
@@ -153,27 +153,27 @@ export default function PspAdressePanel({ rec }: { rec: Rec }) {
             const lots = rec.lotsDeAdresseVisibles.get(n) ?? [];
             return (
               <div key={n}>
-                <label className="flex items-center gap-1.5 rounded px-1 py-0.5 text-[10px] hover:bg-accent">
+                <label className="flex items-center gap-1.5 rounded px-1 py-0.5 text-xs hover:bg-accent">
                   <input
                     type="checkbox"
                     checked={rec.adressesChoisies.includes(n)}
                     onChange={() => void rec.basculerAdresse(n)}
                   />
-                  <span className="font-mono font-bold">{n}</span>
+                  <span className="font-mono font-semibold">{n}</span>
                 </label>
                 {lots.length > 0 && rec.adressesChoisies.includes(n) ? (
                   <div className="ml-4 border-l border-dashed pl-2">
                     {lots.map((l) => (
                       <label
                         key={l.id}
-                        className="flex items-center gap-1.5 rounded px-1 py-0.5 text-[9px] hover:bg-accent"
+                        className="flex items-center gap-1.5 rounded px-1 py-0.5 text-[11px] hover:bg-accent"
                       >
                         <input
                           type="checkbox"
                           checked={rec.lotsChoisis.some((x) => x.id === l.id)}
                           onChange={() => rec.basculerLot(l)}
                         />
-                        <span className="font-mono font-bold">{l.code_patrimoine}</span>
+                        <span className="font-mono font-semibold">{l.code_patrimoine}</span>
                         <span className="truncate text-muted-foreground">
                           {l.locataire_nom ? `— ${l.locataire_nom}` : ""}
                         </span>
@@ -185,7 +185,7 @@ export default function PspAdressePanel({ rec }: { rec: Rec }) {
             );
           })}
           {rec.numeros.length === 0 ? (
-            <p className="px-1 py-0.5 text-[9px] text-muted-foreground">
+            <p className="px-1 py-0.5 text-[11px] text-muted-foreground">
               Aucun numéro détaillé — toute la rue.
             </p>
           ) : null}
@@ -196,7 +196,7 @@ export default function PspAdressePanel({ rec }: { rec: Rec }) {
       {rec.adressePanelOuvert && rec.rue && rec.niveauAdresse === "numeros" ? (
         <button
           type="button"
-          className="flex w-full items-center justify-center gap-1.5 rounded-md bg-primary px-2 py-1 text-[10px] font-black uppercase tracking-wide text-primary-foreground hover:bg-primary/90"
+          className="flex w-full items-center justify-center gap-1.5 rounded-md bg-primary px-2 py-1 text-xs font-semibold text-primary-foreground hover:bg-primary/90"
           onClick={() => {
             rec.setAdressePanelOuvert(false);
             rec.setNiveauAdresse("rues");
@@ -213,18 +213,18 @@ export default function PspAdressePanel({ rec }: { rec: Rec }) {
           value={rec.qLot}
           onChange={(e) => rec.setQLot(e.target.value)}
           placeholder="ER.123 · DUPONT (lot)"
-          className="h-7 pr-7 text-[10px]"
+          className="h-7 pl-7 text-xs"
         />
         <Search className="pointer-events-none absolute left-2 top-2 size-3 text-muted-foreground" />
         {rec.sugLotsTrancheVisibles.length > 0 ? (
-          <div className="absolute z-40 mt-1 max-h-36 w-72 overflow-auto rounded-lg border bg-popover p-1 shadow-lg">
+          <div className="absolute z-40 mt-1 max-h-36 w-72 overflow-auto rounded-lg border bg-popover p-1">
             {rec.sugLotsTrancheVisibles.map((l) => (
               <button
                 key={l.id}
-                className="flex w-full justify-between gap-2 rounded px-2 py-1 text-left text-[10px] hover:bg-accent"
+                className="flex w-full justify-between gap-2 rounded px-2 py-1 text-left text-xs hover:bg-accent"
                 onClick={() => rec.choisirLotTranche(l)}
               >
-                <span className="font-mono font-bold">{l.code_patrimoine}</span>
+                <span className="font-mono font-semibold">{l.code_patrimoine}</span>
                 <span className="truncate text-muted-foreground">
                   {l.locataire_nom ? `${l.locataire_nom} · ` : ""}
                   {l.adresse}
@@ -241,7 +241,7 @@ export default function PspAdressePanel({ rec }: { rec: Rec }) {
           {rec.lotsChoisis.map((l) => (
             <span
               key={l.id}
-              className="inline-flex items-center gap-1 rounded border border-primary/40 bg-primary/5 px-1.5 py-0.5 font-mono text-[9px] font-bold"
+              className="inline-flex items-center gap-1 rounded border border-primary/40 bg-primary/5 px-1.5 py-0.5 font-mono text-[11px] font-semibold"
             >
               {l.code_patrimoine}
               <button

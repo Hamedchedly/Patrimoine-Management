@@ -24,10 +24,10 @@ import { cn } from "@/lib/utils";
 
 /** Couleurs des étiquettes connues (valeurs libres → neutre). */
 const PALETTE: Record<string, string> = {
-  VEFA: "border-sky-200 bg-sky-100 text-sky-700",
-  RACHAT: "border-violet-200 bg-violet-100 text-violet-700",
-  USUFRUIT: "border-amber-200 bg-amber-100 text-amber-700",
-  "BAIL À CONSTRUIRE": "border-emerald-200 bg-emerald-100 text-emerald-700",
+  VEFA: "border-info/40 bg-info/10 text-info-text",
+  RACHAT: "border-info/40 bg-info/10 text-info-text",
+  USUFRUIT: "border-warning/40 bg-warning/15 text-warning-text",
+  "BAIL À CONSTRUIRE": "border-success/40 bg-success/10 text-success",
 };
 
 /** Badge d'étiquette de tranche (rien si vide). */
@@ -44,8 +44,8 @@ export function EtiquetteTranche({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[9px] font-black uppercase tracking-wider whitespace-nowrap",
-        PALETTE[cle] ?? "border-slate-200 bg-slate-100 text-slate-600",
+        "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap",
+        PALETTE[cle] ?? "border-border bg-muted text-muted-foreground",
         className,
       )}
       title={`Étiquette : ${valeur}`}
@@ -123,10 +123,10 @@ export function EtiquetteTrancheEditeur({
                 type="button"
                 onClick={() => setValeur(s)}
                 className={cn(
-                  "rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide transition-colors",
+                  "rounded-full border px-2.5 py-1 text-xs font-semibold transition-colors",
                   valeur.toUpperCase() === s.toUpperCase()
                     ? "border-primary bg-primary/10 text-primary"
-                    : "border-slate-200 text-slate-500 hover:border-slate-300 hover:bg-muted",
+                    : "border-border text-muted-foreground hover:border-border hover:bg-muted",
                 )}
               >
                 {s}

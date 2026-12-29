@@ -1,0 +1,173 @@
+/**
+ * Écran unique « À rapprocher » : commandes importées sans opération, avec la meilleure
+ * proposition du moteur de rapprochement. Rien n'est rattaché sans validation.
+ */
+import { useMemo, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { CheckCircle2 } from "lucide-react";
+
+import { EtatChargement, EtatErreur, EtatVide } from "@/components/commun/Etats";
+import { Segments } from "@/components/commun/Segments";
+import PspCorrespondanceCommandeDialog from "@/components/suivi/PspCorrespondanceCommandeDialog";
+import { Button } from "@/components/ui/button";
+import { money0 } from "@/lib/formats";
+import { getPspCommandesARapprocher } from "@/lib/psp/prep.supabase.functions";
+import { cn } from "@/lib/utils";
+
+type Etat = "proposition_forte" | "a_confirmer" | "faible" | "sans_correspondance";
+const ETATS: Record<Etat, { label: string; classe: string }> = {
+  proposition_forte: { label: "Proposition sûre", classe: "bg-success/10 text-success" },
+  a_confirmer: { label: "À confirmer", classe: "bg-warning/15 text-warning-text" },
+  faible: { label: "Piste faible", classe: "bg-muted text-muted-foreground" },
+  sans_correspondance: { label: "Aucune piste", classe: "bg-muted text-muted-foreground" },
+};
+const PAGE = 60;
+
+export default function CommandesARapprocher({
+  exercice,
+  q,
+  surFiche,
+}: {
+  exercice: number;
+  q: string;
+  surFiche: (pspLigneId: string) => void;
+}) {
+  const charger = useServerFn(getPspCommandesARapprocher);
+  const queryClient = useQueryClient();
+  const { data, error, refetch } = useQuery({
+    queryKey: ["commandes-a-rapprocher"],
+    queryFn: () => charger({ data: {} }),
+    staleTime: 60_000,
+    retry: 1,
+  });
+  const [etat, setEtat] = useState<Etat | "toutes">("toutes");
+  const [limite, setLimite] = useState(PAGE);
+  const [commandeId, setCommandeId] = useState<string | null>(null);
+
+  const aTraiter = useMemo(() => {
+    const mot = q.trim().toLowerCase();
+    return (data?.commandes ?? []).filter(
+      (c) =>
+        c.etat !== "deja_rattachee" &&
+        c.commande.annee_exercice === exercice &&
+        (!mot ||
+          [
+            c.commande.numero_commande,
+            c.commande.tranche_code,
+            c.commande.adresse,
+            c.commande.descriptif,
+            c.commande.fournisseur,
+          ]
+            .join(" ")
+            .toLowerCase()
+            .includes(mot)),
+    );
+  }, [data, exercice, q]);
+  const visibles = etat === "toutes" ? aTraiter : aTraiter.filter((c) => c.etat === etat);
+
+  if (error)
+    return (
+      <EtatErreur
+        titre="Impossible de charger les commandes à rapprocher"
+        erreur={error}
+        surReessayer={() => void refetch()}
+      />
+    );
+  if (!data) return <EtatChargement libelle="Recherche des correspondances…" />;
+  if (aTraiter.length === 0)
+    return (
+      <EtatVide
+        icone={CheckCircle2}
+        titre={
+          q.trim()
+            ? `Aucune commande ${exercice} ne correspond à « ${q.trim()} »`
+            : `Toutes les commandes ${exercice} sont rattachées`
+        }
+        texte="Les prochaines commandes sans opération apparaîtront ici après un import du suivi annuel."
+      />
+    );
+
+  return (
+    <div className="space-y-3">
+      <Segments
+        label="Qualité de la proposition"
+        valeur={etat}
+        surChange={setEtat}
+        options={[
+          { valeur: "toutes" as const, label: "Toutes", compte: aTraiter.length },
+          ...(Object.keys(ETATS) as Etat[]).map((e) => ({
+            valeur: e,
+            label: ETATS[e].label,
+            compte: aTraiter.filter((c) => c.etat === e).length,
+          })),
+        ]}
+      />
+      <ul className="divide-y rounded-xl border bg-card">
+        {visibles.slice(0, limite).map((c) => {
+          const cible = c.meilleure_proposition?.operation;
+          const e = ETATS[c.etat as Etat];
+          return (
+            <li
+              key={c.commande.id}
+              className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 text-sm"
+            >
+              <div className="min-w-60 flex-1">
+                <p className="font-medium">
+                  <span className="tabnum">{c.commande.numero_commande ?? "Sans numéro"}</span>
+                  <span className="font-normal text-muted-foreground">
+                    {" "}
+                    · TR {c.commande.tranche_code ?? "?"} · {c.commande.fournisseur ?? "?"}
+                  </span>
+                </p>
+                <p className="line-clamp-1 text-muted-foreground">
+                  {c.commande.descriptif ?? c.commande.adresse}
+                </p>
+              </div>
+              <span className="tabnum w-24 text-right">{money0(c.commande.budget)}</span>
+              <div className="min-w-52 flex-1">
+                <span className={cn("rounded-md px-2 py-0.5 text-xs font-medium", e.classe)}>
+                  {e.label}
+                </span>
+                {cible ? (
+                  <button
+                    type="button"
+                    className="mt-1 line-clamp-1 block cursor-pointer text-left text-xs text-muted-foreground hover:underline"
+                    onClick={() => surFiche(cible.id)}
+                  >
+                    TR {cible.tranche_code} · {cible.nature_travaux ?? "voir l'opération"}
+                  </button>
+                ) : null}
+              </div>
+              <Button size="sm" variant="outline" onClick={() => setCommandeId(c.commande.id)}>
+                {cible ? "Vérifier et rattacher" : "Chercher une opération"}
+              </Button>
+            </li>
+          );
+        })}
+      </ul>
+      {visibles.length > limite ? (
+        <Button variant="outline" size="sm" onClick={() => setLimite((n) => n + PAGE)}>
+          Afficher la suite ({visibles.length - limite} restantes)
+        </Button>
+      ) : null}
+      {commandeId ? (
+        <PspCorrespondanceCommandeDialog
+          commandeId={commandeId}
+          open
+          onClose={() => setCommandeId(null)}
+          onRattache={async () => {
+            await Promise.all(
+              [
+                "commandes-a-rapprocher",
+                "etat-site",
+                "psp-suivi-annuel",
+                "psp-suivi-operations",
+              ].map((k) => queryClient.invalidateQueries({ queryKey: [k] })),
+            );
+          }}
+        />
+      ) : null}
+    </div>
+  );
+}

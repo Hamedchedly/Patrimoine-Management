@@ -192,7 +192,7 @@ export default function PspQuickAddRow({
       <TableCell className="min-w-[150px] py-1.5">
         {rec.tranche ? (
           <div className="flex items-center justify-between gap-1 rounded-md border border-primary/40 bg-primary/10 px-2 py-1">
-            <span className="font-mono text-xs font-black">
+            <span className="font-mono text-xs font-semibold">
               {rec.tranche}
               {rec.referenceTranche?.localite ? ` — ${rec.referenceTranche.localite}` : ""}
             </span>
@@ -218,9 +218,9 @@ export default function PspQuickAddRow({
             />
             <Search className="pointer-events-none absolute left-2 top-2 size-3 text-muted-foreground" />
             {rec.trPanelOuvert && (rec.sugTranches.length > 0 || rec.sugLotsVisibles.length > 0) ? (
-              <div className="absolute z-40 mt-1 max-h-52 w-72 overflow-auto rounded-lg border bg-popover p-1 shadow-lg">
+              <div className="absolute z-40 mt-1 max-h-52 w-72 overflow-auto rounded-lg border bg-popover p-1">
                 <div className="flex items-center justify-between px-1 py-0.5">
-                  <span className="text-[9px] font-black uppercase tracking-widest text-muted-foreground">
+                  <span className="text-[11px] font-semibold text-muted-foreground">
                     Suggestions
                   </span>
                   <button
@@ -232,14 +232,14 @@ export default function PspQuickAddRow({
                 </div>
                 {rec.sugTranches.length > 0 ? (
                   <>
-                    <p className="px-1 text-[9px] font-black uppercase text-primary">Tranches</p>
+                    <p className="px-1 text-[11px] font-semibold text-primary">Tranches</p>
                     {rec.sugTranches.map((t) => (
                       <button
                         key={t.code}
                         className="flex w-full justify-between gap-2 rounded px-2 py-1 text-left text-xs hover:bg-accent"
                         onClick={() => rec.choisirTranche(t.code)}
                       >
-                        <span className="font-mono font-bold">{t.code}</span>
+                        <span className="font-mono font-semibold">{t.code}</span>
                         <span className="text-muted-foreground">
                           {t.localite ?? t.libelle ?? ""}
                         </span>
@@ -249,14 +249,14 @@ export default function PspQuickAddRow({
                 ) : null}
                 {rec.sugLotsVisibles.length > 0 ? (
                   <>
-                    <p className="px-1 text-[9px] font-black uppercase text-primary">Lots</p>
+                    <p className="px-1 text-[11px] font-semibold text-primary">Lots</p>
                     {rec.sugLotsVisibles.map((l) => (
                       <button
                         key={l.id}
                         className="flex w-full justify-between gap-2 rounded px-2 py-1 text-left text-xs hover:bg-accent"
                         onClick={() => rec.choisirLotGlobal(l)}
                       >
-                        <span className="font-mono font-bold">{l.code_patrimoine}</span>
+                        <span className="font-mono font-semibold">{l.code_patrimoine}</span>
                         <span className="truncate text-muted-foreground">
                           {l.locataire_nom ? `${l.locataire_nom} · ` : ""}
                           {l.adresse}
@@ -268,7 +268,7 @@ export default function PspQuickAddRow({
               </div>
             ) : null}
             {rec.alerteTranche ? (
-              <p className="mt-0.5 flex items-center gap-1 text-[10px] font-bold text-amber-600">
+              <p className="mt-0.5 flex items-center gap-1 text-xs font-semibold text-warning-text">
                 <AlertTriangle className="size-3" />
                 {rec.alerteTranche}
               </p>
@@ -277,28 +277,28 @@ export default function PspQuickAddRow({
         )}
       </TableCell>
 
-      {/* CC — calculé automatiquement (référentiel sous-secteur → CC, V7.6 §8) */}
-      <TableCell className="min-w-[90px] py-1.5">
-        <Input value={rec.cc} readOnly placeholder="auto" className="h-8 text-xs" />
-        {rec.alerteCc ? (
-          <p
-            className="mt-0.5 max-w-[150px] text-[8px] font-bold leading-tight text-amber-600"
-            title={rec.alerteCc}
-          >
-            {rec.alerteCc}
-          </p>
-        ) : null}
-      </TableCell>
-
       {/* Adresse / périmètre — hiérarchie TR → rues → numéros → lots (V7.4) */}
       <TableCell className="min-w-[240px] py-1.5">
         {rec.tranche ? (
           <PspAdressePanel rec={rec} />
         ) : (
-          <p className="text-[10px] text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             Sélectionnez d'abord un TR pour définir l'adresse / le périmètre.
           </p>
         )}
+      </TableCell>
+
+      {/* CC — calculé automatiquement (référentiel sous-secteur → CC, V7.6 §8) */}
+      <TableCell className="min-w-[90px] py-1.5">
+        <Input value={rec.cc} readOnly placeholder="auto" className="h-8 text-xs" />
+        {rec.alerteCc ? (
+          <p
+            className="mt-0.5 max-w-[150px] text-[11px] font-semibold leading-tight text-warning-text"
+            title={rec.alerteCc}
+          >
+            {rec.alerteCc}
+          </p>
+        ) : null}
       </TableCell>
 
       {/* Corps d'état — liste déroulante structurée GE / GT / CP (V7.4) */}
@@ -341,14 +341,14 @@ export default function PspQuickAddRow({
 
       {/* Total — calculé */}
       <TableCell className="py-1.5 text-right">
-        <span className="tabnum text-xs font-black text-primary">
+        <span className="tabnum text-xs font-semibold text-primary">
           {total.toLocaleString("fr-FR")}
         </span>
       </TableCell>
 
       {/* Devis — case à cocher ; si cochée : Entreprise / Montant / N° / Date */}
       <TableCell className="min-w-[170px] py-1.5">
-        <label className="flex cursor-pointer items-center gap-1.5 text-xs font-bold">
+        <label className="flex cursor-pointer items-center gap-1.5 text-xs font-semibold">
           <input
             type="checkbox"
             checked={devisCoche}
@@ -364,14 +364,14 @@ export default function PspQuickAddRow({
                 value={fournisseurQ}
                 onChange={(e) => setFournisseurQ(e.target.value)}
                 placeholder="Entreprise…"
-                className="h-7 text-[10px]"
+                className="h-7 text-xs"
               />
               {sugFournisseurs.length > 0 ? (
-                <div className="absolute z-40 mt-1 max-h-36 w-64 overflow-auto rounded-lg border bg-popover p-1 shadow-lg">
+                <div className="absolute z-40 mt-1 max-h-36 w-64 overflow-auto rounded-lg border bg-popover p-1">
                   {sugFournisseurs.map((f) => (
                     <button
                       key={f.id}
-                      className="flex w-full justify-between gap-2 rounded px-2 py-1 text-left text-[10px] hover:bg-accent"
+                      className="flex w-full justify-between gap-2 rounded px-2 py-1 text-left text-xs hover:bg-accent"
                       onClick={() => {
                         setFournisseur(f);
                         setFournisseurQ(f.nom);
@@ -388,7 +388,7 @@ export default function PspQuickAddRow({
               ) : null}
             </div>
             {fournisseur ? (
-              <p className="text-[9px] text-muted-foreground">
+              <p className="text-[11px] text-muted-foreground">
                 {fournisseur.nom}
                 {fournisseur.codes.length > 0 ? ` · ${fournisseur.codes.join(" / ")}` : ""}
                 {fournisseur.ville ? ` · ${fournisseur.ville}` : ""}
@@ -400,19 +400,19 @@ export default function PspQuickAddRow({
               value={devisMontant}
               onChange={(e) => setDevisMontant(e.target.value.replace(/[^\d]/g, ""))}
               placeholder="Montant"
-              className="tabnum h-7 text-[10px]"
+              className="tabnum h-7 text-xs"
             />
             <Input
               value={devisNumero}
               onChange={(e) => setDevisNumero(e.target.value)}
               placeholder="N° devis"
-              className="h-7 text-[10px]"
+              className="h-7 text-xs"
             />
             <Input
               type="date"
               value={devisDate}
               onChange={(e) => setDevisDate(e.target.value)}
-              className="h-7 text-[10px]"
+              className="h-7 text-xs"
             />
           </div>
         ) : null}
@@ -452,7 +452,7 @@ export default function PspQuickAddRow({
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
           placeholder="Note libre…"
-          className="mt-1 h-7 text-[10px]"
+          className="mt-1 h-7 text-xs"
         />
       </TableCell>
 
@@ -473,17 +473,17 @@ export default function PspQuickAddRow({
             Enregistrer
           </Button>
           {rec.tranche && !anneeValide ? (
-            <p className="max-w-[180px] text-[9px] leading-tight text-muted-foreground">
+            <p className="max-w-[180px] text-[11px] leading-tight text-muted-foreground">
               Brouillon : corps d'état, montant et année facultatifs — la complétude est vérifiée au
               moment de l'export.
             </p>
           ) : null}
           {rec.conflit ? (
-            <p className="max-w-[180px] text-[9px] font-bold leading-tight text-destructive">
+            <p className="max-w-[180px] text-[11px] font-semibold leading-tight text-destructive">
               {rec.conflit}
             </p>
           ) : null}
-          <span className="text-[9px] text-muted-foreground">
+          <span className="text-[11px] text-muted-foreground">
             Ch. Op. : {CHARGE_OPERATION} · C : {categorie}
           </span>
         </div>

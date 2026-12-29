@@ -10,9 +10,9 @@ export default function EvoCell({ v }: { v: number | null | undefined }) {
   if (v == null) return <span className="text-muted-foreground">—</span>;
   const classe =
     v > 0
-      ? "font-semibold text-emerald-600"
+      ? "font-semibold text-success"
       : v < 0
-        ? "font-semibold text-red-600"
+        ? "font-semibold text-destructive"
         : "font-semibold text-muted-foreground";
   return <span className={classe}>{evo(v)}</span>;
 }

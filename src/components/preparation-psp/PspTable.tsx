@@ -1,13 +1,14 @@
-import { Fragment, useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, ChevronsUpDown } from "lucide-react";
+import { Fragment, useEffect, useMemo, useState } from "react";
+import { ArrowDown, ArrowUp, ChevronsUpDown, Columns3 } from "lucide-react";
 
 import PspDetailFilters from "@/components/preparation-psp/PspDetailFilters";
 import PspOperationRow from "@/components/preparation-psp/PspOperationRow";
 import PspOperationRowEdit from "@/components/preparation-psp/PspOperationRowEdit";
 import PspQuickAddRow from "@/components/preparation-psp/PspQuickAddRow";
 import type { ModeAffichage } from "@/components/preparation-psp/PspGroupingSelector";
+import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
-  Table,
   TableBody,
   TableCell,
   TableFooter,
@@ -31,35 +32,13 @@ import type { LotInfo, PerimetreLigne } from "@/lib/psp/prep.v7";
 import type { ReferencePatrimoine } from "@/lib/psp/prep.data";
 import { cn } from "@/lib/utils";
 
-const FILTRES_VIDES: FiltresDetail = {
-  q: "",
-  categorie: "",
-  tranche: "",
-  charge_clientele: "",
-  corps_etat: "",
-  annee: "",
-  statut: "",
-};
-
-const filtersActive = (f: FiltresDetail): boolean =>
-  Boolean(
-    f.q || f.categorie || f.tranche || f.charge_clientele || f.corps_etat || f.annee || f.statut,
-  );
-
-/** Colonnes descriptives (avant les années) : TR CC Adresse Corps C Nature. */
-const NB_COLS_DESCRIPTIVES = 6;
-/** Colonnes après Total : Devis, Priorité, Statut / Notes, Actions. */
-const NB_COLS_TRAILING = 4;
-/** Nombre total de colonnes (pour les lignes de séparateur). */
-const NB_COLS_TOTAL = NB_COLS_DESCRIPTIVES + PSP_ANNEES.length + 1 + NB_COLS_TRAILING;
-
 const COLONNES: Array<{ cle: CleTri | null; label: string; align?: "right" }> = [
   { cle: "tranche", label: "TR" },
+  { cle: "adresse", label: "Adresse" },
   { cle: "charge_clientele", label: "CC" },
-  { cle: "adresse", label: "Adresse / périmètre" },
   { cle: "corps_etat", label: "Corps d'état" },
   { cle: "secteur", label: "C" },
-  { cle: "nature_travaux", label: "Nature travaux" },
+  { cle: "nature_travaux", label: "Nature des travaux" },
   ...PSP_ANNEES.map((a) => ({
     cle: String(a) as CleTri,
     label: String(a),
@@ -68,36 +47,37 @@ const COLONNES: Array<{ cle: CleTri | null; label: string; align?: "right" }> = 
   { cle: "total", label: "Total", align: "right" as const },
   { cle: null, label: "Devis" },
   { cle: "priorite", label: "Priorité" },
-  { cle: null, label: "Statut / Notes" },
-  { cle: null, label: "Actions" },
+  { cle: null, label: "Statut et notes" },
+  { cle: null, label: "" },
 ];
+const NB_COLS_TOTAL = COLONNES.length;
+
+/** Colonnes masquables ; TR, adresse, nature, montants et actions restent toujours là. */
+const MASQUABLES = ["CC", "Corps d'état", "C", "Devis", "Priorité", "Statut et notes"];
+const CLE_COLONNES = "psp-colonnes-masquees";
+const MASQUEES_DEFAUT = ["CC", "Priorité"];
 
 /** Ligne de séparateur VISUEL (non repliable) — V7.4 §8-9. */
 function SeparateurLigne({ label }: { label: string }) {
   return (
-    <TableRow className="border-y border-slate-300 bg-slate-100/90 hover:bg-slate-100/90">
+    <TableRow className="border-y border-border bg-muted hover:bg-muted">
       <TableCell colSpan={NB_COLS_TOTAL} className="px-3 py-1.5">
-        <span className="text-[11px] font-black uppercase tracking-wide text-slate-700">
-          {label}
-        </span>
+        <span className="sticky left-3 text-xs font-semibold text-foreground">{label}</span>
       </TableCell>
     </TableRow>
   );
 }
 
 /**
- * Tableau principal du module (V7.4) :
- *  · mode « Détail » (défaut) : toutes les lignes, tri par clic sur les en-têtes ;
- *  · modes « Par tranche » / « Par chargé de clientèle » : TABLEAU CONTINU avec
- *    SÉPARATEURS VISUELS (aucun groupe repliable) — le tri suit l'ordre réel et
- *    le séparateur s'insère au changement de groupe ;
- *  · la ligne de saisie directe reste sous l'en-tête.
+ * Tableau de la programmation : TR et adresse figés à gauche, tri par en-tête,
+ * colonnes masquables, séparateurs de groupe dans les vues par tranche et par chargé.
  */
 export default function PspTable({
   mode,
   operations,
   filters,
   onFiltersChange,
+  ajoutOuvert,
   onOpenOperation,
   onModifier,
   onDevis,
@@ -114,6 +94,8 @@ export default function PspTable({
   operations: PspOperation[];
   filters: FiltresDetail;
   onFiltersChange: (f: FiltresDetail) => void;
+  /** Affiche la ligne de saisie en tête de tableau. */
+  ajoutOuvert: boolean;
   onOpenOperation: (op: PspOperation) => void;
   onModifier: (op: PspOperation) => void;
   onDevis: (op: PspOperation) => void;
@@ -136,6 +118,31 @@ export default function PspTable({
   // V8.16y (partie 2) — ligne en cours d'édition : ses CASES sont débloquées
   // (comme la ligne d'ajout), pas de gros formulaire étendu.
   const [editionId, setEditionId] = useState<string | null>(null);
+  const [masquees, setMasquees] = useState<string[]>(MASQUEES_DEFAUT);
+  useEffect(() => {
+    try {
+      const memo = JSON.parse(localStorage.getItem(CLE_COLONNES) ?? "null") as unknown;
+      if (Array.isArray(memo)) setMasquees(memo.filter((c) => MASQUABLES.includes(c)));
+    } catch {
+      // Préférence illisible : colonnes par défaut.
+    }
+  }, []);
+  const basculerColonne = (label: string) => {
+    const suite = masquees.includes(label)
+      ? masquees.filter((c) => c !== label)
+      : [...masquees, label];
+    setMasquees(suite);
+    localStorage.setItem(CLE_COLONNES, JSON.stringify(suite));
+  };
+  // Pendant une saisie, tous les champs doivent être visibles.
+  const toutVisible = editionId !== null || (ajoutOuvert && quickAdd !== null);
+  const reglesMasquage = toutVisible
+    ? ""
+    : COLONNES.map((c, i) =>
+        masquees.includes(c.label)
+          ? `.table-psp tr>:nth-child(${i + 1}):not([colspan]){display:none}`
+          : "",
+      ).join("");
 
   /** Rend la ligne d'une opération : la ligne ÉDITABLE si elle est en cours
    *  d'édition (cases débloquées, type saisie directe), sinon la ligne affichage. */
@@ -187,40 +194,61 @@ export default function PspTable({
   const localiteTranche = (code: string): string => reference?.tranches.get(code)?.localite ?? "";
 
   return (
-    <div className="overflow-hidden rounded-xl border bg-card shadow-panel">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-surface/50 px-3 py-2">
-        <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
-          {mode === "tranche" && `Par tranche — ${triees.length} opérations (séparateurs visuels)`}
-          {mode === "charge" &&
-            `Par chargé de clientèle — ${triees.length} opérations (séparateurs visuels)`}
-          {mode === "detail" && `Détail — ${triees.length} opérations`}
-        </p>
-        {mode === "detail" && filtersActive(filters) ? (
-          <button
-            type="button"
-            onClick={() => onFiltersChange(FILTRES_VIDES)}
-            className="text-[10px] font-bold text-primary hover:underline"
-          >
-            Réinitialiser les filtres
-          </button>
+    <div className="overflow-hidden rounded-xl border bg-card">
+      <div className="flex flex-wrap items-center gap-2 border-b px-3 py-2">
+        {mode === "detail" ? (
+          <div className="min-w-0 flex-1">
+            <PspDetailFilters
+              filters={filters}
+              onChange={onFiltersChange}
+              operations={operations}
+            />
+          </div>
         ) : null}
+        <p className="tabnum text-xs text-muted-foreground">
+          {triees.length} opération{triees.length > 1 ? "s" : ""}
+        </p>
+        <Popover>
+          <PopoverTrigger asChild>
+            <Button variant="outline" size="sm" className="ml-auto h-8 text-xs">
+              <Columns3 className="size-3.5" />
+              Colonnes
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent align="end" className="w-52 p-2">
+            {MASQUABLES.map((label) => (
+              <label
+                key={label}
+                className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-accent"
+              >
+                <input
+                  type="checkbox"
+                  className="size-4 accent-primary"
+                  checked={!masquees.includes(label)}
+                  onChange={() => basculerColonne(label)}
+                />
+                {label}
+              </label>
+            ))}
+          </PopoverContent>
+        </Popover>
       </div>
-
-      {mode === "detail" ? (
-        <div className="border-b px-3 py-2">
-          <PspDetailFilters filters={filters} onChange={onFiltersChange} operations={operations} />
-        </div>
-      ) : null}
+      {reglesMasquage ? <style>{reglesMasquage}</style> : null}
 
       <div className="max-h-[62vh] overflow-auto">
-        <Table className="min-w-[1700px]">
+        <table
+          className={cn(
+            "table-psp w-full caption-bottom text-sm [&_td]:px-2 [&_th]:px-2",
+            toutVisible ? "min-w-[1800px]" : "min-w-[1100px]",
+          )}
+        >
           <TableHeader>
             <TableRow className="border-b bg-muted/50">
               {COLONNES.map((col, i) => (
                 <TableHead
                   key={`${col.label}-${i}`}
                   className={cn(
-                    "sticky top-0 z-10 whitespace-nowrap bg-muted/95 text-[10px] font-black uppercase tracking-widest",
+                    "sticky top-0 z-10 whitespace-nowrap bg-muted text-xs font-semibold",
                     col.align === "right" && "text-right",
                     col.cle && "cursor-pointer select-none hover:text-foreground",
                   )}
@@ -247,7 +275,7 @@ export default function PspTable({
 
           <TableBody>
             {/* Ligne de saisie directe — VRAIE LIGNE, juste sous l'en-tête */}
-            {quickAdd ? (
+            {ajoutOuvert && quickAdd ? (
               <PspQuickAddRow
                 programmationId={quickAdd.programmationId}
                 reference={quickAdd.reference}
@@ -302,28 +330,24 @@ export default function PspTable({
           {mode === "detail" ? (
             <TableFooter>
               <TableRow>
-                <TableCell colSpan={NB_COLS_DESCRIPTIVES} className="py-2 text-xs font-bold">
-                  Total — {triees.length} opération{triees.length > 1 ? "s" : ""}
-                </TableCell>
-                {PSP_ANNEES.map((annee) => (
-                  <TableCell key={annee} className="py-2 text-right">
-                    <span className="tabnum text-xs font-bold">
-                      {(parAnneeDetail[String(annee)] ?? 0) > 0
-                        ? money0(parAnneeDetail[String(annee)] ?? 0)
-                        : "—"}
-                    </span>
-                  </TableCell>
-                ))}
-                <TableCell className="py-2 text-right">
-                  <span className="tabnum text-xs font-black text-primary">
-                    {money0(totauxDetail.total)}
-                  </span>
-                </TableCell>
-                <TableCell colSpan={NB_COLS_TRAILING} className="py-2" />
+                {COLONNES.map((col, i) => {
+                  const estAnnee = PSP_ANNEES.map(String).includes(col.cle ?? "");
+                  const somme = estAnnee ? (parAnneeDetail[col.label] ?? 0) : 0;
+                  return (
+                    <TableCell
+                      key={`${col.label}-${i}`}
+                      className="tabnum sticky bottom-0 bg-muted py-2 text-right text-xs font-semibold"
+                    >
+                      {i === 0 ? "Total" : null}
+                      {estAnnee && somme > 0 ? money0(somme) : null}
+                      {col.cle === "total" ? money0(totauxDetail.total) : null}
+                    </TableCell>
+                  );
+                })}
               </TableRow>
             </TableFooter>
           ) : null}
-        </Table>
+        </table>
       </div>
     </div>
   );

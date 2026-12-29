@@ -34,10 +34,10 @@ import { STATUT_CONSULTATION_PREP_LABELS, statutConsultationDepuisDevis } from "
 import { cn } from "@/lib/utils";
 
 const ETAT_BADGE: Record<EtatRevueAncienne, string> = {
-  sans_commande: "border-amber-200 bg-amber-50 text-amber-700",
-  en_cours: "border-blue-200 bg-blue-50 text-blue-700",
-  terminee: "border-emerald-200 bg-emerald-50 text-emerald-700",
-  a_verifier: "border-red-200 bg-red-50 text-red-600",
+  sans_commande: "border-warning/40 bg-warning/15 text-warning-text",
+  en_cours: "border-primary/40 bg-primary/10 text-primary",
+  terminee: "border-success/40 bg-success/10 text-success",
+  a_verifier: "border-destructive/40 bg-destructive/10 text-destructive",
 };
 
 type FiltresRevueAnciennes = {
@@ -84,13 +84,13 @@ export default function PspRevueAnciennes({
   }, [entrees]);
 
   return (
-    <Card className="shadow-panel">
+    <Card className="">
       <CardHeader className="pb-2">
         <CardTitle className="flex items-center gap-2 text-sm font-semibold">
           <Archive className="size-4 text-muted-foreground" />
-          Anciennes programmations réellement conservées
-          <span className="ml-auto text-[10px] font-black uppercase tracking-widest text-muted-foreground">
-            source : psp_lignes.programme (années &lt; {anneeReference})
+          Anciennes programmations
+          <span className="ml-auto text-xs font-semibold text-muted-foreground">
+            avant {anneeReference}
           </span>
         </CardTitle>
       </CardHeader>
@@ -98,8 +98,7 @@ export default function PspRevueAnciennes({
         {entrees.length === 0 ? (
           <p className="flex items-center gap-1.5 rounded-lg border border-dashed px-3 py-4 text-xs text-muted-foreground">
             <Info className="size-3.5" />
-            Aucune ancienne programmation réellement conservée dans psp_lignes.programme pour cette
-            année de référence. Aucune donnée n'est reconstituée.
+            Aucune opération programmée avant {anneeReference}.
           </p>
         ) : (
           <>
@@ -112,8 +111,8 @@ export default function PspRevueAnciennes({
                     type="button"
                     onClick={() => setFiltres((f) => ({ ...f, etat }))}
                     className={cn(
-                      "rounded-full border px-2.5 py-0.5 text-[11px] font-bold transition-colors",
-                      etat === "toutes" && "border-slate-200 bg-slate-100 text-slate-700",
+                      "rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors",
+                      etat === "toutes" && "border-border bg-muted text-foreground",
                       etat === "sans_commande" && ETAT_BADGE.sans_commande,
                       etat === "en_cours" && ETAT_BADGE.en_cours,
                       etat === "terminee" && ETAT_BADGE.terminee,
@@ -135,7 +134,7 @@ export default function PspRevueAnciennes({
                     annee: e.target.value === "toutes" ? "toutes" : Number(e.target.value),
                   }))
                 }
-                className="h-7 rounded-md border bg-card px-2 text-[11px] focus:outline-none"
+                className="h-7 rounded-md border bg-card px-2 text-xs focus:outline-none"
               >
                 <option value="toutes">Toutes années</option>
                 {annees.map((a) => (
@@ -165,31 +164,31 @@ export default function PspRevueAnciennes({
                 <TableBody>
                   {visibles.map((e, i) => (
                     <TableRow key={`${e.pspLigneId}-${e.annee}-${i}`}>
-                      <TableCell className="font-mono text-xs font-bold">{e.tranche}</TableCell>
-                      <TableCell className="text-[11px]">{e.adresse ?? "—"}</TableCell>
-                      <TableCell className="text-[11px]">{e.nature ?? "—"}</TableCell>
-                      <TableCell className="text-[11px]">{e.corps_etat ?? "—"}</TableCell>
-                      <TableCell className="text-right text-xs font-bold">{e.annee}</TableCell>
+                      <TableCell className="font-mono text-xs font-semibold">{e.tranche}</TableCell>
+                      <TableCell className="text-xs">{e.adresse ?? "—"}</TableCell>
+                      <TableCell className="text-xs">{e.nature ?? "—"}</TableCell>
+                      <TableCell className="text-xs">{e.corps_etat ?? "—"}</TableCell>
+                      <TableCell className="text-right text-xs font-semibold">{e.annee}</TableCell>
                       <TableCell className="text-right tabnum text-xs">
                         {money0(e.montant)}
                       </TableCell>
                       <TableCell>
-                        <Badge variant="outline" className="text-[9px]">
+                        <Badge variant="outline" className="text-[11px]">
                           {e.origine}
                         </Badge>
                       </TableCell>
-                      <TableCell className="text-[11px]">
+                      <TableCell className="text-xs">
                         {e.commande ? (
                           <>
                             <p className="font-semibold">{e.commande.numero_commande}</p>
                             {e.commande.etat_commande ? (
-                              <p className="text-[9px] text-muted-foreground">
+                              <p className="text-[11px] text-muted-foreground">
                                 {e.commande.etat_commande}
                               </p>
                             ) : null}
                           </>
                         ) : (
-                          <span className="text-[11px] text-muted-foreground">Sans commande</span>
+                          <span className="text-xs text-muted-foreground">Sans commande</span>
                         )}
                       </TableCell>
                       <TableCell>
@@ -197,10 +196,10 @@ export default function PspRevueAnciennes({
                           {ETAT_REVUE_ANCIENNE_LABEL[e.etat]}
                         </Badge>
                       </TableCell>
-                      <TableCell className="text-[11px]">
+                      <TableCell className="text-xs">
                         {e.devis.length > 0 ? (
                           <>
-                            <Badge className="mb-1 text-[9px]">
+                            <Badge className="mb-1 text-[11px]">
                               {
                                 STATUT_CONSULTATION_PREP_LABELS[
                                   statutConsultationDepuisDevis(e.devis).code
@@ -210,12 +209,12 @@ export default function PspRevueAnciennes({
                             <ul className="space-y-0.5">
                               {e.devis.map((d, j) => (
                                 <li key={j} className="flex items-center gap-1">
-                                  <span className="text-[10px]">{d.entreprise ?? "—"}</span>
-                                  <Badge variant="outline" className="text-[9px]">
+                                  <span className="text-xs">{d.entreprise ?? "—"}</span>
+                                  <Badge variant="outline" className="text-[11px]">
                                     {d.statut}
                                   </Badge>
                                   {d.montant != null ? (
-                                    <span className="tabnum text-[10px]">{money0(d.montant)}</span>
+                                    <span className="tabnum text-xs">{money0(d.montant)}</span>
                                   ) : null}
                                 </li>
                               ))}
@@ -240,10 +239,9 @@ export default function PspRevueAnciennes({
                 </TableBody>
               </Table>
             </div>
-            <p className="mt-1.5 text-[10px] text-muted-foreground">
-              {visibles.length} entrée(s) affichée(s) sur {entrees.length} — une entrée par couple
-              (opération, année &lt; {anneeReference} réellement programmée). États dérivés de la
-              commande liée ; « Sans commande » = aucune commande liée (psp_command_links).
+            <p className="mt-1.5 text-xs text-muted-foreground">
+              {visibles.length} ligne(s) sur {entrees.length}, une par opération et par année.
+              L'état vient de la commande liée.
             </p>
           </>
         )}

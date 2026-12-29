@@ -139,21 +139,11 @@ export function ReferentielCorpsEtatsBody({ onChanged }: { onChanged?: (() => vo
         <Table>
           <TableHeader>
             <TableRow className="bg-muted/50">
-              <TableHead className="w-16 text-[10px] font-black uppercase tracking-widest">
-                Code
-              </TableHead>
-              <TableHead className="text-[10px] font-black uppercase tracking-widest">
-                Corps d'état
-              </TableHead>
-              <TableHead className="w-20 text-[10px] font-black uppercase tracking-widest">
-                Catégorie
-              </TableHead>
-              <TableHead className="w-16 text-[10px] font-black uppercase tracking-widest">
-                Actif
-              </TableHead>
-              <TableHead className="w-40 text-[10px] font-black uppercase tracking-widest">
-                Actions
-              </TableHead>
+              <TableHead className="w-16 text-xs font-semibold">Code</TableHead>
+              <TableHead className="text-xs font-semibold">Corps d'état</TableHead>
+              <TableHead className="w-20 text-xs font-semibold">Catégorie</TableHead>
+              <TableHead className="w-16 text-xs font-semibold">Actif</TableHead>
+              <TableHead className="w-40 text-xs font-semibold">Actions</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -217,7 +207,7 @@ export function ReferentielCorpsEtatsBody({ onChanged }: { onChanged?: (() => vo
                   <div className="flex items-center gap-1">
                     <Button
                       size="sm"
-                      className="h-7 text-[10px]"
+                      className="h-7 text-xs"
                       disabled={saving}
                       onClick={() => void enregistrer()}
                     >
@@ -238,16 +228,16 @@ export function ReferentielCorpsEtatsBody({ onChanged }: { onChanged?: (() => vo
             {!charge &&
               lignes.map((l) => (
                 <TableRow key={l.id ?? l.libelle}>
-                  <TableCell className="font-mono text-xs font-bold">{l.code ?? "—"}</TableCell>
+                  <TableCell className="font-mono text-xs font-semibold">{l.code ?? "—"}</TableCell>
                   <TableCell className="text-xs">{l.libelle}</TableCell>
                   <TableCell>
                     <Badge
                       className={
                         l.categorie === "GE"
-                          ? "border-blue-200 bg-blue-50 text-blue-700"
+                          ? "border-primary/40 bg-primary/10 text-primary"
                           : l.categorie === "CP"
-                            ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                            : "border-amber-200 bg-amber-50 text-amber-700"
+                            ? "border-success/40 bg-success/10 text-success"
+                            : "border-warning/40 bg-warning/15 text-warning-text"
                       }
                     >
                       {l.categorie}
@@ -255,11 +245,11 @@ export function ReferentielCorpsEtatsBody({ onChanged }: { onChanged?: (() => vo
                   </TableCell>
                   <TableCell>
                     {l.actif ? (
-                      <Badge className="border-emerald-200 bg-emerald-50 text-emerald-700">
-                        Oui
-                      </Badge>
+                      <Badge className="border-success/40 bg-success/10 text-success">Oui</Badge>
                     ) : (
-                      <Badge className="border-red-200 bg-red-50 text-red-700">Non</Badge>
+                      <Badge className="border-destructive/40 bg-destructive/10 text-destructive">
+                        Non
+                      </Badge>
                     )}
                   </TableCell>
                   <TableCell>
@@ -267,7 +257,7 @@ export function ReferentielCorpsEtatsBody({ onChanged }: { onChanged?: (() => vo
                       <Button
                         variant="outline"
                         size="sm"
-                        className="h-7 text-[10px]"
+                        className="h-7 text-xs"
                         onClick={() =>
                           setEdition({
                             id: l.id ?? null,
@@ -283,7 +273,7 @@ export function ReferentielCorpsEtatsBody({ onChanged }: { onChanged?: (() => vo
                       <Button
                         variant="ghost"
                         size="sm"
-                        className="h-7 text-[10px]"
+                        className="h-7 text-xs"
                         disabled={saving}
                         onClick={() => void basculerActif(l)}
                       >
@@ -298,7 +288,7 @@ export function ReferentielCorpsEtatsBody({ onChanged }: { onChanged?: (() => vo
       </div>
 
       {message ? (
-        <p className="rounded border border-amber-200 bg-amber-50 px-2 py-1 text-[10px] font-bold text-amber-800">
+        <p className="rounded border border-warning/40 bg-warning/15 px-2 py-1 text-xs font-semibold text-warning-text">
           {message}
         </p>
       ) : null}
@@ -337,11 +327,11 @@ export default function PspCorpsEtatsDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Layers className="size-4 text-primary" />
-            Référentiel corps d'état
+            Corps d'état
           </DialogTitle>
           <DialogDescription>
-            Source de vérité des corps disponibles et de leur catégorie GE / GT / CP (table
-            `psp_corps_etats`). Jamais de suppression physique — actif/inactif.
+            La liste des corps d'état proposés et leur budget (GE, GT ou CP). Désactivez ceux qui ne
+            servent plus.
           </DialogDescription>
         </DialogHeader>
         <ReferentielCorpsEtatsBody onChanged={onChanged} />

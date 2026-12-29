@@ -14,7 +14,14 @@ import {
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogFooter } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { libelleEntreprise } from "@/lib/fournisseurs";
@@ -56,9 +63,9 @@ export type DecideState = {
 
 function InfoLigne({ label, value }: { label: string; value: React.ReactNode }) {
   return (
-    <div className="flex justify-between gap-3 border-b border-slate-50 pb-1.5">
-      <span className="shrink-0 text-[9px] font-bold uppercase text-slate-400">{label}</span>
-      <span className="break-words text-right text-xs font-semibold text-slate-700">
+    <div className="flex justify-between gap-3 border-b border-border pb-1.5">
+      <span className="shrink-0 text-[11px] font-semibold text-muted-foreground">{label}</span>
+      <span className="break-words text-right text-xs font-semibold text-foreground">
         {value ?? "—"}
       </span>
     </div>
@@ -100,32 +107,31 @@ function FicheHistoriqueCmd({
     ) || null;
 
   return (
-    <div className="space-y-6 bg-white px-8 pb-4">
+    <div className="space-y-6 bg-card px-5 pb-5 sm:px-6">
       {hasHistorique && (
         <section>
-          <h3 className="mb-4 flex items-center gap-2 text-xs font-black uppercase tracking-widest text-indigo-600">
-            <History className="size-4" /> Historique CMD
+          <h3 className="mb-4 flex items-center gap-2 text-xs font-semibold text-info-text">
+            <History className="size-4" /> Historique des commandes
           </h3>
           <div className="grid grid-cols-1 gap-y-2 text-xs md:grid-cols-2 md:gap-x-8">
             <InfoLigne
               label="Date commande"
               value={formatDateCommandeFr(commande.psp_date_commande)}
             />
-            <InfoLigne label="COMN_NUM" value={commande.psp_numero_commande_interne} />
-            <InfoLigne label="COMC_NOLIG" value={comc} />
+            <InfoLigne label="N° interne" value={commande.psp_numero_commande_interne} />
+            <InfoLigne label="N° de commande" value={comc} />
+            <InfoLigne label="Nature dans l'historique" value={commande.psp_corps_etat_libelle} />
+            <InfoLigne label="Budget dans l'historique" value={commande.nature_historique} />
+            <InfoLigne label="Corps d'état dans le suivi" value={commande.corps_etat} />
             <InfoLigne
-              label="Nature Historique CMD (WNATURE)"
-              value={commande.psp_corps_etat_libelle}
-            />
-            <InfoLigne label="Catégorie Historique CMD (NAAC)" value={commande.nature_historique} />
-            <InfoLigne label="Corps d'état — Suivi annuel" value={commande.corps_etat} />
-            <InfoLigne
-              label="WPATRIMOINE"
+              label="Patrimoine"
               value={
                 ambigu ? (
                   <span>
                     <span>{commande.psp_patrimoine ?? "—"}</span>{" "}
-                    <span className="ml-1 text-[9px] font-black text-amber-600">À VALIDER</span>
+                    <span className="ml-1 text-[11px] font-semibold text-warning-text">
+                      À vérifier
+                    </span>
                   </span>
                 ) : (
                   (commande.psp_patrimoine ?? "—")
@@ -134,14 +140,14 @@ function FicheHistoriqueCmd({
             />
             <InfoLigne label="Chargé d'opération" value={chargeHist} />
             <InfoLigne
-              label="Fournisseur (référentiel)"
+              label="Fournisseur"
               value={
                 fournisseur ? (
                   <Link
                     to="/fournisseurs/$fournisseurId"
                     params={{ fournisseurId: fournisseur.id }}
                     search={{ cmd: undefined, annee: undefined }}
-                    className="text-blue-600 hover:underline"
+                    className="text-primary hover:underline"
                   >
                     {fournisseur.nom}
                   </Link>
@@ -150,78 +156,74 @@ function FicheHistoriqueCmd({
                 )
               }
             />
-            <InfoLigne label="ID fournisseur source" value={commande.psp_fournisseur} />
-            <InfoLigne
-              label="Montant budget (Hist. CMD)"
-              value={money2(commande.psp_montant_budget)}
-            />
-            <InfoLigne
-              label="Montant engagé (Hist. CMD)"
-              value={money2(commande.psp_montant_engage)}
-            />
-            <InfoLigne label="Montant payé (Hist. CMD)" value={money2(commande.psp_montant_paye)} />
+            <InfoLigne label="N° fournisseur d'origine" value={commande.psp_fournisseur} />
+            <InfoLigne label="Budget" value={money2(commande.psp_montant_budget)} />
+            <InfoLigne label="Engagé" value={money2(commande.psp_montant_engage)} />
+            <InfoLigne label="Payé" value={money2(commande.psp_montant_paye)} />
           </div>
           {wnotes ? (
-            <p className="mt-3 whitespace-pre-wrap rounded-xl border border-indigo-100 bg-indigo-50/40 p-3 text-xs text-slate-700">
-              <span className="text-[9px] font-black uppercase text-indigo-500">Travaux — </span>
+            <p className="mt-3 whitespace-pre-wrap rounded-xl border border-info/40 bg-info/10 p-3 text-xs text-foreground">
+              <span className="text-[11px] font-semibold text-info-text">Travaux — </span>
               {wnotes}
             </p>
           ) : null}
           {pmr ? (
-            <p className="mt-2 inline-flex items-center gap-1 rounded-full bg-orange-100 px-3 py-1 text-[10px] font-black uppercase tracking-wider text-orange-700">
-              PMR — Hors PSP
+            <p className="mt-2 inline-flex items-center gap-1 rounded-full bg-warning/15 px-3 py-1 text-xs font-semibold text-warning-text">
+              Travaux PMR, hors programmation
             </p>
           ) : null}
         </section>
       )}
 
-      <section>
-        <h3 className="mb-4 flex items-center gap-2 text-xs font-black uppercase tracking-widest text-teal-600">
-          <CheckCircle2 className="size-4" /> Rapprochement
-        </h3>
-        <div className="grid grid-cols-1 gap-y-2 text-xs md:grid-cols-3 md:gap-x-8">
-          <InfoLigne label="Statut du lien" value={commande.lien_statut} />
-          <InfoLigne label="Méthode" value={commande.lien_methode} />
-          <InfoLigne label="Confiance" value={confianceLabel(commande.lien_confiance)} />
-        </div>
-        {commande.analyse_statut || commande.categorie_budget ? (
-          <p className="mt-3 rounded-xl border border-teal-100 bg-teal-50/50 p-3 text-[11px] text-slate-600">
-            <span className="font-bold">Analyse :</span> {commande.analyse_statut ?? "—"}
-            {commande.type_intervention ? ` · Type : ${commande.type_intervention}` : ""}
-            {commande.cause_probable ? ` · Cause : ${commande.cause_probable}` : ""}
-            {commande.categorie_budget
-              ? ` · Catégorie budgétaire : ${commande.categorie_budget} (${statutTxt(
-                  commande.categorie_budget_statut,
-                )})`
-              : ""}
-          </p>
-        ) : null}
-      </section>
+      {commande.lien_statut || commande.analyse_statut || commande.categorie_budget ? (
+        <section>
+          <h3 className="mb-4 flex items-center gap-2 text-xs font-semibold text-success">
+            <CheckCircle2 className="size-4" /> Lien avec l'historique
+          </h3>
+          <div className="grid grid-cols-1 gap-y-2 text-xs md:grid-cols-3 md:gap-x-8">
+            <InfoLigne label="Statut du lien" value={commande.lien_statut} />
+            <InfoLigne label="Méthode" value={commande.lien_methode} />
+            <InfoLigne label="Confiance" value={confianceLabel(commande.lien_confiance)} />
+          </div>
+          {commande.analyse_statut || commande.categorie_budget ? (
+            <p className="mt-3 rounded-xl border border-success/30 bg-success/10 p-3 text-xs text-muted-foreground">
+              <span className="font-semibold">Analyse :</span> {commande.analyse_statut ?? "—"}
+              {commande.type_intervention ? ` · Type : ${commande.type_intervention}` : ""}
+              {commande.cause_probable ? ` · Cause : ${commande.cause_probable}` : ""}
+              {commande.categorie_budget
+                ? ` · Catégorie budgétaire : ${commande.categorie_budget} (${statutTxt(
+                    commande.categorie_budget_statut,
+                  )})`
+                : ""}
+            </p>
+          ) : null}
+        </section>
+      ) : null}
 
       {incoNat && (
-        <section className="rounded-2xl border border-amber-300 bg-amber-50/60 p-4">
-          <h3 className="mb-2 flex items-center gap-2 text-xs font-black uppercase tracking-widest text-amber-700">
+        <section className="rounded-xl border border-warning/40 bg-warning/10 p-4">
+          <h3 className="mb-2 flex items-center gap-2 text-xs font-semibold text-warning-text">
             <AlertTriangle className="size-4" /> Incohérence de nature
           </h3>
           <div className="space-y-1 text-xs">
             <p>
-              <span className="text-slate-400">Suivi annuel :</span>{" "}
-              <span className="font-black text-slate-800">{commande.nature_analytique}</span>
+              <span className="text-muted-foreground">Suivi annuel :</span>{" "}
+              <span className="font-semibold text-foreground">{commande.nature_analytique}</span>
             </p>
             <p>
-              <span className="text-slate-400">Historique CMD :</span>{" "}
-              <span className="font-black text-slate-800">{commande.nature_historique}</span>
+              <span className="text-muted-foreground">Historique :</span>{" "}
+              <span className="font-semibold text-foreground">{commande.nature_historique}</span>
             </p>
           </div>
           {appliedNature ? (
-            <p className="mt-2 text-xs font-black text-emerald-700">
+            <p className="mt-2 text-xs font-semibold text-success">
               Décision appliquée : {appliedNature}
             </p>
           ) : null}
           {!readOnly && onDecider && !appliedNature ? (
             <Button
               size="sm"
-              className="mt-3 bg-amber-600 text-white hover:bg-amber-700"
+              className="mt-3"
               onClick={() =>
                 onDecider({
                   type: "nature",
@@ -233,7 +235,7 @@ function FicheHistoriqueCmd({
                       value: commande.nature_analytique ?? "",
                     },
                     {
-                      label: `Conserver l'Historique CMD : ${commande.nature_historique}`,
+                      label: `Conserver l'Historique : ${commande.nature_historique}`,
                       value: commande.nature_historique ?? "",
                     },
                   ],
@@ -318,53 +320,47 @@ export default function CommandeFicheDialog({
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-5xl flex max-h-[90vh] flex-col rounded-3xl p-0 overflow-hidden border-none shadow-2xl">
-        <div className="bg-slate-900 p-8 text-white relative">
-          <div className="mb-6">
-            <h2 className="text-2xl font-black uppercase tracking-tighter mb-1">
-              Fiche Commande #{commande?.numero_commande}
-            </h2>
-            <p className="text-[9px] font-black text-slate-500 uppercase tracking-[0.3em]">
-              Détail exhaustif & Édition Directe
-            </p>
-          </div>
-          <div className="bg-slate-800/50 rounded-2xl p-4 mb-6 border border-white/5">
-            <p className="text-[9px] font-black text-slate-500 uppercase tracking-widest mb-2">
-              Descriptif complet
-            </p>
+      <DialogContent className="flex max-h-[90vh] max-w-5xl flex-col gap-0 overflow-hidden rounded-xl p-0 sm:p-0">
+        <div className="border-b bg-muted/40 p-5 sm:p-6">
+          <DialogHeader className="mb-4">
+            <DialogTitle className="text-xl">Commande {commande?.numero_commande}</DialogTitle>
+            <DialogDescription className="sr-only">Détail de la commande</DialogDescription>
+          </DialogHeader>
+          <div className="mb-5">
+            <p className="text-[11px] font-semibold text-muted-foreground mb-2">Descriptif</p>
             {isEditing ? (
               <Textarea
                 value={editForm?.descriptif || ""}
                 onChange={(e) => onEditField?.({ descriptif: e.target.value })}
-                className="bg-slate-800 border-slate-700 text-xs font-medium text-white min-h-[60px] rounded-xl"
+                className="min-h-[60px] bg-card text-sm"
               />
             ) : (
-              <p className="whitespace-pre-wrap text-xs text-slate-300 leading-relaxed font-medium">
+              <p className="whitespace-pre-wrap text-sm leading-relaxed">
                 {commande?.descriptif || "Aucun descriptif renseigné."}
               </p>
             )}
           </div>
-          <div className="flex items-center justify-between mb-8">
-            <div className="grid grid-cols-2 md:grid-cols-6 gap-8 flex-1">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="grid flex-1 grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
               <div className="space-y-1">
-                <p className="text-[9px] font-black text-slate-500 uppercase">Type</p>
+                <p className="text-[11px] font-semibold text-muted-foreground">Budget</p>
                 {isEditing ? (
                   <select
                     value={editForm?.secteur || ""}
                     onChange={(e) => onEditField?.({ secteur: e.target.value })}
-                    className="bg-slate-800 border-slate-700 text-xs font-black w-full rounded p-1 outline-none"
+                    className="bg-card border-border text-xs font-semibold w-full rounded p-1 outline-none"
                   >
                     <option value="GT">GT</option>
                     <option value="GE">GE</option>
                     <option value="CP">CP</option>
                   </select>
                 ) : (
-                  <p className="text-sm font-black">{commande ? secteurDe(commande) : "—"}</p>
+                  <p className="text-sm font-semibold">{commande ? secteurDe(commande) : "—"}</p>
                 )}
               </div>
               <div className="space-y-1">
-                <p className="text-[9px] font-black text-slate-500 uppercase">Tranche</p>
-                <p className="text-sm font-black text-blue-400">
+                <p className="text-[11px] font-semibold text-muted-foreground">Tranche</p>
+                <p className="text-sm font-semibold text-primary">
                   <Link
                     to="/adresses"
                     search={construireSearchAdresses({ tranche: commande?.tranche_code })}
@@ -375,12 +371,12 @@ export default function CommandeFicheDialog({
                 </p>
               </div>
               <div className="space-y-1">
-                <p className="text-[9px] font-black text-slate-500 uppercase">ID Lot</p>
+                <p className="text-[11px] font-semibold text-muted-foreground">Lot</p>
                 {isEditing ? (
                   <Input
                     value={editForm?.lot_code || ""}
                     onChange={(e) => onEditField?.({ lot_code: e.target.value })}
-                    className="bg-slate-800 border-slate-700 text-xs font-black h-7 rounded-lg"
+                    className="bg-card border-border text-xs font-semibold h-7 rounded-lg"
                   />
                 ) : (
                   (() => {
@@ -393,7 +389,7 @@ export default function CommandeFicheDialog({
                         : null;
                     if (lotAffiche) {
                       return (
-                        <p className="text-sm font-black text-teal-400">
+                        <p className="text-sm font-semibold text-primary">
                           <Link
                             to="/adresses"
                             search={construireSearchAdresses({ q: lotAffiche })}
@@ -407,7 +403,7 @@ export default function CommandeFicheDialog({
                     if (codesMulti && codesMulti.length > 0) {
                       return (
                         <p
-                          className="text-xs font-black text-teal-400 leading-snug"
+                          className="text-xs font-semibold text-primary leading-snug"
                           title={`${codesMulti.length} lots concernés`}
                         >
                           {codesMulti.slice(0, 3).join(" · ")}
@@ -415,71 +411,56 @@ export default function CommandeFicheDialog({
                         </p>
                       );
                     }
-                    return <p className="text-sm font-black text-teal-400">Non rattaché</p>;
+                    return <p className="text-sm text-muted-foreground">Non rattaché</p>;
                   })()
                 )}
               </div>
 
               <div className="space-y-1">
-                <p className="text-[9px] font-black text-slate-500 uppercase">État</p>
+                <p className="text-[11px] font-semibold text-muted-foreground">État</p>
                 {isEditing ? (
                   <Input
                     value={editForm?.etat_travaux || ""}
                     onChange={(e) => onEditField?.({ etat_travaux: e.target.value })}
-                    className="bg-slate-800 border-slate-700 text-xs font-black h-7 rounded-lg"
+                    className="bg-card border-border text-xs font-semibold h-7 rounded-lg"
                   />
                 ) : (
-                  <p className="text-sm font-black uppercase text-amber-400">
+                  <p className="text-sm font-semibold ">
                     {commande?.etat_travaux || commande?.etat_commande || "—"}
                   </p>
                 )}
               </div>
               <div className="space-y-1">
-                <p className="text-[9px] font-black text-slate-500 uppercase">Prog.</p>
-                <p className="text-sm font-black uppercase">
-                  {commande?.ligne_budget ? "Programmée" : "Hors Budget"}
+                <p className="text-[11px] font-semibold text-muted-foreground">Programmation</p>
+                <p className="text-sm font-semibold">
+                  {commande?.ligne_budget ? "Programmée" : "Hors budget"}
                 </p>
               </div>
               <div className="space-y-1">
-                <p className="text-[9px] font-black text-slate-500 uppercase">Année</p>
-                <p className="text-sm font-black uppercase">{commande?.annee_exercice ?? "—"}</p>
+                <p className="text-[11px] font-semibold text-muted-foreground">Année</p>
+                <p className="text-sm font-semibold">{commande?.annee_exercice ?? "—"}</p>
               </div>
             </div>
             {!readOnly ? (
-              <div className="ml-8">
+              <div>
                 {!isEditing ? (
                   <div className="flex gap-2">
-                    <Button
-                      onClick={onStartEdit}
-                      variant="outline"
-                      className="bg-white/10 border-white/20 hover:bg-white/20 text-white font-black text-[10px] uppercase tracking-widest rounded-xl"
-                    >
-                      <Edit3 className="size-3.5 mr-2" /> MODIFIER
+                    <Button onClick={onStartEdit} variant="outline">
+                      <Edit3 className="size-3.5 mr-2" /> Modifier
                     </Button>
                     {onOpenHistorique ? (
-                      <Button
-                        onClick={onOpenHistorique}
-                        variant="ghost"
-                        className="text-white/80 hover:text-white font-black text-[10px] uppercase tracking-widest rounded-xl"
-                      >
-                        <History className="size-3.5 mr-2" /> HISTORIQUE
+                      <Button onClick={onOpenHistorique} variant="ghost">
+                        <History className="size-3.5 mr-2" /> Historique
                       </Button>
                     ) : null}
                   </div>
                 ) : (
                   <div className="flex gap-2">
-                    <Button
-                      onClick={onSave}
-                      className="bg-blue-600 hover:bg-blue-500 text-white font-black text-[10px] uppercase tracking-widest rounded-xl"
-                    >
-                      <Save className="size-3.5 mr-2" /> SAUVER
+                    <Button onClick={onSave}>
+                      <Save className="size-3.5 mr-2" /> Enregistrer
                     </Button>
-                    <Button
-                      onClick={onCancelEdit}
-                      variant="ghost"
-                      className="text-white font-black text-[10px] uppercase tracking-widest rounded-xl"
-                    >
-                      ANNULER
+                    <Button onClick={onCancelEdit} variant="ghost">
+                      Annuler
                     </Button>
                   </div>
                 )}
@@ -489,39 +470,39 @@ export default function CommandeFicheDialog({
         </div>
 
         <div className="flex-1 overflow-y-auto min-h-0 custom-scrollbar">
-          <div className="p-8 grid grid-cols-1 md:grid-cols-2 gap-12 bg-white">
+          <div className="grid grid-cols-1 gap-8 bg-card p-5 sm:p-6 md:grid-cols-2">
             <div className="space-y-8">
               <section>
-                <h3 className="flex items-center gap-2 text-xs font-black uppercase tracking-widest text-slate-400 mb-4">
-                  <Building2 className="size-4 text-blue-600" /> Localisation & Nature
+                <h3 className="flex items-center gap-2 text-xs font-semibold text-muted-foreground mb-4">
+                  <Building2 className="size-4 text-primary" /> Localisation et nature
                 </h3>
                 <div className="space-y-4">
-                  <div className="flex justify-between border-b border-slate-50 pb-2">
-                    <span className="text-[10px] font-bold text-slate-400 uppercase">Adresse</span>
+                  <div className="flex justify-between border-b border-border pb-2">
+                    <span className="text-xs font-semibold text-muted-foreground">Adresse</span>
                     {isEditing ? (
                       <Input
                         value={editForm?.adresse || ""}
                         onChange={(e) => onEditField?.({ adresse: e.target.value })}
-                        className="text-xs font-black h-7 w-48 rounded-lg"
+                        className="text-xs font-semibold h-7 w-48 rounded-lg"
                       />
                     ) : (
-                      <span className="text-xs font-black text-slate-700">
+                      <span className="text-xs font-semibold text-foreground">
                         {commande?.adresse || "—"}
                       </span>
                     )}
                   </div>
-                  <div className="flex justify-between border-b border-slate-50 pb-2">
-                    <span className="text-[10px] font-bold text-slate-400 uppercase">
+                  <div className="flex justify-between border-b border-border pb-2">
+                    <span className="text-xs font-semibold text-muted-foreground">
                       Corps d'état
                     </span>
                     {isEditing ? (
                       <Input
                         value={editForm?.corps_etat || ""}
                         onChange={(e) => onEditField?.({ corps_etat: e.target.value })}
-                        className="text-xs font-black h-7 w-48 rounded-lg"
+                        className="text-xs font-semibold h-7 w-48 rounded-lg"
                       />
                     ) : (
-                      <span className="text-xs font-black text-slate-700">
+                      <span className="text-xs font-semibold text-foreground">
                         {commande?.corps_etat || "—"}
                       </span>
                     )}
@@ -529,46 +510,44 @@ export default function CommandeFicheDialog({
                 </div>
               </section>
               <section>
-                <h3 className="flex items-center gap-2 text-xs font-black uppercase tracking-widest text-slate-400 mb-4">
-                  <User className="size-4 text-blue-600" /> Intervenants
+                <h3 className="flex items-center gap-2 text-xs font-semibold text-muted-foreground mb-4">
+                  <User className="size-4 text-primary" /> Intervenants
                 </h3>
                 <div className="space-y-4">
-                  <div className="flex justify-between border-b border-slate-50 pb-2">
-                    <span className="text-[10px] font-bold text-slate-400 uppercase">
-                      Entreprise
-                    </span>
+                  <div className="flex justify-between border-b border-border pb-2">
+                    <span className="text-xs font-semibold text-muted-foreground">Entreprise</span>
                     {isEditing ? (
                       <div className="flex gap-2">
                         <Input
                           value={editForm?.fournisseur || ""}
                           onChange={(e) => onEditField?.({ fournisseur: e.target.value })}
-                          className="text-xs font-black h-7 w-32 rounded-lg"
+                          className="text-xs font-semibold h-7 w-32 rounded-lg"
                         />
                         <Input
                           value={editForm?.numero_fournisseur || ""}
                           onChange={(e) => onEditField?.({ numero_fournisseur: e.target.value })}
-                          className="text-xs font-black h-7 w-16 rounded-lg"
+                          className="text-xs font-semibold h-7 w-16 rounded-lg"
                         />
                       </div>
                     ) : fournisseur ? (
-                      <span className="text-xs font-black text-slate-700">
+                      <span className="text-xs font-semibold text-foreground">
                         <Link
                           to="/fournisseurs/$fournisseurId"
                           params={{ fournisseurId: fournisseur.id }}
                           search={{ cmd: undefined, annee: undefined }}
-                          className="text-blue-600 hover:underline"
+                          className="text-primary hover:underline"
                         >
                           {libelleEntreprise(fournisseur.nom)}
                         </Link>
                         {fournisseur.identifiants.length ? (
-                          <span className="text-slate-400">
+                          <span className="text-muted-foreground">
                             {" "}
                             · {fournisseur.identifiants.join(", ")}
                           </span>
                         ) : null}
                       </span>
                     ) : (
-                      <span className="text-xs font-black text-slate-700">
+                      <span className="text-xs font-semibold text-foreground">
                         {commande?.fournisseur || "—"} ({commande?.numero_fournisseur})
                       </span>
                     )}
@@ -579,42 +558,46 @@ export default function CommandeFicheDialog({
 
             <div className="space-y-8">
               <section>
-                <h3 className="flex items-center gap-2 text-xs font-black uppercase tracking-widest text-slate-400 mb-4">
-                  <Euro className="size-4 text-blue-600" /> Finance
+                <h3 className="flex items-center gap-2 text-xs font-semibold text-muted-foreground mb-4">
+                  <Euro className="size-4 text-primary" /> Finance
                 </h3>
                 <div className="grid grid-cols-2 gap-4">
-                  <div className="bg-slate-50 p-4 rounded-2xl">
-                    <p className="text-[9px] font-black text-slate-400 uppercase">Budget</p>
-                    <p className="text-lg font-black text-slate-700">{money2(commande?.budget)}</p>
+                  <div className="bg-muted/40 p-4 rounded-xl">
+                    <p className="text-[11px] font-semibold text-muted-foreground">Budget</p>
+                    <p className="text-lg font-semibold text-foreground">
+                      {money2(commande?.budget)}
+                    </p>
                   </div>
-                  <div className="bg-slate-50 p-4 rounded-2xl">
-                    <p className="text-[9px] font-black text-slate-400 uppercase">Écart</p>
-                    <p className="text-lg font-black text-red-500">{money2(commande?.ecart)}</p>
+                  <div className="bg-muted/40 p-4 rounded-xl">
+                    <p className="text-[11px] font-semibold text-muted-foreground">Écart</p>
+                    <p className="text-lg font-semibold">{money2(commande?.ecart)}</p>
                   </div>
-                  <div className="bg-slate-50 p-4 rounded-2xl">
-                    <p className="text-[9px] font-black text-slate-400 uppercase">Engagé</p>
+                  <div className="bg-muted/40 p-4 rounded-xl">
+                    <p className="text-[11px] font-semibold text-muted-foreground">Engagé</p>
                     {isEditing ? (
                       <Input
                         type="number"
                         value={editForm?.engage || 0}
                         onChange={(e) => onEditField?.({ engage: Number(e.target.value) })}
-                        className="text-xs font-black h-7 rounded-lg"
+                        className="text-xs font-semibold h-7 rounded-lg"
                       />
                     ) : (
-                      <p className="text-lg font-black text-blue-700">{money2(commande?.engage)}</p>
+                      <p className="text-lg font-semibold text-primary">
+                        {money2(commande?.engage)}
+                      </p>
                     )}
                   </div>
-                  <div className="bg-slate-50 p-4 rounded-2xl">
-                    <p className="text-[9px] font-black text-slate-400 uppercase">Payé</p>
+                  <div className="bg-muted/40 p-4 rounded-xl">
+                    <p className="text-[11px] font-semibold text-muted-foreground">Payé</p>
                     {isEditing ? (
                       <Input
                         type="number"
                         value={editForm?.paye || 0}
                         onChange={(e) => onEditField?.({ paye: Number(e.target.value) })}
-                        className="text-xs font-black h-7 rounded-lg"
+                        className="text-xs font-semibold h-7 rounded-lg"
                       />
                     ) : (
-                      <p className="text-lg font-black">{money2(commande?.paye)}</p>
+                      <p className="text-lg font-semibold">{money2(commande?.paye)}</p>
                     )}
                   </div>
                 </div>
@@ -632,12 +615,9 @@ export default function CommandeFicheDialog({
             />
           ) : null}
         </div>
-        <DialogFooter className="p-6 bg-white border-t">
-          <Button
-            onClick={onClose}
-            className="w-full bg-slate-900 font-black text-[10px] uppercase tracking-[0.2em] rounded-2xl h-12"
-          >
-            FERMER LA FICHE
+        <DialogFooter className="border-t bg-card p-4">
+          <Button onClick={onClose} variant="outline">
+            Fermer
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -117,7 +117,7 @@ export function BugReportsDashboard({
         "rounded-full border px-3 py-1 text-xs font-semibold transition-colors",
         filtre === cle
           ? "border-primary bg-primary text-primary-foreground"
-          : "border-slate-200 text-slate-600 hover:bg-slate-50",
+          : "border-border text-muted-foreground hover:bg-muted/40",
       )}
     >
       {label} ({n})
@@ -126,7 +126,7 @@ export function BugReportsDashboard({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] w-[min(96vw,1000px)] flex flex-col p-0">
+      <DialogContent className="max-h-[90vh] w-[min(96vw,1000px)] flex flex-col p-0 sm:p-0">
         <DialogHeader className="px-6 pt-6 pb-0">
           <DialogTitle className="flex items-center gap-2 text-sm">
             <Bug className="size-4 text-primary" /> Signalements de bugs
@@ -173,7 +173,7 @@ export function BugReportsDashboard({
                     <TableCell className="text-xs">
                       <p className="whitespace-pre-wrap">{r.description}</p>
                       {r.categorie ? (
-                        <Badge variant="outline" className="mt-1 text-[9px]">
+                        <Badge variant="outline" className="mt-1 text-[11px]">
                           {r.categorie}
                         </Badge>
                       ) : null}
@@ -185,7 +185,7 @@ export function BugReportsDashboard({
                         />
                       ) : null}
                       {r.url ? (
-                        <p className="mt-1 truncate font-mono text-[9px] text-muted-foreground">
+                        <p className="mt-1 truncate font-mono text-[11px] text-muted-foreground">
                           {r.url}
                         </p>
                       ) : null}
@@ -195,11 +195,11 @@ export function BugReportsDashboard({
                     </TableCell>
                     <TableCell>
                       {r.statut === "ouvert" ? (
-                        <Badge className="bg-amber-100 text-amber-800">
+                        <Badge className="bg-warning/15 text-warning-text">
                           <Circle className="size-2.5" /> Ouvert
                         </Badge>
                       ) : (
-                        <Badge className="bg-emerald-100 text-emerald-700">
+                        <Badge className="bg-success/10 text-success">
                           <CheckCircle2 className="size-2.5" /> Résolu
                         </Badge>
                       )}
@@ -209,7 +209,7 @@ export function BugReportsDashboard({
                         <Button
                           variant="outline"
                           size="sm"
-                          className="h-7 text-[10px]"
+                          className="h-7 text-xs"
                           disabled={busy === r.id}
                           onClick={() => void valider(r.id)}
                           title="Corrigé (après push GitHub) — marquer comme résolu"

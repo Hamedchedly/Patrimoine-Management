@@ -1,3 +1,4 @@
+import { toutLire } from "@/lib/lecture";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
@@ -315,19 +316,24 @@ export const getTravauxDashboard = createServerFn({ method: "GET", strict: false
       enrichiesResult,
       lignesSuiviResult,
     ] = await Promise.all([
-      db
-        .from("travaux_commandes")
-        .select("*")
-        .order("engage", { ascending: false, nullsFirst: false }),
+      toutLire(() =>
+        db
+          .from("travaux_commandes")
+          .select("*")
+          .order("engage", { ascending: false, nullsFirst: false }),
+      ),
       // Tous les imports (tous exercices) : l'en-tête affiche la date du dernier import de
       // l'exercice courant, qui ne figurerait pas forcément dans les 5 plus récents.
       db.from("import_travaux").select("*").order("demarre_at", { ascending: false }).limit(500),
       db.from("tranches").select("code, libelle, localite, nb_logements").eq("actif", true),
       // V8.16x — rues réelles par tranche (mode des lots actifs) pour afficher une
       // adresse lisible dans le journal (au lieu d'un « LOT … » ou d'une ville).
-      db.from("lots").select("tranche_code, adresse").eq("actif", true),
+      toutLire(() => db.from("lots").select("tranche_code, adresse").eq("actif", true)),
       // Enrichissement Historique CMD via la vue de rapprochement (lecture seule).
-      db.from("v_travaux_commandes_enrichies").select(SELECT_PASP_ENRICHIES),
+      toutLire(
+        () => db.from("v_travaux_commandes_enrichies").select(SELECT_PASP_ENRICHIES),
+        "commande_id",
+      ),
       // V8.12 — lignes annuelles SANS commande (matérialisées à l'import, origine='suivi') :
       // exposées dans le tableau + KPI/barres du Dashboard.
       db.from("psp_lignes").select("*").eq("origine", "suivi"),

@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -199,218 +199,218 @@ function ImportPspPage() {
   const lignesAffichées = parsed ? filtrerLignesPsp(parsed, filtre) : [];
 
   return (
-    <main className="mx-auto max-w-5xl space-y-6 p-4 sm:p-8">
+    <div className="min-h-screen bg-background">
       <PageHeader
-        title="Import Historique CMD"
-        subtitle="Importation de l'historique complet des travaux et commandes. Lecture, vérification humaine, puis enregistrement isolé dans les tables psp_*. Aucune écriture avant validation."
-      >
-        <Button asChild variant="outline">
-          <Link to="/">Accueil</Link>
-        </Button>
-      </PageHeader>
+        title="Importer l'historique des commandes"
+        subtitle="Déposez l'export complet des commandes passées. Rien n'est enregistré avant votre validation."
+      />
+      <main className="mx-auto w-full max-w-5xl space-y-6 px-4 py-6 sm:px-6">
+        {!parsed ? (
+          <div className="rounded-xl border border-dashed bg-card p-8 text-center">
+            <FileSpreadsheet className="mx-auto size-8 text-muted-foreground" />
+            <p className="mt-3 text-sm text-muted-foreground">
+              Déposez un fichier Excel (.xlsx ou .xls) d'export des commandes de travaux.
+            </p>
+            <input
+              ref={inputRef}
+              type="file"
+              accept=".xlsx,.xls"
+              className="hidden"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (file) void handleFile(file);
+              }}
+            />
+            <Button className="mt-4" disabled={busy} onClick={() => inputRef.current?.click()}>
+              <Upload className="size-4" /> Déposer un fichier Excel
+            </Button>
+          </div>
+        ) : null}
 
-      {!parsed ? (
-        <div className="rounded-xl border border-dashed bg-surface p-8 text-center">
-          <FileSpreadsheet className="mx-auto size-8 text-muted-foreground" />
-          <p className="mt-3 text-sm text-muted-foreground">
-            Déposez un fichier Excel (.xlsx ou .xls) d'export des commandes de travaux.
-          </p>
-          <input
-            ref={inputRef}
-            type="file"
-            accept=".xlsx,.xls"
-            className="hidden"
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              if (file) void handleFile(file);
-            }}
-          />
-          <Button className="mt-4" disabled={busy} onClick={() => inputRef.current?.click()}>
-            <Upload className="size-4" /> Déposer un fichier Excel
-          </Button>
-        </div>
-      ) : null}
+        {busy || message ? (
+          <div className="space-y-2">
+            <Progress value={progress} />
+            <p className="text-sm text-muted-foreground">{message}</p>
+          </div>
+        ) : null}
 
-      {busy || message ? (
-        <div className="space-y-2">
-          <Progress value={progress} />
-          <p className="text-sm text-muted-foreground">{message}</p>
-        </div>
-      ) : null}
+        {error ? (
+          <Alert variant="destructive">
+            <AlertTriangle className="size-4" />
+            <AlertTitle>Import impossible</AlertTitle>
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        ) : null}
 
-      {error ? (
-        <Alert variant="destructive">
-          <AlertTriangle className="size-4" />
-          <AlertTitle>Import impossible</AlertTitle>
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      ) : null}
-
-      {parsed && analyse && resume ? (
-        <section className="space-y-6">
-          <Card className="p-4 sm:p-5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="space-y-1">
-                <h2 className="font-semibold">Analyse du fichier</h2>
-                <p className="text-sm text-muted-foreground">
-                  {fichierNom} — feuille utilisée : {analyse.feuille ?? "inconnue"}
-                </p>
+        {parsed && analyse && resume ? (
+          <section className="space-y-6">
+            <Card className="p-4 sm:p-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="space-y-1">
+                  <h2 className="font-semibold">Analyse du fichier</h2>
+                  <p className="text-sm text-muted-foreground">
+                    {fichierNom} — feuille utilisée : {analyse.feuille ?? "inconnue"}
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="outline" onClick={() => setConfirmOuvert(true)} disabled={busy}>
+                    <Upload className="size-4" /> Importer dans l'historique CMD
+                  </Button>
+                  <Button variant="ghost" onClick={annuler} disabled={busy}>
+                    <Eraser className="size-4" /> Annuler
+                  </Button>
+                </div>
               </div>
-              <div className="flex flex-wrap gap-2">
-                <Button variant="outline" onClick={() => setConfirmOuvert(true)} disabled={busy}>
-                  <Upload className="size-4" /> Importer dans l'historique CMD
-                </Button>
-                <Button variant="ghost" onClick={annuler} disabled={busy}>
-                  <Eraser className="size-4" /> Annuler
-                </Button>
+
+              <Separator className="my-4" />
+
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                <Stat label="Lignes totales" value={analyse.total_lignes} />
+                <Stat label="Lignes valides" value={analyse.lignes_valides} />
+                <Stat label="Lignes en erreur" value={analyse.lignes_erreur} />
+                <Stat label="Doublons" value={analyse.doublons} />
+                <Stat label="Conflits" value={analyse.conflits} />
+                <Stat label="Commandes détectées" value={analyse.commandes_detectees} />
+                <Stat label="Références ER détectées" value={analyse.er_detectes} />
+                <Stat label="Codes corps d'état détectés" value={analyse.corps_etat_detectes} />
               </div>
-            </div>
+            </Card>
 
-            <Separator className="my-4" />
+            <Card className="p-4 sm:p-5">
+              <h3 className="font-semibold">Synthèse</h3>
+              <div className="mt-3 grid gap-2 sm:grid-cols-5">
+                <SyntheseCell label="Valide" count={analyse.synthese.valide} color="green" />
+                <SyntheseCell
+                  label="À contrôler"
+                  count={analyse.synthese.a_controler}
+                  color="amber"
+                />
+                <SyntheseCell label="Erreur" count={analyse.synthese.erreur} color="red" />
+                <SyntheseCell label="Doublon" count={analyse.synthese.doublon} color="slate" />
+                <SyntheseCell label="Conflit" count={analyse.synthese.conflit} color="violet" />
+              </div>
 
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-              <Stat label="Lignes totales" value={analyse.total_lignes} />
-              <Stat label="Lignes valides" value={analyse.lignes_valides} />
-              <Stat label="Lignes en erreur" value={analyse.lignes_erreur} />
-              <Stat label="Doublons" value={analyse.doublons} />
-              <Stat label="Conflits" value={analyse.conflits} />
-              <Stat label="Commandes détectées" value={analyse.commandes_detectees} />
-              <Stat label="Références ER détectées" value={analyse.er_detectes} />
-              <Stat label="Codes corps d'état détectés" value={analyse.corps_etat_detectes} />
-            </div>
-          </Card>
+              <div className="mt-4 flex flex-wrap items-center gap-2">
+                <ListFilter className="size-4 text-muted-foreground" />
+                <FiltreBouton actif={filtre === "tous"} onClick={() => setFiltre("tous")}>
+                  Toutes ({parsed.lignes.length})
+                </FiltreBouton>
+                <FiltreBouton actif={filtre === "valides"} onClick={() => setFiltre("valides")}>
+                  <CheckCircle2 className="size-3.5" /> Valides ({analyse.synthese.valide})
+                </FiltreBouton>
+                <FiltreBouton actif={filtre === "erreurs"} onClick={() => setFiltre("erreurs")}>
+                  <XCircle className="size-3.5" /> Erreurs ({analyse.synthese.erreur})
+                </FiltreBouton>
+                <FiltreBouton actif={filtre === "doublons"} onClick={() => setFiltre("doublons")}>
+                  Doublons ({analyse.synthese.doublon})
+                </FiltreBouton>
+                <FiltreBouton actif={filtre === "conflits"} onClick={() => setFiltre("conflits")}>
+                  Conflits ({analyse.synthese.conflit})
+                </FiltreBouton>
+                <FiltreBouton
+                  actif={filtre === "ambiguites"}
+                  onClick={() => setFiltre("ambiguites")}
+                >
+                  Ambiguïtés ER ({parsed.lignes.filter((l) => l.er_ambigue).length})
+                </FiltreBouton>
+              </div>
 
-          <Card className="p-4 sm:p-5">
-            <h3 className="font-semibold">Synthèse</h3>
-            <div className="mt-3 grid gap-2 sm:grid-cols-5">
-              <SyntheseCell label="Valide" count={analyse.synthese.valide} color="green" />
-              <SyntheseCell
-                label="À contrôler"
-                count={analyse.synthese.a_controler}
-                color="amber"
-              />
-              <SyntheseCell label="Erreur" count={analyse.synthese.erreur} color="red" />
-              <SyntheseCell label="Doublon" count={analyse.synthese.doublon} color="slate" />
-              <SyntheseCell label="Conflit" count={analyse.synthese.conflit} color="violet" />
-            </div>
-
-            <div className="mt-4 flex flex-wrap items-center gap-2">
-              <ListFilter className="size-4 text-muted-foreground" />
-              <FiltreBouton actif={filtre === "tous"} onClick={() => setFiltre("tous")}>
-                Toutes ({parsed.lignes.length})
-              </FiltreBouton>
-              <FiltreBouton actif={filtre === "valides"} onClick={() => setFiltre("valides")}>
-                <CheckCircle2 className="size-3.5" /> Valides ({analyse.synthese.valide})
-              </FiltreBouton>
-              <FiltreBouton actif={filtre === "erreurs"} onClick={() => setFiltre("erreurs")}>
-                <XCircle className="size-3.5" /> Erreurs ({analyse.synthese.erreur})
-              </FiltreBouton>
-              <FiltreBouton actif={filtre === "doublons"} onClick={() => setFiltre("doublons")}>
-                Doublons ({analyse.synthese.doublon})
-              </FiltreBouton>
-              <FiltreBouton actif={filtre === "conflits"} onClick={() => setFiltre("conflits")}>
-                Conflits ({analyse.synthese.conflit})
-              </FiltreBouton>
-              <FiltreBouton actif={filtre === "ambiguites"} onClick={() => setFiltre("ambiguites")}>
-                Ambiguïtés ER ({parsed.lignes.filter((l) => l.er_ambigue).length})
-              </FiltreBouton>
-            </div>
-
-            <ScrollArea className="mt-4 max-h-[55vh] rounded-xl border">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Ligne</TableHead>
-                    <TableHead>N° commande</TableHead>
-                    <TableHead>ER</TableHead>
-                    <TableHead>Corps d'état</TableHead>
-                    <TableHead className="text-right">Engagé</TableHead>
-                    <TableHead>Statut</TableHead>
-                    <TableHead />
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {lignesAffichées.length === 0 ? (
+              <ScrollArea className="mt-4 max-h-[55vh] rounded-xl border">
+                <Table>
+                  <TableHeader>
                     <TableRow>
-                      <TableCell
-                        colSpan={7}
-                        className="py-6 text-center text-sm text-muted-foreground"
-                      >
-                        Aucune ligne pour ce filtre.
-                      </TableCell>
+                      <TableHead>Ligne</TableHead>
+                      <TableHead>N° commande</TableHead>
+                      <TableHead>ER</TableHead>
+                      <TableHead>Corps d'état</TableHead>
+                      <TableHead className="text-right">Engagé</TableHead>
+                      <TableHead>Statut</TableHead>
+                      <TableHead />
                     </TableRow>
-                  ) : (
-                    lignesAffichées.map((ligne) => (
-                      <TableRow
-                        key={`${ligne.numero_commande || "vide"}-${ligne.ligne}`}
-                        className="cursor-pointer"
-                        onClick={() => setLigneDetail(ligne)}
-                      >
-                        <TableCell className="text-muted-foreground">{ligne.ligne}</TableCell>
-                        <TableCell className="font-medium">
-                          {ligne.numero_commande || "—"}
-                        </TableCell>
-                        <TableCell className="text-muted-foreground">
-                          {ligne.er_ambigue ? (
-                            <span className="text-warning-foreground">ambigu</span>
-                          ) : (
-                            (ligne.er_reference ?? "—")
-                          )}
-                        </TableCell>
-                        <TableCell className="text-muted-foreground">
-                          {ligne.corps_etat ?? "—"}
-                        </TableCell>
-                        <TableCell className="text-right">{money(ligne.engage)}</TableCell>
-                        <TableCell>
-                          <StatutBadge statut={ligne.statut} />
-                        </TableCell>
-                        <TableCell>
-                          <Eye className="size-4 text-muted-foreground" />
+                  </TableHeader>
+                  <TableBody>
+                    {lignesAffichées.length === 0 ? (
+                      <TableRow>
+                        <TableCell
+                          colSpan={7}
+                          className="py-6 text-center text-sm text-muted-foreground"
+                        >
+                          Aucune ligne pour ce filtre.
                         </TableCell>
                       </TableRow>
-                    ))
-                  )}
-                </TableBody>
-              </Table>
-            </ScrollArea>
-          </Card>
-        </section>
-      ) : null}
+                    ) : (
+                      lignesAffichées.map((ligne) => (
+                        <TableRow
+                          key={`${ligne.numero_commande || "vide"}-${ligne.ligne}`}
+                          className="cursor-pointer"
+                          onClick={() => setLigneDetail(ligne)}
+                        >
+                          <TableCell className="text-muted-foreground">{ligne.ligne}</TableCell>
+                          <TableCell className="font-medium">
+                            {ligne.numero_commande || "—"}
+                          </TableCell>
+                          <TableCell className="text-muted-foreground">
+                            {ligne.er_ambigue ? (
+                              <span className="text-warning-foreground">ambigu</span>
+                            ) : (
+                              (ligne.er_reference ?? "—")
+                            )}
+                          </TableCell>
+                          <TableCell className="text-muted-foreground">
+                            {ligne.corps_etat ?? "—"}
+                          </TableCell>
+                          <TableCell className="text-right">{money(ligne.engage)}</TableCell>
+                          <TableCell>
+                            <StatutBadge statut={ligne.statut} />
+                          </TableCell>
+                          <TableCell>
+                            <Eye className="size-4 text-muted-foreground" />
+                          </TableCell>
+                        </TableRow>
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
+              </ScrollArea>
+            </Card>
+          </section>
+        ) : null}
 
-      {report ? (
-        <Alert variant={report.statut === "termine" ? "default" : "destructive"}>
-          {report.statut === "termine" ? (
-            <CheckCircle2 className="size-4" />
-          ) : (
-            <AlertTriangle className="size-4" />
-          )}
-          <AlertTitle>Import terminé</AlertTitle>
-          <AlertDescription>
-            {report.lignes} ligne(s) enregistrée(s) — import {report.id}. Statut : {report.statut}
-            {report.statut !== "termine"
-              ? " (des lignes sont en erreur ou à contrôler : elles restent visibles)."
-              : "."}
-          </AlertDescription>
-        </Alert>
-      ) : null}
+        {report ? (
+          <Alert variant={report.statut === "termine" ? "default" : "destructive"}>
+            {report.statut === "termine" ? (
+              <CheckCircle2 className="size-4" />
+            ) : (
+              <AlertTriangle className="size-4" />
+            )}
+            <AlertTitle>Import terminé</AlertTitle>
+            <AlertDescription>
+              {report.lignes} ligne(s) enregistrée(s) — import {report.id}. Statut : {report.statut}
+              {report.statut !== "termine"
+                ? " (des lignes sont en erreur ou à contrôler : elles restent visibles)."
+                : "."}
+            </AlertDescription>
+          </Alert>
+        ) : null}
 
-      <ConfirmImportDialog
-        open={confirmOuvert}
-        resume={resume}
-        onConfirm={confirmerImport}
-        onCancel={() => setConfirmOuvert(false)}
-        busy={busy}
-      />
+        <ConfirmImportDialog
+          open={confirmOuvert}
+          resume={resume}
+          onConfirm={confirmerImport}
+          onCancel={() => setConfirmOuvert(false)}
+          busy={busy}
+        />
 
-      <LigneDetailDialog ligne={ligneDetail} onClose={() => setLigneDetail(null)} />
-    </main>
+        <LigneDetailDialog ligne={ligneDetail} onClose={() => setLigneDetail(null)} />
+      </main>
+    </div>
   );
 }
 
 /** Cellule de statistique de l'analyse. */
 function Stat({ label, value }: { label: string; value: number }) {
   return (
-    <div className="rounded-lg border bg-surface p-3">
+    <div className="rounded-lg border bg-card p-3">
       <p className="text-xs text-muted-foreground">{label}</p>
       <p className="mt-1 text-2xl font-semibold tabular-nums">{value}</p>
     </div>
@@ -428,14 +428,14 @@ function SyntheseCell({
   color: "green" | "amber" | "red" | "slate" | "violet";
 }) {
   const colors = {
-    green: "text-emerald-600",
-    amber: "text-amber-600",
-    red: "text-red-600",
-    slate: "text-slate-600",
-    violet: "text-violet-600",
+    green: "text-success",
+    amber: "text-warning-text",
+    red: "text-destructive",
+    slate: "text-muted-foreground",
+    violet: "text-info-text",
   } as const;
   return (
-    <div className="rounded-lg border bg-surface p-3">
+    <div className="rounded-lg border bg-card p-3">
       <p className="text-xs text-muted-foreground">{label}</p>
       <p className={`mt-1 text-2xl font-semibold tabular-nums ${colors[color]}`}>{count}</p>
     </div>
@@ -470,9 +470,9 @@ function FiltreBouton({
 /** Badge de statut d'une ligne. */
 function StatutBadge({ statut }: { statut: PspParsedRow["statut"] }) {
   const styles = {
-    valide: "border-transparent bg-emerald-500/15 text-emerald-700",
-    a_controler: "border-transparent bg-amber-500/15 text-amber-700",
-    erreur: "border-transparent bg-red-500/15 text-red-700",
+    valide: "border-transparent bg-success/15 text-success",
+    a_controler: "border-transparent bg-warning/15 text-warning-text",
+    erreur: "border-transparent bg-destructive/10 text-destructive",
   } as const;
   const labels = {
     valide: "Valide",
@@ -499,7 +499,7 @@ function ConfirmImportDialog({
   if (!resume) return null;
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onCancel()}>
-      <DialogContent className="max-w-md rounded-3xl">
+      <DialogContent className="max-w-md rounded-xl">
         <DialogHeader>
           <DialogTitle>Confirmer l'import dans l'historique CMD</DialogTitle>
           <DialogDescription>
@@ -539,7 +539,7 @@ function LigneDetailDialog({
   if (!ligne) return null;
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[85vh] max-w-2xl overflow-hidden rounded-3xl">
+      <DialogContent className="max-h-[85vh] max-w-2xl overflow-hidden rounded-xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             Commande {ligne.numero_commande || "sans numéro"}
@@ -608,7 +608,7 @@ function DetailsGrid({ items }: { items: Array<{ label: string; value: string }>
   return (
     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
       {items.map((item) => (
-        <div key={item.label} className="rounded-lg border bg-surface p-2.5">
+        <div key={item.label} className="rounded-lg border bg-card p-2.5">
           <p className="text-xs text-muted-foreground">{item.label}</p>
           <p className="mt-0.5 break-words text-sm font-medium">{item.value}</p>
         </div>

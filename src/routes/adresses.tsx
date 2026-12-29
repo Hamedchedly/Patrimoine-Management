@@ -5,7 +5,6 @@ import { Link, createFileRoute } from "@tanstack/react-router";
 import {
   Building2,
   ChevronRight,
-  Home,
   Info as InfoIcon,
   KeyRound,
   Mail,
@@ -19,6 +18,9 @@ import {
 } from "lucide-react";
 import { z } from "zod";
 
+import PageHeader, { LARGEUR_PAGE } from "@/components/PageHeader";
+import { EtatChargement, EtatErreur, EtatVide } from "@/components/commun/Etats";
+import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -132,7 +134,12 @@ function AdressesPage() {
   // Mode recherche : on charge TOUS les lots actifs une seule fois (clé constante), puis on
   // recherche en client avec normalisation (villes/adresses/locataires) — aucune requête par résultat.
   const searchMode = !!q?.trim();
-  const { data, isLoading: isLoadingLots } = useQuery({
+  const {
+    data,
+    isLoading: isLoadingLots,
+    error: erreurLots,
+    refetch: rechargerLots,
+  } = useQuery({
     queryKey: searchMode ? ["adresses", "toutes"] : ["adresses", q, ville, tranche, rue, adresse],
     queryFn: () =>
       searchMode
@@ -259,57 +266,49 @@ function AdressesPage() {
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
-      <header className="border-b bg-card">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
-          <div className="flex items-center gap-2">
-            <Button asChild variant="ghost" size="icon">
-              <Link to="/">
-                <Home className="size-5" />
-              </Link>
-            </Button>
-            <Building2 className="size-5 text-primary" />
-            <h1 className="text-lg font-semibold leading-tight">Patrimoine</h1>
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <label className="flex cursor-pointer select-none items-center gap-2 text-xs font-medium text-muted-foreground">
-              <Checkbox
-                checked={showGarages}
-                onCheckedChange={(checked) => setShowGarages(checked === true)}
-              />
-              Afficher les garages
-            </label>
-            {/* V8.16w — filtre « chargé clientèle » (CC courant du patrimoine). */}
-            <Select
-              value={cc || "__tous__"}
-              onValueChange={(v) =>
-                navigate({ search: (prev) => ({ ...prev, cc: v === "__tous__" ? undefined : v }) })
-              }
-            >
-              <SelectTrigger className="h-8 w-44 text-xs">
-                <SelectValue placeholder="Chargé clientèle : tous" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="__tous__">Tous</SelectItem>
-                {ccOptions.list.map((c) => (
-                  <SelectItem key={c} value={c}>
-                    {c}
-                  </SelectItem>
-                ))}
-                {ccOptions.hasSans ? <SelectItem value="__sans_cc__">Sans CC</SelectItem> : null}
-              </SelectContent>
-            </Select>
-            <PatrimoineSearch
-              q={q}
-              villes={villeRows}
-              showGarages={showGarages}
-              onSearch={handleSearch}
-              onNavigate={(search) => navigate({ search })}
-            />
-          </div>
-        </div>
-      </header>
+      <PageHeader
+        title="Adresses"
+        subtitle="Du plus large au plus précis : ville, tranche, adresse, logement."
+      >
+        <label className="flex cursor-pointer select-none items-center gap-2 text-xs font-medium text-muted-foreground">
+          <Checkbox
+            checked={showGarages}
+            onCheckedChange={(checked) => setShowGarages(checked === true)}
+          />
+          Afficher les garages
+        </label>
+        {/* V8.16w — filtre « chargé clientèle » (CC courant du patrimoine). */}
+        <Select
+          value={cc || "__tous__"}
+          onValueChange={(v) =>
+            navigate({ search: (prev) => ({ ...prev, cc: v === "__tous__" ? undefined : v }) })
+          }
+        >
+          <SelectTrigger className="h-9 w-56 text-xs">
+            <SelectValue placeholder="Chargé clientèle : tous" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="__tous__">Tous les chargés de clientèle</SelectItem>
+            {ccOptions.list.map((c) => (
+              <SelectItem key={c} value={c}>
+                {c}
+              </SelectItem>
+            ))}
+            {ccOptions.hasSans ? (
+              <SelectItem value="__sans_cc__">Sans chargé de clientèle</SelectItem>
+            ) : null}
+          </SelectContent>
+        </Select>
+        <PatrimoineSearch
+          q={q}
+          villes={villeRows}
+          showGarages={showGarages}
+          onSearch={handleSearch}
+          onNavigate={(search) => navigate({ search })}
+        />
+      </PageHeader>
 
-      <main className="mx-auto max-w-7xl flex-1 px-4 py-6 sm:px-6">
+      <main className={cn(LARGEUR_PAGE.normale, "flex-1 py-6")}>
         <div className="mb-4 flex items-center gap-2 text-xs text-muted-foreground">
           {/* Retour contextuel (Phase 6B) : provenance fiche fournisseur via ?retour=. */}
           {retour ? (
@@ -326,7 +325,7 @@ function AdressesPage() {
             </>
           ) : null}
           <Link to="/adresses" className="hover:text-primary">
-            Patrimoine
+            Toutes les villes
           </Link>
           {ville && (
             <>
@@ -365,24 +364,24 @@ function AdressesPage() {
         </div>
 
         {isLoadingLots ? (
-          <div className="flex h-64 items-center justify-center">
-            <p className="text-muted-foreground">Chargement du patrimoine...</p>
-          </div>
+          <EtatChargement libelle="Chargement du patrimoine…" />
+        ) : erreurLots ? (
+          <EtatErreur
+            titre="Impossible de charger le patrimoine"
+            erreur={erreurLots}
+            surReessayer={() => void rechargerLots()}
+          />
         ) : !data || data.length === 0 ? (
-          <div className="flex h-64 flex-col items-center justify-center gap-2 text-center">
-            <InfoIcon className="size-8 text-muted-foreground" />
-            <h2 className="text-lg font-medium">Aucun résultat</h2>
-            <p className="text-sm text-muted-foreground">
-              Essayez de modifier vos filtres ou votre recherche.
-            </p>
-            <Button
-              variant="outline"
-              className="whitespace-nowrap"
-              onClick={() => handleSearch("")}
-            >
-              Réinitialiser la recherche
-            </Button>
-          </div>
+          <EtatVide
+            icone={InfoIcon}
+            titre="Aucun résultat"
+            texte="Aucun lot ne correspond à ces filtres."
+            action={
+              <Button variant="outline" onClick={() => navigate({ search: {} })}>
+                Effacer les filtres
+              </Button>
+            }
+          />
         ) : (
           <div className="space-y-6">
             {/* Mode Recherche — résultats hiérarchiques groupés */}
@@ -404,7 +403,7 @@ function AdressesPage() {
 
                 {/* VILLES */}
                 {resultatsRecherche.villes.length > 0 && (
-                  <section className="overflow-hidden rounded-lg border bg-background shadow-sm">
+                  <section className="overflow-hidden rounded-xl border bg-card">
                     <header className="border-b bg-muted/50 px-4 py-2.5">
                       <h3 className="text-sm font-semibold">Villes</h3>
                     </header>
@@ -429,7 +428,7 @@ function AdressesPage() {
 
                 {/* ADRESSES */}
                 {resultatsRecherche.adresses.length > 0 && (
-                  <section className="overflow-hidden rounded-lg border bg-background shadow-sm">
+                  <section className="overflow-hidden rounded-xl border bg-card">
                     <header className="border-b bg-muted/50 px-4 py-2.5">
                       <h3 className="text-sm font-semibold">Adresses</h3>
                     </header>
@@ -460,7 +459,7 @@ function AdressesPage() {
 
                 {/* TRANCHES (V8.16q — recherche par numéro de tranche) */}
                 {resultatsRecherche.tranches.length > 0 && (
-                  <section className="overflow-hidden rounded-lg border bg-background shadow-sm">
+                  <section className="overflow-hidden rounded-xl border bg-card">
                     <header className="border-b bg-muted/50 px-4 py-2.5">
                       <h3 className="text-sm font-semibold">Tranches</h3>
                     </header>
@@ -490,7 +489,7 @@ function AdressesPage() {
 
                 {/* LOCATAIRES */}
                 {resultatsRecherche.locataires.length > 0 && (
-                  <section className="overflow-hidden rounded-lg border bg-background shadow-sm">
+                  <section className="overflow-hidden rounded-xl border bg-card">
                     <header className="border-b bg-muted/50 px-4 py-2.5">
                       <h3 className="text-sm font-semibold">Locataires</h3>
                     </header>
@@ -535,7 +534,7 @@ function AdressesPage() {
 
                 {/* ER (identifiants patrimoine) */}
                 {resultatsRecherche.ers.length > 0 && (
-                  <section className="overflow-hidden rounded-lg border bg-background shadow-sm">
+                  <section className="overflow-hidden rounded-xl border bg-card">
                     <header className="border-b bg-muted/50 px-4 py-2.5">
                       <h3 className="text-sm font-semibold">ER</h3>
                     </header>
@@ -586,7 +585,7 @@ function AdressesPage() {
 
             {/* Niveau Ville */}
             {!ville && !q && (
-              <section className="overflow-hidden rounded-lg border bg-background shadow-sm">
+              <section className="overflow-hidden rounded-xl border bg-card">
                 <header className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/50 px-4 py-2.5">
                   <h2 className="flex items-center gap-2 text-sm font-semibold">
                     <MapPin className="size-4 text-primary" /> Villes
@@ -604,16 +603,18 @@ function AdressesPage() {
                   <table className="w-full border-collapse text-left text-sm">
                     <thead className="border-b bg-muted/50 font-medium text-muted-foreground">
                       <tr>
-                        <th className="w-full px-4 py-3">Ville</th>
-                        <th className="whitespace-nowrap px-4 py-3">Tranches</th>
-                        <th className="whitespace-nowrap px-4 py-3">Lots</th>
-                        <th className="w-16 whitespace-nowrap px-4 py-3 text-right">Actions</th>
+                        <th className="w-full px-2.5 py-3 sm:px-4">Ville</th>
+                        <th className="whitespace-nowrap px-2.5 py-3 sm:px-4">Tranches</th>
+                        <th className="whitespace-nowrap px-2.5 py-3 sm:px-4">Lots</th>
+                        <th className="w-16 whitespace-nowrap px-2.5 py-3 sm:px-4 text-right">
+                          Actions
+                        </th>
                       </tr>
                     </thead>
                     <tbody className="divide-y">
                       {villeRows.map((row) => (
                         <tr key={row.ville} className="hover:bg-muted/50 transition-colors">
-                          <td className="px-4 py-3 font-medium">
+                          <td className="px-2.5 py-3 sm:px-4 font-medium">
                             <button
                               onClick={() => navigate({ search: { ville: row.ville } })}
                               className="flex w-full items-center gap-2 text-left text-primary hover:underline"
@@ -621,9 +622,11 @@ function AdressesPage() {
                               <MapPin className="size-4 shrink-0" /> {row.ville}
                             </button>
                           </td>
-                          <td className="px-4 py-3 text-muted-foreground">{row.tranches}</td>
-                          <td className="px-4 py-3 text-muted-foreground">{row.lots}</td>
-                          <td className="px-4 py-3 text-right">
+                          <td className="px-2.5 py-3 sm:px-4 text-muted-foreground">
+                            {row.tranches}
+                          </td>
+                          <td className="px-2.5 py-3 sm:px-4 text-muted-foreground">{row.lots}</td>
+                          <td className="px-2.5 py-3 sm:px-4 text-right">
                             <Button
                               variant="ghost"
                               size="icon"
@@ -661,10 +664,7 @@ function AdressesPage() {
                   </span>
                 </header>
                 {groupesAdresses.map((t) => (
-                  <section
-                    key={t.code}
-                    className="overflow-hidden rounded-lg border bg-background shadow-sm"
-                  >
+                  <section key={t.code} className="overflow-hidden rounded-xl border bg-card">
                     <header className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/50 px-4 py-2.5">
                       <h3 className="flex items-center gap-2 text-sm font-semibold">
                         <Building2 className="size-4 text-primary" /> Tranche {t.code}
@@ -723,7 +723,7 @@ function AdressesPage() {
 
             {/* Niveau Adresse */}
             {ville && tranche && !rue && !q && (
-              <section className="overflow-hidden rounded-lg border bg-background shadow-sm">
+              <section className="overflow-hidden rounded-xl border bg-card">
                 <header className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/50 px-4 py-2.5">
                   <h2 className="flex items-center gap-2 text-sm font-semibold">
                     <MapPin className="size-4 text-primary" /> Adresses · {ville}
@@ -749,15 +749,17 @@ function AdressesPage() {
                   <table className="w-full border-collapse text-left text-sm">
                     <thead className="border-b bg-muted/50 font-medium text-muted-foreground">
                       <tr>
-                        <th className="w-full px-4 py-3">Adresse</th>
-                        <th className="whitespace-nowrap px-4 py-3">Lots</th>
-                        <th className="w-16 whitespace-nowrap px-4 py-3 text-right">Actions</th>
+                        <th className="w-full px-2.5 py-3 sm:px-4">Adresse</th>
+                        <th className="whitespace-nowrap px-2.5 py-3 sm:px-4">Lots</th>
+                        <th className="w-16 whitespace-nowrap px-2.5 py-3 sm:px-4 text-right">
+                          Actions
+                        </th>
                       </tr>
                     </thead>
                     <tbody className="divide-y">
                       {rueRows.map((row) => (
                         <tr key={row.adresse} className="hover:bg-muted/50 transition-colors">
-                          <td className="px-4 py-3 font-medium">
+                          <td className="px-2.5 py-3 sm:px-4 font-medium">
                             <button
                               onClick={() =>
                                 navigate({ search: { ville, tranche, rue: row.adresse } })
@@ -767,8 +769,8 @@ function AdressesPage() {
                               <MapPin className="size-4 shrink-0" /> {row.adresse}
                             </button>
                           </td>
-                          <td className="px-4 py-3 text-muted-foreground">{row.lots}</td>
-                          <td className="px-4 py-3 text-right">
+                          <td className="px-2.5 py-3 sm:px-4 text-muted-foreground">{row.lots}</td>
+                          <td className="px-2.5 py-3 sm:px-4 text-right">
                             <Button
                               variant="ghost"
                               size="icon"
@@ -794,7 +796,7 @@ function AdressesPage() {
 
             {/* Niveau Lots */}
             {(rue || adresse) && (
-              <section className="overflow-hidden rounded-lg border bg-background shadow-sm">
+              <section className="overflow-hidden rounded-xl border bg-card">
                 <header className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/50 px-4 py-2.5">
                   <h2 className="flex items-center gap-2 text-sm font-semibold">
                     <Building2 className="size-4 text-primary" /> Lots
@@ -808,10 +810,12 @@ function AdressesPage() {
                   <table className="w-full border-collapse text-left text-sm">
                     <thead className="border-b bg-muted/50 font-medium text-muted-foreground">
                       <tr>
-                        <th className="w-full px-4 py-3">Lot</th>
-                        <th className="whitespace-nowrap px-4 py-3">Bâtiment / Porte</th>
-                        <th className="whitespace-nowrap px-4 py-3">Locataire</th>
-                        <th className="w-16 whitespace-nowrap px-4 py-3 text-right">Actions</th>
+                        <th className="w-full px-2.5 py-3 sm:px-4">Lot</th>
+                        <th className="whitespace-nowrap px-2.5 py-3 sm:px-4">Bâtiment / Porte</th>
+                        <th className="whitespace-nowrap px-2.5 py-3 sm:px-4">Locataire</th>
+                        <th className="w-16 whitespace-nowrap px-2.5 py-3 sm:px-4 text-right">
+                          Actions
+                        </th>
                       </tr>
                     </thead>
                     <tbody className="divide-y">
@@ -820,7 +824,7 @@ function AdressesPage() {
                           key={lot.code_patrimoine}
                           className="hover:bg-muted/50 transition-colors"
                         >
-                          <td className="px-4 py-3 font-medium">
+                          <td className="px-2.5 py-3 sm:px-4 font-medium">
                             <button
                               onClick={() => ouvrirFicheLot(lot.code_patrimoine)}
                               className="flex w-full items-center gap-2 text-left text-primary hover:underline"
@@ -828,14 +832,14 @@ function AdressesPage() {
                               {lot.code_patrimoine}
                             </button>
                           </td>
-                          <td className="px-4 py-3 text-muted-foreground">
+                          <td className="px-2.5 py-3 sm:px-4 text-muted-foreground">
                             {lot.batiment || "—"} {lot.porte ? ` / ${lot.porte}` : ""}
                           </td>
-                          <td className="px-4 py-3">
+                          <td className="px-2.5 py-3 sm:px-4">
                             {lot.locataire_nom ? (
                               <button
                                 onClick={() => setSelectedLocataire(lot)}
-                                className="text-muted-foreground hover:text-primary hover:underline"
+                                className="whitespace-nowrap text-left text-muted-foreground hover:text-primary hover:underline"
                               >
                                 {lot.locataire_nom}
                               </button>
@@ -843,7 +847,7 @@ function AdressesPage() {
                               "—"
                             )}
                           </td>
-                          <td className="px-4 py-3 text-right">
+                          <td className="px-2.5 py-3 sm:px-4 text-right">
                             <Button
                               variant="ghost"
                               size="icon"
@@ -943,7 +947,7 @@ function FicheLogement({
 
   return (
     <Dialog open={!!lot} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-hidden flex flex-col p-0">
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-hidden flex flex-col p-0 sm:p-0">
         {lot && (
           <>
             <div className="p-6 pb-0">
@@ -958,9 +962,7 @@ function FicheLogement({
 
               {/* Locataire actuel — nom cliquable vers FicheLocataire (Phase 7A). */}
               <div className="mt-4 rounded-lg border bg-muted/40 p-3">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                  Locataire actuel
-                </p>
+                <p className="text-xs font-semibold text-muted-foreground">Locataire actuel</p>
                 {locataireActuel ? (
                   <>
                     <button
@@ -1278,7 +1280,7 @@ function TravauxList({
         const total = travaux.reduce((sum, t) => sum + (t.cout || 0), 0);
         return (
           <div key={year} className="space-y-3">
-            <h4 className="flex items-center gap-2 text-sm font-bold text-primary">
+            <h4 className="flex items-center gap-2 text-sm font-semibold text-primary">
               <Calendar className="size-4" /> {year}
               <span className="text-xs font-medium text-muted-foreground">
                 · {libelleNbCommandesTravaux(travaux.length)}
@@ -1350,13 +1352,13 @@ function TravauxList({
                       const numero = e.psp_numero_commande_interne ?? e.numero_commande ?? null;
                       const fiche = fournisseurByCommande.get(travail.id);
                       return (
-                        <div className="space-y-1 rounded-lg border border-indigo-100 bg-indigo-50/40 p-2 text-xs">
+                        <div className="space-y-1 rounded-lg border border-info/40 bg-info/10 p-2 text-xs">
                           {numero ? (
                             <p>
                               <button
                                 type="button"
                                 onClick={() => onOpenCommande(travail.id ?? null)}
-                                className="font-bold text-primary hover:underline"
+                                className="font-semibold text-primary hover:underline"
                                 title="Ouvrir la fiche commande (overlay, sans quitter cette page)"
                               >
                                 Commande #{numero}
@@ -1365,8 +1367,8 @@ function TravauxList({
                           ) : null}
                           {fiche ? (
                             <p className="flex justify-between gap-2">
-                              <span className="font-semibold text-indigo-500">Fournisseur</span>
-                              <span className="font-semibold text-slate-700">
+                              <span className="font-semibold text-info-text">Fournisseur</span>
+                              <span className="font-semibold text-foreground">
                                 <Link
                                   to="/fournisseurs/$fournisseurId"
                                   params={{ fournisseurId: fiche.id }}
@@ -1376,7 +1378,7 @@ function TravauxList({
                                   {libelleEntreprise(fiche.nom)}
                                 </Link>
                                 {fiche.identifiants?.length ? (
-                                  <span className="text-slate-400">
+                                  <span className="text-muted-foreground">
                                     {" "}
                                     · {fiche.identifiants.join(", ")}
                                   </span>
@@ -1386,44 +1388,44 @@ function TravauxList({
                           ) : null}
                           {e.psp_date_commande ? (
                             <p className="flex justify-between gap-2">
-                              <span className="font-semibold text-indigo-500">Date commande</span>
-                              <span className="font-semibold text-slate-700">
+                              <span className="font-semibold text-info-text">Date commande</span>
+                              <span className="font-semibold text-foreground">
                                 {formatDateCommandeFr(e.psp_date_commande)}
                               </span>
                             </p>
                           ) : null}
                           {e.nature_historique ? (
                             <p className="flex justify-between gap-2">
-                              <span className="font-semibold text-indigo-500">Catégorie</span>
-                              <span className="font-semibold text-slate-700">
+                              <span className="font-semibold text-info-text">Catégorie</span>
+                              <span className="font-semibold text-foreground">
                                 {e.nature_historique}
                               </span>
                             </p>
                           ) : null}
                           {corpsSuivi ? (
                             <p className="flex justify-between gap-2">
-                              <span className="font-semibold text-indigo-500">Corps d'état</span>
-                              <span className="font-semibold text-slate-700">{corpsSuivi}</span>
+                              <span className="font-semibold text-info-text">Corps d'état</span>
+                              <span className="font-semibold text-foreground">{corpsSuivi}</span>
                             </p>
                           ) : null}
                           {wnature ? (
                             <p className="flex justify-between gap-2">
-                              <span className="font-semibold text-indigo-500">Nature Travaux</span>
-                              <span className="font-semibold text-slate-700">{wnature}</span>
+                              <span className="font-semibold text-info-text">Nature Travaux</span>
+                              <span className="font-semibold text-foreground">{wnature}</span>
                             </p>
                           ) : null}
                           {wnotes ? (
                             <p className="whitespace-pre-wrap">
-                              <span className="font-semibold text-indigo-500">
+                              <span className="font-semibold text-info-text">
                                 Descriptif Travaux —{" "}
                               </span>
-                              <span className="text-slate-600">{wnotes}</span>
+                              <span className="text-muted-foreground">{wnotes}</span>
                             </p>
                           ) : null}
                           {e.psp_numero_commande_interne ? (
                             <p className="flex justify-between gap-2">
-                              <span className="font-semibold text-indigo-500">COMN_NUM</span>
-                              <span className="font-semibold text-slate-700">
+                              <span className="font-semibold text-info-text">COMN_NUM</span>
+                              <span className="font-semibold text-foreground">
                                 {e.psp_numero_commande_interne}
                               </span>
                             </p>
@@ -1467,7 +1469,7 @@ function Info({
 }) {
   return (
     <div>
-      <dt className="flex items-center gap-1 text-xs uppercase tracking-wide text-muted-foreground">
+      <dt className="flex items-center gap-1 text-xs text-muted-foreground">
         {icon} {label}
       </dt>
       <dd className="mt-0.5 break-words font-medium">{value || "—"}</dd>

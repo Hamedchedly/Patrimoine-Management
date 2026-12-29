@@ -80,7 +80,7 @@ export default function ArbitragesEcarts({ ecarts }: { ecarts: EcartPsp[] | null
                     {STATUT_ECART_LABELS[e.statut]}
                   </Badge>
                   {e.aVerifier ? (
-                    <span className="mt-1 block text-xs text-amber-700">
+                    <span className="mt-1 block text-xs text-warning-text">
                       Intitulés différents : rapprochement à vérifier
                     </span>
                   ) : null}

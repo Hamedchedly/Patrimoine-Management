@@ -1,12 +1,12 @@
 /**
- * V8.20 — BOUTON FLOTTANT « Signaler un bug » + formulaire.
+ * V8.20 — « Signaler un problème » (menu Admin) + formulaire.
  *  · visible sur tout le site ;
  *  · capture d'écran automatique (html-to-image, compatible Tailwind 4 / oklch)
  *    + repli contexte texte ;
  *  · URL, titre de page et historique des derniers clics (fil d'Ariane d'action) ;
  *  · description libre → enregistré dans `bug_reports`.
  */
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Bug, Camera, Loader2, Send } from "lucide-react";
 import { toast } from "sonner";
@@ -68,6 +68,11 @@ const capturePage = async (): Promise<string | null> => {
   }
 };
 
+const EVENEMENT = "signaler-bug";
+
+/** Ouvre le formulaire de signalement (menu Admin) après capture de la page courante. */
+export const signalerBug = () => window.dispatchEvent(new Event(EVENEMENT));
+
 export function BugReportLauncher() {
   const [ouvert, setOuvert] = useState(false);
   const [capture, setCapture] = useState<string | null>(null);
@@ -99,13 +104,23 @@ export function BugReportLauncher() {
     }
   };
 
+  // Référence à jour : l'écouteur n'est posé qu'une fois.
+  const lancerRef = useRef(lancer);
+  lancerRef.current = lancer;
+  useEffect(() => {
+    // Laisse le menu se refermer avant la capture.
+    const ouvrir = () => setTimeout(() => void lancerRef.current(), 250);
+    window.addEventListener(EVENEMENT, ouvrir);
+    return () => window.removeEventListener(EVENEMENT, ouvrir);
+  }, []);
+
   const contexte = useMemo(
     () => ({
       url: typeof location !== "undefined" ? location.href : null,
       date: new Date().toISOString(),
       page: typeof document !== "undefined" ? document.title : null,
       clics: clicsModule.slice(0, MAX_CLICS),
-      navigateur: navigator.userAgent.slice(0, 200),
+      navigateur: typeof navigator === "undefined" ? "" : navigator.userAgent.slice(0, 200),
     }),
     [ouvert], // eslint-disable-line react-hooks/exhaustive-deps
   );
@@ -134,102 +149,75 @@ export function BugReportLauncher() {
   };
 
   return (
-    <>
-      {/* Bouton flottant universel (bas droite) */}
-      <button
-        type="button"
-        data-bug-report="true"
-        disabled={capturant}
-        onClick={() => void lancer()}
-        className="fixed bottom-5 right-5 z-[1400] flex h-12 items-center gap-2 rounded-full bg-slate-900 px-4 text-xs font-black uppercase tracking-wide text-white shadow-xl ring-1 ring-white/20 transition-transform hover:scale-105 hover:bg-slate-800 disabled:cursor-wait disabled:opacity-80"
-        title="Signaler un bug"
-      >
-        {capturant ? (
-          <>
-            <Loader2 className="size-4 animate-spin" /> Capture…
-          </>
-        ) : (
-          <>
-            <Bug className="size-4" /> Signaler
-          </>
-        )}
-      </button>
+    <Dialog open={ouvert} onOpenChange={(o) => !o && setOuvert(false)}>
+      <DialogContent className="max-w-lg">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2 text-sm">
+            <Bug className="size-4 text-primary" /> Signaler un problème
+          </DialogTitle>
+          <DialogDescription className="text-xs">
+            La capture d'écran, l'URL et les derniers clics sont joints automatiquement pour le
+            débogage.
+          </DialogDescription>
+        </DialogHeader>
 
-      <Dialog open={ouvert} onOpenChange={(o) => !o && setOuvert(false)}>
-        <DialogContent className="max-w-lg">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-sm">
-              <Bug className="size-4 text-primary" /> Signaler un bug
-            </DialogTitle>
-            <DialogDescription className="text-xs">
-              La capture d'écran, l'URL et les derniers clics sont joints automatiquement pour le
-              débogage.
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className="space-y-3 py-1">
-            <Input
-              value={categorie}
-              onChange={(e) => setCategorie(e.target.value)}
-              placeholder="Page / module concerné (ex. Préparation PSP, Import, Fiche logement…) — facultatif"
-              maxLength={60}
-            />
-            <Textarea
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Décrivez précisément le problème (étapes, ce que vous attendiez, ce qui se passe)…"
-              rows={4}
-            />
-            <div className="flex items-start gap-2 rounded-md border bg-muted/40 p-2 text-[11px] text-muted-foreground">
-              {capturant ? (
-                <p className="flex items-center gap-1.5">
-                  <Loader2 className="size-3.5 animate-spin" />
-                  Capture d'écran en cours…
-                </p>
-              ) : capture ? (
-                <>
-                  <Camera className="mt-0.5 size-3.5 shrink-0" />
-                  <div>
-                    <p className="font-semibold text-foreground">Capture d'écran jointe ✓</p>
-                    <img
-                      src={capture}
-                      alt="Capture d'écran"
-                      className="mt-1 max-h-36 rounded border bg-white"
-                    />
-                  </div>
-                </>
-              ) : (
-                <p>
-                  <Camera className="mr-1 inline size-3.5" />
-                  Capture impossible ici — URL, page et derniers clics seront joints.
-                </p>
-              )}
-              <p className="ml-auto shrink-0 text-right">
-                {clicsModule.length} dernier(s) clic(s) mémorisé(s)
+        <div className="space-y-3 py-1">
+          <Input
+            value={categorie}
+            onChange={(e) => setCategorie(e.target.value)}
+            placeholder="Page / module concerné (ex. Préparation PSP, Import, Fiche logement…) — facultatif"
+            maxLength={60}
+          />
+          <Textarea
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder="Décrivez précisément le problème (étapes, ce que vous attendiez, ce qui se passe)…"
+            rows={4}
+          />
+          <div className="flex items-start gap-2 rounded-md border bg-muted/40 p-2 text-xs text-muted-foreground">
+            {capturant ? (
+              <p className="flex items-center gap-1.5">
+                <Loader2 className="size-3.5 animate-spin" />
+                Capture d'écran en cours…
               </p>
-            </div>
+            ) : capture ? (
+              <>
+                <Camera className="mt-0.5 size-3.5 shrink-0" />
+                <div>
+                  <p className="font-semibold text-foreground">Capture d'écran jointe ✓</p>
+                  <img
+                    src={capture}
+                    alt="Capture d'écran"
+                    className="mt-1 max-h-36 rounded border bg-card"
+                  />
+                </div>
+              </>
+            ) : (
+              <p>
+                <Camera className="mr-1 inline size-3.5" />
+                Capture impossible ici — URL, page et derniers clics seront joints.
+              </p>
+            )}
+            <p className="ml-auto shrink-0 text-right">
+              {clicsModule.length} dernier(s) clic(s) mémorisé(s)
+            </p>
           </div>
+        </div>
 
-          <DialogFooter>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setOuvert(false)}
-              disabled={envoyant}
-            >
-              Annuler
-            </Button>
-            <Button
-              size="sm"
-              onClick={() => void envoyer()}
-              disabled={description.trim().length < 3 || envoyant}
-            >
-              {envoyant ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
-              Envoyer le signalement
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </>
+        <DialogFooter>
+          <Button variant="outline" size="sm" onClick={() => setOuvert(false)} disabled={envoyant}>
+            Annuler
+          </Button>
+          <Button
+            size="sm"
+            onClick={() => void envoyer()}
+            disabled={description.trim().length < 3 || envoyant}
+          >
+            {envoyant ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
+            Envoyer le signalement
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

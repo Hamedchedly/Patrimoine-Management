@@ -106,7 +106,7 @@ function ImportTravauxPage() {
     let execution: { id: string } | undefined;
     try {
       setMessage("Analyse du fichier…");
-      const parsed = parseTravauxWorkbook(await file.arrayBuffer());
+      const parsed = await parseTravauxWorkbook(await file.arrayBuffer());
       setPreview(parsed);
       const importResult = await createImport({
         data: {

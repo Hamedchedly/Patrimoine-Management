@@ -24,7 +24,7 @@ import {
  * titre, sous-titre, badge « Brouillon », badge de source de données
  * (mock / esquisse fichier / référence réelle), et actions.
  * Le sélecteur d'exercice vit dans la répartition annuelle (filtre unique) ;
- * le chargement de l'esquisse 2027 est LOCAL (aucune écriture en base).
+ * V9 — l'import affiche un aperçu puis enregistre les nouvelles lignes en base.
  */
 export default function PspHeader({
   onAncienneProgrammation,
@@ -93,10 +93,10 @@ export default function PspHeader({
               variant="outline"
               size="sm"
               onClick={() => fichierRef.current?.click()}
-              title="Charger le fichier « esquisse PSP 2027 » (source de préparation, non stockée)"
+              title="Importer un fichier de programmation (ex. esquisse 2027) : aperçu, puis enregistrement dans la programmation"
             >
               <Upload className="size-3.5" />
-              Esquisse 2027
+              Importer la programmation
             </Button>
             <Button
               variant="ghost"
@@ -133,7 +133,7 @@ export default function PspHeader({
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <HelpCircle className="size-4 text-primary" />
-              Fichier « Esquisse 2027 » — colonnes attendues
+              Fichier de programmation — colonnes attendues
             </DialogTitle>
             <DialogDescription>
               Ordre exact des colonnes du fichier Excel lu par le parser (ligne d'en-tête avec la

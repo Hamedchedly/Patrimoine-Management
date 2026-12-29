@@ -111,7 +111,7 @@ function ImportPspPage() {
       }
       setMessage("Analyse du fichier…");
       setProgress(10);
-      const resultat = parsePspWorkbook(await file.arrayBuffer());
+      const resultat = await parsePspWorkbook(await file.arrayBuffer());
       setParsed(resultat);
       setFichierNom(file.name);
       setProgress(100);

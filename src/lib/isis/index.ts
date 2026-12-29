@@ -1,4 +1,4 @@
-import * as XLSX from "xlsx";
+import { chargerXlsx, xlsxCharge } from "../xlsx.ts";
 
 export type TrancheRow = {
   code: string;
@@ -102,7 +102,7 @@ const iso = (v: unknown): string | null => {
   if (v === null || v === undefined || v === "") return null;
   if (v instanceof Date) return v.toISOString().slice(0, 10);
   if (typeof v === "number") {
-    const parsed = XLSX.SSF.parse_date_code(v);
+    const parsed = xlsxCharge().SSF.parse_date_code(v);
     if (!parsed) return null;
     const d = new Date(Date.UTC(parsed.y, parsed.m - 1, parsed.d));
     return d.toISOString().slice(0, 10);
@@ -115,7 +115,8 @@ const iso = (v: unknown): string | null => {
 };
 
 /** Analyse un export ISIS complet (1 ligne = 1 membre du foyer). */
-export function parseIsisWorkbook(data: ArrayBuffer): ParsedIsis {
+export async function parseIsisWorkbook(data: ArrayBuffer): Promise<ParsedIsis> {
+  const XLSX = await chargerXlsx();
   const wb = XLSX.read(data, { cellDates: true });
   const sheet = wb.Sheets[wb.SheetNames[0]!]!;
   const rows = XLSX.utils.sheet_to_json<Raw>(sheet, { defval: null });

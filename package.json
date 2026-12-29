@@ -13,7 +13,7 @@
     "build:prod": "vite build --mode production",
     "start": "node .output/server/index.mjs",
     "preview": "vite preview",
-    "test": "node --test --experimental-strip-types tests/adresses.test.ts tests/psp-prep.test.ts tests/patrimoine-home.test.ts tests/suivi-rapprochement.test.ts tests/devis-groupes.test.ts tests/import-programmation.test.ts",
+    "test": "node --test --experimental-strip-types tests/adresses.test.ts tests/psp-prep.test.ts tests/patrimoine-home.test.ts tests/suivi-rapprochement.test.ts tests/devis-groupes.test.ts tests/import-programmation.test.ts tests/arbitrages.test.ts",
     "lint": "eslint .",
     "format": "prettier --write ."
   },

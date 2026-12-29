@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdressesRouteImport } from './routes/adresses'
+import { Route as ArbitragesRouteImport } from './routes/arbitrages'
 import { Route as DashboardTravauxRouteImport } from './routes/dashboard-travaux'
 import { Route as FournisseursRouteImport } from './routes/fournisseurs'
 import { Route as ImportRouteImport } from './routes/import'
@@ -31,6 +32,11 @@ const IndexRoute = IndexRouteImport.update({
 const AdressesRoute = AdressesRouteImport.update({
   id: '/adresses',
   path: '/adresses',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ArbitragesRoute = ArbitragesRouteImport.update({
+  id: '/arbitrages',
+  path: '/arbitrages',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DashboardTravauxRoute = DashboardTravauxRouteImport.update({
@@ -93,6 +99,7 @@ const FournisseursFournisseurIdRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/adresses': typeof AdressesRoute
+  '/arbitrages': typeof ArbitragesRoute
   '/dashboard-travaux': typeof DashboardTravauxRoute
   '/fournisseurs': typeof FournisseursRouteWithChildren
   '/import': typeof ImportRoute
@@ -108,6 +115,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/adresses': typeof AdressesRoute
+  '/arbitrages': typeof ArbitragesRoute
   '/dashboard-travaux': typeof DashboardTravauxRoute
   '/import': typeof ImportRoute
   '/import-psp': typeof ImportPspRoute
@@ -123,6 +131,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/adresses': typeof AdressesRoute
+  '/arbitrages': typeof ArbitragesRoute
   '/dashboard-travaux': typeof DashboardTravauxRoute
   '/fournisseurs': typeof FournisseursRouteWithChildren
   '/import': typeof ImportRoute
@@ -140,6 +149,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/adresses'
+    | '/arbitrages'
     | '/dashboard-travaux'
     | '/fournisseurs'
     | '/import'
@@ -155,6 +165,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/adresses'
+    | '/arbitrages'
     | '/dashboard-travaux'
     | '/import'
     | '/import-psp'
@@ -169,6 +180,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/adresses'
+    | '/arbitrages'
     | '/dashboard-travaux'
     | '/fournisseurs'
     | '/import'
@@ -185,6 +197,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AdressesRoute: typeof AdressesRoute
+  ArbitragesRoute: typeof ArbitragesRoute
   DashboardTravauxRoute: typeof DashboardTravauxRoute
   FournisseursRoute: typeof FournisseursRouteWithChildren
   ImportRoute: typeof ImportRoute
@@ -210,6 +223,13 @@ declare module '@tanstack/react-router' {
       path: '/adresses'
       fullPath: '/adresses'
       preLoaderRoute: typeof AdressesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/arbitrages': {
+      id: '/arbitrages'
+      path: '/arbitrages'
+      fullPath: '/arbitrages'
+      preLoaderRoute: typeof ArbitragesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/dashboard-travaux': {
@@ -309,6 +329,7 @@ const FournisseursRouteWithChildren = FournisseursRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdressesRoute: AdressesRoute,
+  ArbitragesRoute: ArbitragesRoute,
   DashboardTravauxRoute: DashboardTravauxRoute,
   FournisseursRoute: FournisseursRouteWithChildren,
   ImportRoute: ImportRoute,

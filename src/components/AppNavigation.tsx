@@ -14,6 +14,7 @@ import {
   History,
   Home,
   MapPin,
+  Scale,
   Settings2,
   Upload,
   type LucideIcon,
@@ -143,6 +144,7 @@ export default function AppNavigation() {
         />
         <LienNav to={ROUTES.suivi} label={LABELS.suivi} icon={ClipboardList} />
         <LienNav to={ROUTES.preparation} label={LABELS.preparation} icon={CalendarRange} />
+        <LienNav to={ROUTES.arbitrages} label={LABELS.arbitrages} icon={Scale} />
         <LienNav to={ROUTES.pilotage} label={LABELS.pilotage} icon={Columns3} />
 
         <MenuDeroulant label="Base de données" icon={Database}>

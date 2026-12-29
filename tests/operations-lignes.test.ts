@@ -25,6 +25,8 @@ const ligne = (p: Partial<LigneOperation> & { key: string }): LigneOperation =>
     montant: null,
     entreprise: "Dupont",
     numero: "218021",
+    engage: null,
+    paye: null,
     colonne: "commande_passee",
     signaleeTerminee: false,
     ...p,

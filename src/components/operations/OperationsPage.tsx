@@ -27,7 +27,7 @@ import CommandesARapprocher from "@/components/operations/CommandesARapprocher";
 import DeclarerTermineeDialog from "@/components/operations/DeclarerTermineeDialog";
 import DevisRecus from "@/components/operations/DevisRecus";
 import EtapeSuivanteDialog from "@/components/operations/EtapeSuivanteDialog";
-import PreparerTravaux from "@/components/operations/PreparerTravaux";
+import ListeControle from "@/components/operations/ListeControle";
 import TableauOperations from "@/components/operations/TableauOperations";
 import PageHeader, { LARGEUR_PAGE } from "@/components/PageHeader";
 import DevisGroupesParLotDialog from "@/components/suivi/DevisGroupesParLotDialog";
@@ -131,12 +131,14 @@ export default function OperationsPage({
     staleTime: 1000 * 60 * 5,
     retry: 1,
   });
-  // Exercice par défaut : le dernier qui contient des commandes. Au 1er janvier, la page
-  // reste donc sur l'année suivie tant que le nouveau fichier annuel n'est pas importé.
+  // Exercice par défaut : l'année en cours dès qu'elle est programmée (au 1er janvier, les
+  // commandes à passer), sinon le dernier exercice qui contient des commandes.
   const exercice =
     recherche.exercice ??
     (etatSite.data || etatSite.isError
-      ? (etatSite.data?.exercice ?? new Date().getFullYear())
+      ? etatSite.data && !etatSite.data.anneeProgrammee && etatSite.data.exercice
+        ? etatSite.data.exercice
+        : new Date().getFullYear()
       : null);
   const pret = exercice != null;
 
@@ -425,7 +427,7 @@ export default function OperationsPage({
                   valeur: "preparer",
                   label: (
                     <>
-                      <ClipboardCheck aria-hidden /> Préparer
+                      <ClipboardCheck aria-hidden /> Liste de contrôle
                     </>
                   ),
                   ...(nbUrgentes > 0 ? { compte: nbUrgentes } : {}),
@@ -571,12 +573,16 @@ export default function OperationsPage({
             surChangement={rafraichir}
           />
         ) : vue === "preparer" ? (
-          <PreparerTravaux
-            lignes={filtrees.filter((l) => l.kind === "op" && groupeDeLigne(l) !== "termines")}
+          <ListeControle
+            lignes={filtrees}
             points={pointsParOp}
             planning={planningParOp}
             alertes={alertes}
-            surFiche={actions.surFiche}
+            actions={actions}
+            surDemanderDevis={(cles) => {
+              setSelection(new Set(cles));
+              setDevisGroupes(true);
+            }}
           />
         ) : (
           <>
@@ -734,7 +740,7 @@ export default function OperationsPage({
 
       {etape?.kind === "op" && exercice ? (
         <EtapeSuivanteDialog
-          carte={etape.carte}
+          ligne={etape}
           exercice={exercice}
           onClose={() => setEtape(null)}
           surOuvrirFiche={() => surRecherche({ op: etape.key })}

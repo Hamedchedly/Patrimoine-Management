@@ -5,6 +5,7 @@ import { z } from "zod";
 import { exerciceCourant } from "@/lib/travaux";
 import { extraireChargePsp } from "../psp/validation";
 import { rattacherLotsACommandes } from "../commande/rattachement.supabase.functions";
+import type { CommandeSaisie, LigneProgrammation } from "./repartition";
 import type { ResolutionRattachementLot } from "../commande/rattachement.lots";
 
 // Colonnes réellement présentes dans travaux_commandes (schéma de production).
@@ -85,6 +86,8 @@ export type CommandeTravaux = {
 export type CommandeTravauxEnrichie = CommandeTravaux & {
   /** V8.12 — marqueur des lignes annuelles SANS commande ajoutées au tableau du Dashboard. */
   sans_commande?: boolean;
+  /** Ligne issue de la programmation PSP : identifiant qui tient lieu de ligne budgétaire. */
+  cle_budget?: string;
   /** V8.17 — résolution du rattachement lot (Historique CMD puis ER de la ligne suivi). */
   lots_resolus?: ResolutionRattachementLot | null;
   /** V8.17 — lot d'affichage (repli lecture) quand lot_code est vide mais 1 lot résolu. */
@@ -165,6 +168,10 @@ export type TravauxDashboardData = {
   adresseRuesParTranche: Record<string, string>;
   /** V8.12 — lignes annuelles SANS commande (psp_lignes origine='suivi'). */
   lignesSuivi: Record<string, unknown>[];
+  /** Programmation officielle : budget des années dont le suivi n'est pas encore importé. */
+  lignesProgrammation: LigneProgrammation[];
+  /** Commandes saisies dans Opérations, en attente d'import. */
+  commandesSaisies: CommandeSaisie[];
 };
 
 export type CheckTravauxImportResult = {
@@ -314,7 +321,9 @@ export const getTravauxDashboard = createServerFn({ method: "GET", strict: false
       tranchesResult,
       lotsResult,
       enrichiesResult,
-      lignesSuiviResult,
+      lignesPspResult,
+      programmationResult,
+      commandesSaisiesResult,
     ] = await Promise.all([
       toutLire(() =>
         db
@@ -336,8 +345,20 @@ export const getTravauxDashboard = createServerFn({ method: "GET", strict: false
       ),
       // V8.12 — lignes annuelles SANS commande (matérialisées à l'import, origine='suivi') :
       // exposées dans le tableau + KPI/barres du Dashboard.
-      db.from("psp_lignes").select("*").eq("origine", "suivi"),
+      toutLire(() => db.from("psp_lignes").select("*")),
+      db
+        .from("psp_programmations")
+        .select("id")
+        .eq("type", "officielle")
+        .order("version", { ascending: false })
+        .limit(1),
+      db
+        .from("kanban_commandes_passees")
+        .select("psp_ligne_id, exercice, montant_prevu, entreprise, numero_commande")
+        .neq("statut", "confirme"),
     ]);
+    const lignesPsp = (lignesPspResult.data ?? []) as Record<string, unknown>[];
+    const programmationId = programmationResult.data?.[0]?.id;
 
     let historiqueResult;
     try {
@@ -402,7 +423,13 @@ export const getTravauxDashboard = createServerFn({ method: "GET", strict: false
       imports: (importsResult.data ?? []) as ImportTravaux[],
       tranchesDetails: (tranchesResult.data ?? []) as TrancheDetail[],
       adresseRuesParTranche,
-      lignesSuivi: (lignesSuiviResult.data ?? []) as Record<string, unknown>[],
+      lignesSuivi: lignesPsp.filter((l) => l["origine"] === "suivi"),
+      lignesProgrammation: programmationId
+        ? (lignesPsp.filter(
+            (l) => l["programmation_id"] === programmationId,
+          ) as unknown as LigneProgrammation[])
+        : [],
+      commandesSaisies: (commandesSaisiesResult.data ?? []) as CommandeSaisie[],
     } satisfies TravauxDashboardData;
   },
 );

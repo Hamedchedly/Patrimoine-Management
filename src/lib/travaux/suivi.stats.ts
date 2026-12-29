@@ -18,6 +18,8 @@
 export type LigneStatsSuivi = {
   nature_analytique?: string | null;
   ligne_budget?: string | null;
+  /** Ligne programmée sans numéro de ligne budgétaire : identifiant qui en tient lieu. */
+  cle_budget?: string | null;
   engage?: number | null;
   paye?: number | null;
   budget?: number | null;
@@ -90,16 +92,26 @@ export const detecterLBIncoherentes = (
     }));
 };
 
+/** Ligne budgétaire, ou identifiant de la ligne programmée. Vide = hors programme. */
+export const cleBudget = (r: {
+  ligne_budget?: string | null;
+  cle_budget?: string | null;
+}): string => (r.ligne_budget ?? "").trim() || (r.cle_budget ?? "");
+
 const eng = (rows: LigneStatsSuivi[]) => rows.reduce((s, r) => s + (r.engage || 0), 0);
 const pay = (rows: LigneStatsSuivi[]) => rows.reduce((s, r) => s + (r.paye || 0), 0);
 
 /** V8.15 — enveloppe budgétaire : somme du budget par LIGNE BUDGÉTAIRE DISTINCTE. */
 export const enveloppeBudgetaireSuivi = (
-  rows: Array<{ ligne_budget?: string | null; budget?: number | null }>,
+  rows: Array<{
+    ligne_budget?: string | null;
+    cle_budget?: string | null;
+    budget?: number | null;
+  }>,
 ): number => {
   const parLB = new Map<string, number>();
   for (const r of rows) {
-    const lb = (r.ligne_budget ?? "").trim();
+    const lb = cleBudget(r);
     if (!lb) continue;
     if (!parLB.has(lb)) parLB.set(lb, r.budget ?? 0);
   }
@@ -115,8 +127,8 @@ export const calculerStatsSuiviAnnuel = (
   suivi: LigneStatsSuivi[],
 ): StatsSuiviAnnuel => {
   const lignes = [...commandes, ...suivi];
-  const prog = lignes.filter((r) => !!r.ligne_budget);
-  const hors = lignes.filter((r) => !r.ligne_budget);
+  const prog = lignes.filter((r) => !!cleBudget(r));
+  const hors = lignes.filter((r) => !cleBudget(r));
   const engage = eng(lignes);
   const paye = pay(lignes);
   const engProg = eng(prog);
@@ -133,8 +145,8 @@ export const calculerStatsSuiviAnnuel = (
   const cat: CatStatsSuivi[] = (["GT", "GE", "CP"] as const).map((code) => {
     const lignesCat = lignes.filter((r) => r.nature_analytique === code);
     const suiviCat = suivi.filter((l) => l.nature_analytique === code);
-    const progCat = lignesCat.filter((r) => !!r.ligne_budget);
-    const horsCat = lignesCat.filter((r) => !r.ligne_budget);
+    const progCat = lignesCat.filter((r) => !!cleBudget(r));
+    const horsCat = lignesCat.filter((r) => !cleBudget(r));
     const budget = enveloppeBudgetaireSuivi(lignesCat);
     const progEng = eng(progCat);
     const horsEng = eng(horsCat);
@@ -171,8 +183,8 @@ export const calculerStatsSuiviAnnuel = (
     nProg: prog.length,
     nHors: hors.length,
     // Programmées = avec LB : avec n° de commande (commandes) vs sans commande (lignes suivi).
-    nProgCmd: commandes.filter((r) => !!r.ligne_budget).length,
-    nProgSuivi: suivi.filter((r) => !!r.ligne_budget).length,
+    nProgCmd: commandes.filter((r) => !!cleBudget(r)).length,
+    nProgSuivi: suivi.filter((r) => !!cleBudget(r)).length,
     cat,
   };
 };

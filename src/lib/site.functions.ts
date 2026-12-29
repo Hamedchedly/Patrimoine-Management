@@ -9,15 +9,22 @@ export type EtatSite = {
   dernierImport: string | null;
   /** Dernier exercice contenant des commandes. */
   exercice: number | null;
+  /** Des opérations sont programmées sur l'année en cours. */
+  anneeProgrammee: boolean;
   /** Commandes de cet exercice sans opération rattachée. */
   aRapprocher: number;
 };
+
+/** Année en cours à Paris (le serveur est en UTC). */
+export const anneeParis = (): number =>
+  Number(new Date().toLocaleDateString("sv", { timeZone: "Europe/Paris" }).slice(0, 4));
 
 export const getEtatSite = createServerFn({ method: "GET" }).handler(
   async (): Promise<EtatSite> => {
     const { supabaseAdmin } = await import("@/integrations/supabase-ext/client.server");
     const db = supabaseAdmin as any;
-    const [importR, exerciceR, liensR] = await Promise.all([
+    const annee = anneeParis();
+    const [importR, exerciceR, liensR, programmeR] = await Promise.all([
       db
         .from("import_travaux")
         .select("demarre_at")
@@ -31,8 +38,9 @@ export const getEtatSite = createServerFn({ method: "GET" }).handler(
         .order("annee_exercice", { ascending: false })
         .limit(1),
       toutLire(() => db.from("psp_command_links").select("id, commande_id")),
+      db.from("psp_lignes").select("id").gt(`programme->"${annee}"`, 0).limit(1),
     ]);
-    const erreur = importR.error ?? exerciceR.error ?? liensR.error;
+    const erreur = importR.error ?? exerciceR.error ?? liensR.error ?? programmeR.error;
     if (erreur) throw new Error(erreur.message);
     const exercice = (exerciceR.data?.[0]?.annee_exercice ?? null) as number | null;
     let aRapprocher = 0;
@@ -44,7 +52,12 @@ export const getEtatSite = createServerFn({ method: "GET" }).handler(
       const liees = new Set((liensR.data ?? []).map((l) => l.commande_id));
       aRapprocher = (data ?? []).filter((c) => !liees.has(c.id)).length;
     }
-    return { dernierImport: importR.data?.[0]?.demarre_at ?? null, exercice, aRapprocher };
+    return {
+      dernierImport: importR.data?.[0]?.demarre_at ?? null,
+      exercice,
+      anneeProgrammee: (programmeR.data ?? []).length > 0,
+      aRapprocher,
+    };
   },
 );
 

@@ -31,6 +31,9 @@ type Commun = {
   montant: number | null;
   entreprise: string | null;
   numero: string | null;
+  /** Montants importés du suivi annuel (0 ou null tant que rien n'est engagé). */
+  engage: number | null;
+  paye: number | null;
   colonne: ColonneKanban;
   /** Fin de travaux signalée à la main, pas encore confirmée par l'import. */
   signaleeTerminee: boolean;
@@ -85,6 +88,8 @@ export function construireLignesOperations({
         montant: carte.montant,
         entreprise: carte.entreprise,
         numero: carte.numeroCommande,
+        engage: l.engage,
+        paye: l.paye,
         colonne: terminee
           ? "fin_des_travaux"
           : carte.etat === "en_cours"
@@ -123,6 +128,8 @@ export function construireLignesOperations({
         carte.devisRetenu?.entreprise ??
         null,
       numero: carte.commandePassee?.numero_commande ?? commande?.numero ?? null,
+      engage: l.engage,
+      paye: l.paye,
       colonne: carte.colonne,
       signaleeTerminee:
         op.execution.statut !== "travaux_termines" && cloturees.has(`psp:${carte.key}`),

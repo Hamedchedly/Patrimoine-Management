@@ -1023,6 +1023,9 @@ export type Secteur = (typeof SECTEURS)[number];
 
 /** Secteur patrimonial (GT/GE/CP) dérivé du corps d'état. */
 export const secteurDe = (row: Record<string, unknown>): Secteur => {
+  // La nature importée fait foi ; les mots-clés ne servent que si elle manque.
+  const nature = row["nature_analytique"];
+  if (nature === "GT" || nature === "GE" || nature === "CP") return nature;
   const corps_etat = String(row["corps_etat"] ?? "").toLowerCase();
   if (["maconnerie", "isolation", "divers", "espaces ext"].some((k) => corps_etat.includes(k)))
     return "GT";

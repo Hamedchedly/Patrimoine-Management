@@ -188,19 +188,19 @@ Paramètres d'URL : `commande` (fiche ouverte), `de`, `a` (bornes d'années). Re
 | ID | Fonctionnalité | Règles | À vérifier |
 | --- | --- | --- | --- |
 | DSH-01 | Bandeau « Dernier import » | Date du dernier import de l'exercice ; bouton de vérification manuelle d'un nouvel import (toasts « Nouvelle importation détectée », « Aucune… », « L'import affiché a été supprimé ») | [ ] Détection correcte |
-| DSH-02 | Filtres de pilotage | Période (slider d'années), multi-sélection tranches, villes, secteur & programmation (GT/GE/CP, PROG./HORS), recherche rapide (CMD, adresse…), RÉINITIALISER | [ ] Le slider inclut les archivées de l'année sélectionnée (règle `visibleParPerimetre`) |
-| DSH-03 | KPI | Total engagé (ACTUEL), % engagé vs budget (BUDGET), % payé vs engagé (FLUX), lignes suivies | [ ] Formules (§12.3) · [ ] Enveloppe = somme des budgets par **ligne budgétaire distincte** |
+| DSH-02 | Filtres | Période (slider d'années) visible ; le reste dans le menu « Filtres » : nature (GT/GE/CP), programmées ou hors programme, tranches, villes, corps d'état, états, chargés d'opération, montant, archivées. Les filtres s'appliquent aux chiffres, aux tuiles, à la liste et à l'export | [ ] Le slider inclut les archivées de l'année sélectionnée (règle `visibleParPerimetre`) |
+| DSH-03 | Chiffres clés | Budget, engagé, reste à engager, facturé (= payé du suivi), reste à facturer (engagé non payé, commande par commande) | [ ] Formules (§12.3) · [ ] Enveloppe = somme des budgets par **ligne budgétaire distincte** |
 | DSH-04 | Avancement budgétaire par catégorie | Barres GT/GE/CP : programmé + hors programmation + reste, dépassement signalé | [ ] Dépassement > 100 % affiché |
-| DSH-05 | Cartographie vs Classement | Carte des villes (« Peu investi » → « Très investi ») ; onglet classement villes/tranches/adresses | [ ] Villes non reconnues |
-| DSH-06 | Engagé par catégorie / par corps d'état | Graphique, clic → répartition par corps d'état | [ ] Totaux = KPI |
-| DSH-07 | Journal des commandes | Années, « Inclure archivées », filtres (tranche, type, état, chargé d'opération Hist. CMD, programmation, dernière année, adresse, descriptif, entreprise, plage engagé min/max), colonnes Engagé / Payé / Prog. / ACT., pagination PRÉCÉDENT/SUIVANT | [ ] Filtres combinés · [ ] Lignes « Sans commande » |
+| DSH-05 | Répartition (`lib/travaux/repartition.ts`) | Tuiles corps d'état, lignes budgétaires, tranches, villes, adresses, logements, entreprises, chargés ; un clic ouvre le détail en fenêtre (recherche, tri, puis lignes du groupe et fiche commande). Carte des villes dans sa propre fenêtre | [ ] Totaux = chiffres clés |
+| DSH-06 | Export de facturation | Excel : reste à facturer, facturé, toutes les lignes, puis totaux par entreprise, corps d'état, nature et tranche. Suit les filtres de la page | [ ] Totaux = chiffres clés |
+| DSH-07 | Liste des lignes | Fenêtre « Toutes les lignes » : recherche, tri, anomalies seulement, pagination | [ ] Lignes « Sans commande » |
 | DSH-08 | États métier | Terminés · Attente validation · Annulée · En cours · Pas réalisé · Sans état (règle §12.2) | [ ] « Pas réalisé » jamais sur l'exercice courant |
 | DSH-09 | Anomalies de données | Alertes par commande (`getAlertesCommande`) : montants négatifs, payé > engagé, etc. | [ ] Liste exhaustive des contrôles |
 | DSH-10 | Conflit de version | Comparaison Version actuelle (A) / importée (B) ; « Garder l'ancienne » / « Garder la nouvelle » ; décision **réutilisée aux prochains imports** | [ ] Décision mémorisée · [ ] Traçabilité (`travaux_commandes_historique`) |
 | DSH-11 | Analyse des erreurs d'import | Total scanné, réussites, détail des erreurs | [ ] — |
 | DSH-12 | Fiche commande (`CommandeFicheDialog`) | Historique CMD, « À VALIDER », PMR hors PSP, rapprochement (méthode, confiance), incohérence de nature ; localisation (adresse, tranche, lot ou « Non rattaché »), corps d'état suivi vs WNATURE / NAAC, intervenants (fournisseur référentiel, chargé d'opération), finance (budget, engagé, payé, écart) ; **MODIFIER / SAUVER / ANNULER** (édition directe), HISTORIQUE | [ ] Quels champs sont éditables ? · [ ] Une édition manuelle est-elle écrasée au prochain import ? · [ ] Historique des modifications |
 | DSH-13 | Historique d'une commande | Événements avec ancienne / nouvelle version, validation de décision | [ ] — |
-| DSH-14 | Paramètres du journal | Bouton PARAMÈTRES (colonnes / options) | [ ] — |
+| DSH-14 | Année sans suivi importé | Le budget vient de la programmation PSP, l'engagé des commandes saisies dans Opérations. Le premier import de l'année les remplace | [ ] 2027 au 1er janvier |
 
 ---
 
@@ -232,10 +232,11 @@ Paramètres d'URL : `commande` (fiche ouverte), `de`, `a` (bornes d'années). Re
 
 | Réf. | Fonction | Règles | À vérifier |
 | --- | --- | --- | --- |
-| TRX-01 | Vue « Préparer » (`?vue=preparer`) | Opérations par mois de début prévu, dates modifiables sur place, points avant travaux, mise à jour de plusieurs opérations à la fois | [ ] Filtres Urgent / À prévoir |
+| TRX-01 | Vue « Liste de contrôle » (`?vue=preparer`, `lib/kanban/etapes.ts`) | Cinq étapes par ligne : devis, plan de prévention, commande ISIS, travaux, facturation. Tout est déduit des données existantes. Filtre par étape à faire, action suivante, demande de devis ou mise à jour d'un point pour plusieurs lignes | [ ] Une commande importée sans opération n'a pas de plan de prévention suivi |
 | TRX-02 | Points avant travaux (`lib/psp/chantier.ts`) | Plan de prévention et repérage amiante suivis d'office ; plomb, SPS, copropriété, locataires, accès, réseaux ou sujet libre à ajouter ; état, échéance, note | [ ] Aussi dans la fiche opération |
 | TRX-03 | Alertes | Urgent : point non clos alors que la commande est passée, que le début est à 15 jours ou moins, ou que l'échéance est dépassée. À prévoir : début à 60 jours ou moins, devis retenu, ou repérage amiante non vérifié pendant la consultation. L'application ne dit jamais qu'un document est obligatoire | [ ] Bandeau, tableau, Kanban |
 | TRX-04 | Vue « Devis reçus » (`?vue=devis-recus`) | Devis déposés par l'agent mail dans `psp_devis_recus` ou importés par fichier ; opération proposée par référence, ou par tranche et entreprise ; rien n'est écrit dans `psp_devis` sans validation | [ ] Un même mail n'est importé qu'une fois |
+| TRX-06 | Commande ISIS | Informations à copier dans ISIS, numéro et date à enregistrer ; rappel si le plan de prévention ou l'amiante ne sont pas réglés, sans bloquer | [ ] Confirmée au prochain import |
 | TRX-05 | Demande groupée | Référence `S11-XXXXXX` par opération, date limite enregistrée, texte copié si le mail est trop long pour un lien | [ ] Relances selon la date limite |
 
 Limite : les commandes importées sans opération rattachée n'ont pas de suivi avant travaux.

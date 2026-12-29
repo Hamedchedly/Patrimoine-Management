@@ -1,6 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Link } from "@tanstack/react-router";
+import { cn } from "@/lib/utils";
+import { PANNEAU_LATERAL } from "@/components/commun/panneau";
 import {
   AlertTriangle,
   Building2,
@@ -320,7 +322,7 @@ export default function CommandeFicheDialog({
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="left-auto right-0 top-0 flex h-dvh max-h-dvh w-full max-w-3xl translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none p-0 sm:p-0 data-[state=open]:zoom-in-100 data-[state=open]:slide-in-from-right data-[state=closed]:zoom-out-100 data-[state=closed]:slide-out-to-right">
+      <DialogContent className={cn(PANNEAU_LATERAL, "max-w-3xl")}>
         <div className="border-b bg-muted/40 p-5 sm:p-6">
           <DialogHeader className="mb-4">
             <DialogTitle className="text-xl">Commande {commande?.numero_commande}</DialogTitle>

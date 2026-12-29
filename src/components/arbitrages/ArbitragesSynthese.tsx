@@ -1,3 +1,4 @@
+import { CarteChiffre } from "@/components/commun/Indicateurs";
 import PspSecteurBadge from "@/components/preparation-psp/PspSecteurBadge";
 import {
   Table,
@@ -46,8 +47,26 @@ export default function ArbitragesSynthese({
     : [];
   const sansDecision = lignes.filter((l) => l.choix === null).length;
 
+  const total = (cle: "budget" | "retenu" | "ecart") =>
+    synthese.reduce((n, s) => n + totalMontants(s[cle]), 0);
+  const ecart = total("ecart");
+
   return (
     <div className="space-y-6">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <CarteChiffre label="Budget sur 5 ans" valeur={money0(total("budget"))} />
+        <CarteChiffre label="Retenu après arbitrage" valeur={money0(total("retenu"))} />
+        <CarteChiffre
+          label="Écart au budget"
+          valeur={`${ecart > 0 ? "+" : ""}${money0(ecart)}`}
+          ton={ecart > 0 ? "danger" : "succes"}
+        />
+        <CarteChiffre
+          label="Opérations décidées"
+          valeur={`${lignes.length - sansDecision} sur ${lignes.length}`}
+          ton={sansDecision ? "alerte" : "succes"}
+        />
+      </div>
       <p className="text-sm">
         {CHOIX.map((c) => ({ c, n: lignes.filter((l) => l.choix === c).length }))
           .filter(({ n }) => n > 0)

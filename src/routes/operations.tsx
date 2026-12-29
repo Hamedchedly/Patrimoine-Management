@@ -19,6 +19,7 @@ export const Route = createFileRoute("/operations")({
       q: texte(s["q"]),
       cc: texte(s["cc"]),
       op: texte(s["op"]),
+      creer: s["creer"] === true || s["creer"] === "true" ? true : undefined,
     };
   },
   head: () => ({

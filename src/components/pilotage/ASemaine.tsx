@@ -1,40 +1,30 @@
 /** Accueil : ce qui attend une action, avec un lien direct vers l'écran qui la permet. */
-import { useMemo, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 
 import RelancesDialog from "@/components/pilotage/RelancesDialog";
 import { EtatChargement, EtatErreur } from "@/components/commun/Etats";
 import { Segments } from "@/components/commun/Segments";
-import { useLignesOperations } from "@/components/operations/useLignesOperations";
+import { useSemaine } from "@/components/pilotage/useSemaine";
 import { Button } from "@/components/ui/button";
 import { exerciceCourant } from "@/lib/dates";
 import { money0 } from "@/lib/formats";
 import type { LigneOperation } from "@/lib/kanban/lignes";
-import { relancesParEntreprise } from "@/lib/pilotage/relances";
-import { aFaire } from "@/lib/pilotage/semaine";
 import type { RechercheOperations } from "@/components/operations/OperationsPage";
 
 const APERCU = 4;
 
-export default function ASemaine() {
-  const [choix, setChoix] = useState<number | undefined>(undefined);
-  const { exercice, ops, registre, preparation, operations, toutes, planningParOp, alertes } =
-    useLignesOperations(choix);
+export default function ASemaine({
+  choix,
+  setChoix,
+}: {
+  choix: number | undefined;
+  setChoix: (exercice: number) => void;
+}) {
+  const { exercice, ops, registre, preparation, relances, semaine, nbRelances } = useSemaine(choix);
   const queryClient = useQueryClient();
   const [relancer, setRelancer] = useState(false);
-
-  const relances = useMemo(() => relancesParEntreprise(operations, new Date()), [operations]);
-  const semaine = useMemo(() => {
-    const aujourdhui = new Date().toLocaleDateString("sv", { timeZone: "Europe/Paris" });
-    const finImport = new Map(operations.map((o) => [o.identite.id, o.execution.date_fin]));
-    return aFaire(
-      toutes,
-      alertes,
-      (cle) => planningParOp.get(cle)?.fin_prevue ?? finImport.get(cle) ?? null,
-      aujourdhui,
-    );
-  }, [toutes, alertes, planningParOp, operations]);
 
   const erreur = ops.error ?? registre.error;
   if (erreur)
@@ -49,7 +39,6 @@ export default function ASemaine() {
     return <EtatChargement libelle="Recherche des actions à mener…" lignes={3} />;
 
   const courant = exerciceCourant();
-  const nbRelances = relances.reduce((n, r) => n + r.demandes.length, 0);
   const devisRecus = preparation.data?.devisRecus ?? [];
   const nom = (l: LigneOperation) => `${l.tranche} · ${l.nature ?? "Sans description"}`;
 

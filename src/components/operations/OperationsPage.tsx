@@ -97,6 +97,8 @@ export type RechercheOperations = {
   cc?: string | undefined;
   /** Opération dont la fiche est ouverte. */
   op?: string | undefined;
+  /** Arrivée depuis le bouton « Créer » : ouvre la nouvelle demande. */
+  creer?: boolean | undefined;
 };
 
 const TOUS = "__tous__";
@@ -209,6 +211,11 @@ export default function OperationsPage({
   const [selection, setSelection] = useState<Set<string> | null>(null);
   const [devisGroupes, setDevisGroupes] = useState(false);
   const [demande, setDemande] = useState(false);
+  useEffect(() => {
+    if (!recherche.creer) return;
+    setDemande(true);
+    surRecherche({ creer: undefined });
+  }, [recherche.creer, surRecherche]);
 
   // Adresse exacte du logement quand l'opération cite un ER (mails de demande de devis).
   const refsEr = useMemo(() => {

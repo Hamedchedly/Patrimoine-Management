@@ -83,7 +83,7 @@
 
 | ID | Fonctionnalité | Règles / comportement | À vérifier |
 | --- | --- | --- | --- |
-| NAV-01 | Menu latéral permanent (tiroir sur mobile) et barre du haut | Accueil · Adresses · Programmation (Préparation PSP, Arbitrages) · Opérations (compteur à rapprocher) · Budget · Fournisseurs · Imports et données ; en bas : Paramètres, Modèles de mail, signalements. Barre du haut : fil d'Ariane, date des données, recherche (Ctrl+K) | [ ] Lien actif surligné · [ ] Le tiroir se ferme au clic |
+| NAV-01 | Menu latéral permanent (tiroir sur mobile) et barre du haut | Accueil · Adresses · Programmation (Préparation PSP, Arbitrages) · Opérations (compteur à rapprocher) · Budget · Fournisseurs · Imports et données ; en bas : Paramètres, Modèles de mail, signalements. Barre du haut : fil d'Ariane, date des données, notifications (relances, devis reçus, urgences avant travaux, commandes à passer, retards), « Créer » (demande de travaux, demande de devis, programmation PSP, import du suivi), recherche (Ctrl+K) | [ ] Lien actif surligné · [ ] Le tiroir se ferme au clic |
 | NAV-02 | Groupes du menu | « Programmation » et « Imports et données » se déplient ; le groupe de la page ouverte reste déplié | [ ] Chaque entrée ouvre la bonne page |
 | NAV-03 | Menu « Admin » — section Import | Import Patrimoine (ISIS), Import Suivi budgétaire annuel, Import Historique CMD | [ ] Liens fonctionnels |
 | NAV-04 | Admin › Paramètres | Ouvre `ParametresDialog` : référentiel Chargés clientèle et Corps d'état | [ ] Dialogue s'ouvre / se ferme · [ ] Modifications persistées |
@@ -133,6 +133,8 @@
 | ACC-SEM | « À faire cette semaine » | Devis à relancer, points urgents avant travaux, commandes à passer sur ISIS, travaux en retard, factures en attente, devis reçus ; exercice courant ou suivant | [ ] Chaque carte mène à l'écran concerné |
 | ACC-REL | Relances groupées | Un mail par entreprise (modèle « Relance groupée »), brouillon à envoyer soi-même, puis « Marquer comme relancée » ; une entreprise relancée depuis moins de 7 jours n'est pas reproposée | [ ] — |
 
+**Vue d'ensemble** (sous « À faire cette semaine », même exercice) : programmation sur 5 ans par catégorie (GE, GT, CP), opérations par statut, prévu et engagé par corps d'état. Le prévu et l'engagé ne portent que sur les lignes programmées ; le hors programme est indiqué à part.
+
 ---
 
 ## 4. Adresses — base patrimoine (`/adresses`)
@@ -146,7 +148,7 @@ Paramètres d'URL : `q`, `ville`, `tranche`, `rue`, `adresse`, `cc`, `lot` (fich
 | ADR-03 | Filtre Chargé clientèle | « Tous », « Sans CC », ou un CC précis (CC dérivé de `tranches.sous_secteur` → référentiel) | [ ] « Sans CC » liste les tranches sans référentiel |
 | ADR-04 | « Afficher les garages » | Garages/boxes/parkings masqués par défaut (code `ER.G…` ou type PAR/GAR/BOX/MOT) | [ ] Règle appliquée partout de la même façon (attention : PSP n'utilise que GAR/BOX) |
 | ADR-05 | Étiquette de tranche (V8.18) | VEFA, RACHAT, USUFRUIT, BAIL À CONSTRUIRE… ou saisie libre ; ajouter/modifier/effacer | [ ] Persistance · [ ] Affichage partout où la tranche apparaît |
-| ADR-06 | Fiche logement (lot) | Adresse, ville, bâtiment, étage/porte, type de lot, surface, DPE, locataire actuel (nom, téléphone, e-mail, date d'entrée), occupants enregistrés | [ ] **Données personnelles** affichées sans contrôle d'accès · [ ] « Aucun locataire actuel » correct |
+| ADR-06 | Fiche logement (lot), en panneau latéral | Adresse, ville, bâtiment, étage/porte, type de lot, surface, DPE, locataire actuel (nom, téléphone, e-mail, date d'entrée), occupants enregistrés | [ ] **Données personnelles** affichées sans contrôle d'accès · [ ] « Aucun locataire actuel » correct |
 | ADR-07 | Travaux contextuels | « Voir les travaux » de la ville / tranche / adresse / lot : fournisseur, date commande, catégorie, corps d'état, nature, COMN_NUM | [ ] Rattachement lot ↔ commande (cf. RAT-01) · [ ] États chargement / erreur / vide |
 | ADR-08 | Ouverture fiche commande en overlay | `CommandeFicheDialog` sans quitter la page (cf. DSH-12) | [ ] — |
 | ADR-09 | Retour contextuel « ← Fiche fournisseur » | Si arrivé depuis une fiche fournisseur (`retour`) | [ ] Retour au bon fournisseur |
@@ -167,6 +169,8 @@ Paramètres d'URL : `q`, `ville`, `tranche`, `rue`, `adresse`, `cc`, `lot` (fich
 | FRN-04 | Favoris | Stockés dans le `localStorage` du navigateur (pas de compte utilisateur) | [ ] Perte des favoris en changeant de poste — comportement attendu ? |
 | FRN-05 | Ajouter un fournisseur | Nom* obligatoire, identifiants sources (Suivi annuel ex. 12562 / Historique CMD FRAN_NUM ex. 218021), adresse, CP, ville, pays, site web, notes, 2 responsables (nom, fonction, email, téléphone) | [ ] « Le nom est obligatoire » · [ ] Un alias ne peut être rattaché qu'à une fiche |
 | FRN-06 | Créer la fiche depuis une Ref ISIS | Pour un identifiant sans fiche : crée la fiche, « renseignez le nom réel » ; signale « Fiche à compléter : email manquant » | [ ] Pas de fiches orphelines en double |
+
+En tête de liste : entreprises affichées, commandes, montant commandé et montant moyen sur la période choisie. Sur mobile, les filtres secondaires sont repliés.
 
 ### 5.2 Fiche fournisseur (`/fournisseurs/$fournisseurId`, paramètres `cmd`, `annee`)
 
@@ -218,7 +222,7 @@ Paramètres d'URL : `commande` (fiche ouverte), `de`, `a` (bornes d'années). Re
 | SUI-01 | Onglets « Suivi annuel {année} » et « PSP {année+1} » | KPI du haut dynamiques selon l'onglet : barres Engagé/Reste, Travaux En cours/Terminées/Autres, Devis Sans/Demande faite/Reçus | [ ] Années non codées en dur (`lib/dates.ts › exerciceCourant`, heure de Paris) |
 | SUI-02 | Tableau des demandes de devis (`TableauDemandesDevis`) | Colonnes : adresse, ville, opération, catégorie · corps d'état, budget prévu, avancement devis ; tri ; filtres recherche / origine (PSP, hors PSP) / étape (consultation, commande, travaux en cours, terminés, à rapprocher) ; mention « Hors programme » | [ ] Filtres purs, sans écriture |
 | SUI-03 | Envoi groupé de demandes de devis | Sélection multiple → entreprises suggérées (1ʳᵉ opération) → ajout d'autres entreprises → mail (sujet, corps, modèle réinitialisable) → Copier / Ouvrir dans ma messagerie (`mailto:`) → « Demande groupée envoyée ? Oui, marquer comme envoyée » | [ ] **Aucun envoi réel** : l'app ne fait qu'ouvrir le client mail · [ ] Enregistrement uniquement après confirmation · [ ] Longueur max d'URL `mailto:` |
-| SUI-04 | Fiche opération (`SuiviOperationFiche`) | Identité, origine, sous-secteur, adresse, corps d'état, nature, périmètre, programmation (répartition par année, estimation), budget / reste estimatif, commandé / engagé / payé / solde (lecture seule depuis commandes liées) | [ ] Programmation jamais confondue avec un montant de commande |
+| SUI-04 | Fiche opération (`SuiviOperationFiche`), en panneau latéral : montants clés, avancement, onglets Aperçu / Devis / Travaux et commandes / Suivi et historique | Identité, origine, sous-secteur, adresse, corps d'état, nature, périmètre, programmation (répartition par année, estimation), budget / reste estimatif, commandé / engagé / payé / solde (lecture seule depuis commandes liées) | [ ] Programmation jamais confondue avec un montant de commande |
 | SUI-05 | Consultation & devis | Devis par entreprise, « Aucun devis retenu (la décision reste à l'utilisateur) », relance nécessaire → « Préparer une relance » (mail) | [ ] Délai de relance = date d'envoi + délai du modèle |
 | SUI-06 | États | État réel/système (dérivé des commandes : payé/engagé), état importé, consultation, **statut de pilotage manuel** (ne remplace pas l'état réel) | [ ] Distinction claire des trois états |
 | SUI-07 | Correspondances commandes | Propositions de rapprochement avec « Pourquoi cette correspondance ? », Rattacher / Retirer (confirmation) ; seul un lien `psp_command_links` est créé, la commande importée reste intacte | [ ] Réversibilité · [ ] **Texte mal encodé (mojibake « Ã© »)** dans `PspCorrespondancesSection.tsx` |
@@ -286,6 +290,8 @@ Une année peut être figée seule (`annees_figees`, triggers en base) : ses mon
 | ARB-03 | Décision par opération | Valider, ajuster, garder la fournie, retirer, hors périmètre, à clarifier ; montants retenus toujours calculés ; chaque décision est ajoutée au journal | [ ] Accès non restreint (cf. §14) |
 | ARB-04 | Écarts avec la PSP | Comparaison avec le brouillon (`psp_lignes`), puis « Reporter dans la PSP » après aperçu : montants, intitulés, opérations absentes, budgets annuels ; une opération écartée est remise à zéro, jamais supprimée ; aucune correspondance ambiguë retenue | [ ] Rapprochements « à vérifier » |
 
+La synthèse des arbitrages s'ouvre sur quatre chiffres : budget sur 5 ans, retenu, écart, opérations décidées.
+
 ---
 
 ## 9. Vue Kanban (`/operations?vue=kanban`)
@@ -327,6 +333,8 @@ Une année peut être figée seule (`annees_figees`, triggers en base) : ses mon
 ---
 
 ## 11. Imports
+
+Les trois imports partagent la même zone de dépôt (`components/imports/ZoneImport.tsx`) : étapes annoncées, choix du fichier ou glisser-déposer.
 
 ### 11.1 Import Patrimoine — ISIS (`/import`)
 

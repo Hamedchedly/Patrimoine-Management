@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { ArrowDown, ArrowUp, Plus, Search, Star, X } from "lucide-react";
@@ -7,7 +7,7 @@ import * as SliderPrimitive from "@radix-ui/react-slider";
 import { toast } from "sonner";
 
 import PageHeader, { LARGEUR_PAGE } from "@/components/PageHeader";
-import { EtatVide } from "@/components/commun/Etats";
+import { EtatChargement, EtatErreur, EtatVide } from "@/components/commun/Etats";
 import { Segments } from "@/components/commun/Segments";
 import { cn } from "@/lib/utils";
 import NiveauBadge from "@/components/NiveauBadge";
@@ -282,7 +282,13 @@ function FournisseursPage() {
     disponibles: favorisDisponibles,
   } = useFavorisLocal();
 
-  const { data } = useQuery({
+  const filtresActifs = Boolean(
+    query || corpsEtats.length || famille || anneeDe || anneeFin || profil || activite,
+  );
+
+  const { data, isPending, error, refetch } = useQuery({
+    // Garde la liste affichée pendant la frappe ou un changement de filtre.
+    placeholderData: keepPreviousData,
     queryKey: ["fournisseurs", query, corpsEtats, famille, anneeDe, anneeFin, profil, activite],
     queryFn: () =>
       fetchList({
@@ -432,7 +438,7 @@ function FournisseursPage() {
           <FournisseursParLot />
         ) : (
           <>
-            {lignes.length === 0 && data ? (
+            {lignes.length === 0 && data && !filtresActifs ? (
               <EtatVide
                 titre="Aucun fournisseur pour l'instant"
                 texte="Importez le suivi budgétaire pour les créer automatiquement, ou ajoutez une entreprise à la main."
@@ -582,233 +588,239 @@ function FournisseursPage() {
               </CardContent>
             </Card>
 
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">
-                  {triees.length} entreprise{triees.length > 1 ? "s" : ""}
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="p-0">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead className="w-10">★</TableHead>
-                      <TableHead
-                        className="cursor-pointer select-none"
-                        onClick={() => sortClick("ref_isis")}
-                      >
-                        Ref ISIS {sortIndicator("ref_isis")}
-                      </TableHead>
-                      <TableHead
-                        className="cursor-pointer select-none"
-                        onClick={() => sortClick("nom")}
-                      >
-                        Entreprise {sortIndicator("nom")}
-                      </TableHead>
-                      <TableHead
-                        className="cursor-pointer select-none"
-                        onClick={() => sortClick("activites")}
-                      >
-                        Activités principales {sortIndicator("activites")}
-                      </TableHead>
-                      <TableHead
-                        className="cursor-pointer select-none"
-                        onClick={() => sortClick("famille")}
-                      >
-                        Famille {sortIndicator("famille")}
-                      </TableHead>
-                      <TableHead
-                        className="cursor-pointer select-none"
-                        onClick={() => sortClick("derniere_commande_date")}
-                      >
-                        Dernière commande {sortIndicator("derniere_commande_date")}
-                      </TableHead>
-                      <TableHead
-                        className="cursor-pointer select-none text-right"
-                        onClick={() => sortClick("commandes_annee")}
-                      >
-                        Commandes {sortIndicator("commandes_annee")}
-                      </TableHead>
-                      <TableHead
-                        className="cursor-pointer select-none text-right"
-                        onClick={() => sortClick("montant_annee")}
-                      >
-                        Montant {sortIndicator("montant_annee")}
-                      </TableHead>
-                      <TableHead
-                        className="cursor-pointer select-none text-right"
-                        onClick={() => sortClick("evolution_montant")}
-                      >
-                        Évolution {sortIndicator("evolution_montant")}
-                      </TableHead>
-                      <TableHead
-                        className="cursor-pointer select-none text-right"
-                        onClick={marcheClick}
-                      >
-                        {marche.sort
-                          ? marche.mode === "principaux"
-                            ? "Part de marché — principaux"
-                            : "Part de marché — tous"
-                          : "Part de marché"}{" "}
-                        {marche.sort ? (
-                          marche.sort === "desc" ? (
-                            <ArrowDown className="ml-1 inline size-3.5" />
-                          ) : (
-                            <ArrowUp className="ml-1 inline size-3.5" />
-                          )
-                        ) : null}
-                      </TableHead>
-                      <TableHead
-                        className="cursor-pointer select-none text-right"
-                        onClick={() => sortClick("nb_corps_etat")}
-                      >
-                        Nb corps d'état {sortIndicator("nb_corps_etat")}
-                      </TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {triees.length === 0 ? (
+            {error ? (
+              <EtatErreur erreur={error} surReessayer={() => void refetch()} />
+            ) : isPending ? (
+              <EtatChargement libelle="Chargement des fournisseurs…" />
+            ) : (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-base">
+                    {triees.length} entreprise{triees.length > 1 ? "s" : ""}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="p-0">
+                  <Table>
+                    <TableHeader>
                       <TableRow>
-                        <TableCell
-                          colSpan={11}
-                          className="py-6 text-center text-sm text-muted-foreground"
+                        <TableHead className="w-10">★</TableHead>
+                        <TableHead
+                          className="cursor-pointer select-none"
+                          onClick={() => sortClick("ref_isis")}
                         >
-                          Aucun fournisseur ne correspond aux critères.
-                        </TableCell>
-                      </TableRow>
-                    ) : (
-                      triees.map((l) => (
-                        <TableRow key={l.id ?? `ref:${l.ref_isis ?? l.identifiants[0] ?? "?"}`}>
-                          <TableCell>
-                            {favorisDisponibles && l.id ? (
-                              <button
-                                onClick={() => onToggleFavori(l)}
-                                title={
-                                  estFavori(l.id) ? "Retirer des favoris" : "Ajouter aux favoris"
-                                }
-                                className="text-warning hover:scale-110"
-                              >
-                                <Star
-                                  className={`size-4 ${estFavori(l.id) ? "fill-current" : ""}`}
-                                />
-                              </button>
+                          Ref ISIS {sortIndicator("ref_isis")}
+                        </TableHead>
+                        <TableHead
+                          className="cursor-pointer select-none"
+                          onClick={() => sortClick("nom")}
+                        >
+                          Entreprise {sortIndicator("nom")}
+                        </TableHead>
+                        <TableHead
+                          className="cursor-pointer select-none"
+                          onClick={() => sortClick("activites")}
+                        >
+                          Activités principales {sortIndicator("activites")}
+                        </TableHead>
+                        <TableHead
+                          className="cursor-pointer select-none"
+                          onClick={() => sortClick("famille")}
+                        >
+                          Famille {sortIndicator("famille")}
+                        </TableHead>
+                        <TableHead
+                          className="cursor-pointer select-none"
+                          onClick={() => sortClick("derniere_commande_date")}
+                        >
+                          Dernière commande {sortIndicator("derniere_commande_date")}
+                        </TableHead>
+                        <TableHead
+                          className="cursor-pointer select-none text-right"
+                          onClick={() => sortClick("commandes_annee")}
+                        >
+                          Commandes {sortIndicator("commandes_annee")}
+                        </TableHead>
+                        <TableHead
+                          className="cursor-pointer select-none text-right"
+                          onClick={() => sortClick("montant_annee")}
+                        >
+                          Montant {sortIndicator("montant_annee")}
+                        </TableHead>
+                        <TableHead
+                          className="cursor-pointer select-none text-right"
+                          onClick={() => sortClick("evolution_montant")}
+                        >
+                          Évolution {sortIndicator("evolution_montant")}
+                        </TableHead>
+                        <TableHead
+                          className="cursor-pointer select-none text-right"
+                          onClick={marcheClick}
+                        >
+                          {marche.sort
+                            ? marche.mode === "principaux"
+                              ? "Part de marché — principaux"
+                              : "Part de marché — tous"
+                            : "Part de marché"}{" "}
+                          {marche.sort ? (
+                            marche.sort === "desc" ? (
+                              <ArrowDown className="ml-1 inline size-3.5" />
                             ) : (
-                              <span className="text-muted-foreground">
-                                <Star className="size-4" />
-                              </span>
-                            )}
+                              <ArrowUp className="ml-1 inline size-3.5" />
+                            )
+                          ) : null}
+                        </TableHead>
+                        <TableHead
+                          className="cursor-pointer select-none text-right"
+                          onClick={() => sortClick("nb_corps_etat")}
+                        >
+                          Nb corps d'état {sortIndicator("nb_corps_etat")}
+                        </TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {triees.length === 0 ? (
+                        <TableRow>
+                          <TableCell
+                            colSpan={11}
+                            className="py-6 text-center text-sm text-muted-foreground"
+                          >
+                            Aucun fournisseur ne correspond aux critères.
                           </TableCell>
-                          <TableCell className="whitespace-nowrap">
-                            {l.ref_isis ? (
-                              l.id ? (
+                        </TableRow>
+                      ) : (
+                        triees.map((l) => (
+                          <TableRow key={l.id ?? `ref:${l.ref_isis ?? l.identifiants[0] ?? "?"}`}>
+                            <TableCell>
+                              {favorisDisponibles && l.id ? (
+                                <button
+                                  onClick={() => onToggleFavori(l)}
+                                  title={
+                                    estFavori(l.id) ? "Retirer des favoris" : "Ajouter aux favoris"
+                                  }
+                                  className="text-warning hover:scale-110"
+                                >
+                                  <Star
+                                    className={`size-4 ${estFavori(l.id) ? "fill-current" : ""}`}
+                                  />
+                                </button>
+                              ) : (
+                                <span className="text-muted-foreground">
+                                  <Star className="size-4" />
+                                </span>
+                              )}
+                            </TableCell>
+                            <TableCell className="whitespace-nowrap">
+                              {l.ref_isis ? (
+                                l.id ? (
+                                  <Link
+                                    to="/fournisseurs/$fournisseurId"
+                                    params={{ fournisseurId: l.id }}
+                                    search={{ cmd: undefined, annee: undefined }}
+                                    className="font-mono text-sm font-semibold text-primary hover:underline"
+                                  >
+                                    {l.ref_isis}
+                                  </Link>
+                                ) : (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="h-6 gap-1 px-1.5 font-mono text-xs"
+                                    onClick={() => renseignerRef(l.ref_isis as string)}
+                                    title="Créer la fiche fournisseur depuis cette Ref ISIS"
+                                  >
+                                    {l.ref_isis} <Plus className="size-3" />
+                                  </Button>
+                                )
+                              ) : (
+                                "—"
+                              )}
+                            </TableCell>
+                            <TableCell>
+                              {l.id ? (
                                 <Link
                                   to="/fournisseurs/$fournisseurId"
                                   params={{ fournisseurId: l.id }}
                                   search={{ cmd: undefined, annee: undefined }}
-                                  className="font-mono text-sm font-semibold text-primary hover:underline"
+                                  className="font-medium text-primary hover:underline"
                                 >
-                                  {l.ref_isis}
+                                  {libelleEntreprise(l.nom)}
                                 </Link>
                               ) : (
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  className="h-6 gap-1 px-1.5 font-mono text-xs"
-                                  onClick={() => renseignerRef(l.ref_isis as string)}
-                                  title="Créer la fiche fournisseur depuis cette Ref ISIS"
-                                >
-                                  {l.ref_isis} <Plus className="size-3" />
-                                </Button>
-                              )
-                            ) : (
-                              "—"
-                            )}
-                          </TableCell>
-                          <TableCell>
-                            {l.id ? (
-                              <Link
-                                to="/fournisseurs/$fournisseurId"
-                                params={{ fournisseurId: l.id }}
-                                search={{ cmd: undefined, annee: undefined }}
-                                className="font-medium text-primary hover:underline"
-                              >
-                                {libelleEntreprise(l.nom)}
-                              </Link>
-                            ) : (
-                              <span className="italic text-muted-foreground">
-                                Entreprise non renseignée
-                              </span>
-                            )}
-                            {/* V8.16p — pastille jaune « à compléter » (nom ou email manquant) */}
-                            {l.a_completer &&
-                              (l.id ? (
-                                <Link
-                                  to="/fournisseurs/$fournisseurId"
-                                  params={{ fournisseurId: l.id }}
-                                  search={{ cmd: undefined, annee: undefined }}
-                                  className="ml-1.5 inline-block size-2.5 rounded-full bg-warning align-middle"
-                                  title="Fiche à compléter : email fournisseur manquant"
-                                />
-                              ) : (
-                                <button
-                                  type="button"
-                                  onClick={() => l.ref_isis && renseignerRef(l.ref_isis)}
-                                  className="ml-1.5 inline-block size-2.5 rounded-full bg-warning align-middle"
-                                  title="Créer la fiche fournisseur (nom/email manquants)"
-                                />
-                              ))}
-                            <div className="text-xs text-muted-foreground">
-                              {(l.identifiants ?? []).join(", ") || "aucun identifiant"}
-                            </div>
-                          </TableCell>
-                          <TableCell>{ActivitesPrincipalesCell({ ligne: l })}</TableCell>
-                          <TableCell>
-                            <FamilleCell famille={l.famille} />
-                          </TableCell>
-                          <TableCell className="whitespace-nowrap">
-                            {l.derniere_commande_date ? (
-                              <span className="flex items-center gap-1">
-                                <span>{formatDateCommandeFr(l.derniere_commande_date)}</span>
-                                {l.derniere_commande_numero ? (
+                                <span className="italic text-muted-foreground">
+                                  Entreprise non renseignée
+                                </span>
+                              )}
+                              {/* V8.16p — pastille jaune « à compléter » (nom ou email manquant) */}
+                              {l.a_completer &&
+                                (l.id ? (
                                   <Link
-                                    to="/dashboard-travaux"
-                                    search={{
-                                      commande: l.derniere_commande_numero,
-                                      de: undefined,
-                                      a: undefined,
-                                    }}
-                                    className="font-semibold text-primary hover:underline"
-                                  >
-                                    #{l.derniere_commande_numero}
-                                  </Link>
-                                ) : null}
-                              </span>
-                            ) : (
-                              "—"
-                            )}
-                          </TableCell>
-                          <TableCell className="text-right">{l.commandes_annee}</TableCell>
-                          <TableCell className="text-right font-semibold">
-                            {money2(l.montant_annee)}
-                          </TableCell>
-                          <TableCell className="text-right">
-                            <EvoCell v={l.evolution_montant} />
-                          </TableCell>
-                          <TableCell className="text-right">
-                            {pct(
-                              marche.mode === "principaux"
-                                ? l.part_marche_annee_principaux
-                                : l.part_marche_annee,
-                            )}
-                          </TableCell>
-                          <TableCell className="text-right">{l.nb_corps_etat}</TableCell>
-                        </TableRow>
-                      ))
-                    )}
-                  </TableBody>
-                </Table>
-              </CardContent>
-            </Card>
+                                    to="/fournisseurs/$fournisseurId"
+                                    params={{ fournisseurId: l.id }}
+                                    search={{ cmd: undefined, annee: undefined }}
+                                    className="ml-1.5 inline-block size-2.5 rounded-full bg-warning align-middle"
+                                    title="Fiche à compléter : email fournisseur manquant"
+                                  />
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => l.ref_isis && renseignerRef(l.ref_isis)}
+                                    className="ml-1.5 inline-block size-2.5 rounded-full bg-warning align-middle"
+                                    title="Créer la fiche fournisseur (nom/email manquants)"
+                                  />
+                                ))}
+                              <div className="text-xs text-muted-foreground">
+                                {(l.identifiants ?? []).join(", ") || "aucun identifiant"}
+                              </div>
+                            </TableCell>
+                            <TableCell>{ActivitesPrincipalesCell({ ligne: l })}</TableCell>
+                            <TableCell>
+                              <FamilleCell famille={l.famille} />
+                            </TableCell>
+                            <TableCell className="whitespace-nowrap">
+                              {l.derniere_commande_date ? (
+                                <span className="flex items-center gap-1">
+                                  <span>{formatDateCommandeFr(l.derniere_commande_date)}</span>
+                                  {l.derniere_commande_numero ? (
+                                    <Link
+                                      to="/dashboard-travaux"
+                                      search={{
+                                        commande: l.derniere_commande_numero,
+                                        de: undefined,
+                                        a: undefined,
+                                      }}
+                                      className="font-semibold text-primary hover:underline"
+                                    >
+                                      #{l.derniere_commande_numero}
+                                    </Link>
+                                  ) : null}
+                                </span>
+                              ) : (
+                                "—"
+                              )}
+                            </TableCell>
+                            <TableCell className="text-right">{l.commandes_annee}</TableCell>
+                            <TableCell className="text-right font-semibold">
+                              {money2(l.montant_annee)}
+                            </TableCell>
+                            <TableCell className="text-right">
+                              <EvoCell v={l.evolution_montant} />
+                            </TableCell>
+                            <TableCell className="text-right">
+                              {pct(
+                                marche.mode === "principaux"
+                                  ? l.part_marche_annee_principaux
+                                  : l.part_marche_annee,
+                              )}
+                            </TableCell>
+                            <TableCell className="text-right">{l.nb_corps_etat}</TableCell>
+                          </TableRow>
+                        ))
+                      )}
+                    </TableBody>
+                  </Table>
+                </CardContent>
+              </Card>
+            )}
           </>
         )}
       </main>

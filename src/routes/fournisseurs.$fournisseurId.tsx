@@ -32,7 +32,7 @@ import {
 import { toast } from "sonner";
 
 import PageHeader, { LARGEUR_PAGE } from "@/components/PageHeader";
-import { EtatChargement, EtatVide } from "@/components/commun/Etats";
+import { EtatChargement, EtatErreur, EtatVide } from "@/components/commun/Etats";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -177,7 +177,7 @@ function FournisseurFiche() {
   // V8.16s — favoris locaux (localStorage, aucune authentification requise).
   const { estFavori, basculer: basculerFavori } = useFavorisLocal();
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["fournisseur", fournisseurId, annee],
     queryFn: () => fetchDetail({ data: { id: fournisseurId, annee: annee ?? undefined } }),
   });
@@ -514,6 +514,8 @@ function FournisseurFiche() {
       <main className={cn(LARGEUR_PAGE.large, "space-y-5 py-6")}>
         {isLoading ? (
           <EtatChargement />
+        ) : error ? (
+          <EtatErreur erreur={error} surReessayer={() => void refetch()} />
         ) : !fournisseur ? (
           <EtatVide
             titre="Fournisseur introuvable"

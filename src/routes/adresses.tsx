@@ -933,7 +933,7 @@ function FicheLogement({
   onOpenLocataire: () => void;
 }) {
   const fetchOccupants = useServerFn(getOccupants);
-  const { data: occupants } = useQuery({
+  const { data: occupants, error: erreurOccupants } = useQuery({
     queryKey: ["occupants", lot?.code_patrimoine],
     queryFn: () => fetchOccupants({ data: { lotCode: lot!.code_patrimoine } }),
     enabled: !!lot,
@@ -980,7 +980,9 @@ function FicheLogement({
                     ) : null}
                   </>
                 ) : (
-                  <p className="mt-1 text-sm text-muted-foreground">Aucun locataire actuel</p>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {messageOccupants(occupants, erreurOccupants, "Aucun locataire actuel")}
+                  </p>
                 )}
               </div>
 
@@ -1051,9 +1053,15 @@ function FicheLogement({
   );
 }
 
+/** Distingue « en cours de lecture » et « lecture impossible » de « vraiment vide ». */
+function messageOccupants(occupants: unknown, erreur: unknown, vide: string) {
+  if (erreur) return "Impossible de lire les occupants pour le moment.";
+  return occupants ? vide : "Chargement…";
+}
+
 function FicheLocataire({ lot, onClose }: { lot: LotItem | null; onClose: () => void }) {
   const fetchOccupants = useServerFn(getOccupants);
-  const { data: occupants } = useQuery({
+  const { data: occupants, error: erreurOccupants } = useQuery({
     queryKey: ["occupants", lot?.code_patrimoine],
     queryFn: () => fetchOccupants({ data: { lotCode: lot!.code_patrimoine } }),
     enabled: !!lot,
@@ -1073,7 +1081,9 @@ function FicheLocataire({ lot, onClose }: { lot: LotItem | null; onClose: () => 
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
                 <User className="size-4 text-primary" />
-                {locataireActuel ? nomCompletOccupant(locataireActuel) : "Aucun locataire actuel"}
+                {locataireActuel
+                  ? nomCompletOccupant(locataireActuel)
+                  : messageOccupants(occupants, erreurOccupants, "Aucun locataire actuel")}
               </DialogTitle>
               <DialogDescription>
                 Lot {lot.code_patrimoine} · Tranche {lot.tranche_code}
@@ -1107,7 +1117,9 @@ function FicheLocataire({ lot, onClose }: { lot: LotItem | null; onClose: () => 
             <div>
               <h3 className="mb-2 text-sm font-semibold">Occupants enregistrés</h3>
               {!occupants || occupants.length === 0 ? (
-                <p className="text-sm text-muted-foreground">Aucun occupant enregistré.</p>
+                <p className="text-sm text-muted-foreground">
+                  {messageOccupants(occupants, erreurOccupants, "Aucun occupant enregistré.")}
+                </p>
               ) : (
                 <ul className="divide-y rounded-lg border">
                   {occupants.map((o, i) => (

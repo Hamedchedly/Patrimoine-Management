@@ -13,14 +13,14 @@ export default function PspSecteurBadge({
   className?: string;
 }) {
   const styles: Record<PspCategorie, string> = {
-    GE: "bg-teal-50 text-teal-700 border-teal-200",
-    GT: "bg-blue-50 text-blue-700 border-blue-200",
-    CP: "bg-orange-50 text-orange-700 border-orange-200",
+    GE: "bg-success/10 text-success border-success/30",
+    GT: "bg-primary/10 text-primary border-primary/40",
+    CP: "bg-warning/15 text-warning-text border-warning/40",
   };
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded border px-1.5 py-0.5 font-mono text-[10px] font-bold leading-none",
+        "inline-flex items-center rounded border px-1.5 py-0.5 font-mono text-xs font-semibold leading-none",
         styles[categorie],
         className,
       )}

@@ -1,3 +1,5 @@
+import type { Database } from "@/integrations/supabase/types";
+import { nettoyerRecherche, toutLire } from "@/lib/lecture";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
@@ -146,27 +148,36 @@ export const getPatrimoine = createServerFn({ method: "GET" }).handler(async () 
     .order("code");
   if (tranches.error) throw new Error(tranches.error.message);
 
-  // PostgREST plafonne à 1000 lignes : on pagine jusqu'à récupérer tout le patrimoine.
-  const PAGE = 1000;
-  const lots: NonNullable<Awaited<ReturnType<typeof fetchLotsPage>>> = [];
-  async function fetchLotsPage(from: number) {
-    const { data, error } = await supabaseAdmin
-      .from("lots")
-      .select(
-        "code_patrimoine, tranche_code, type_lot, batiment, etage, porte, surface_utile, dpe, ville, code_postal, adresse, locataire_nom, locataire_telephone, locataire_email, date_entree, date_achevement_travaux",
-      )
-      .eq("actif", true)
-      .order("code_patrimoine")
-      .range(from, from + PAGE - 1);
-    if (error) throw new Error(error.message);
-    return data ?? [];
-  }
-
-  for (let from = 0; ; from += PAGE) {
-    const page = await fetchLotsPage(from);
-    lots.push(...page);
-    if (page.length < PAGE) break;
-  }
+  const resLots = await toutLire(
+    () =>
+      supabaseAdmin
+        .from("lots")
+        .select(
+          "code_patrimoine, tranche_code, type_lot, batiment, etage, porte, surface_utile, dpe, ville, code_postal, adresse, locataire_nom, locataire_telephone, locataire_email, date_entree, date_achevement_travaux",
+        )
+        .eq("actif", true),
+    "code_patrimoine",
+  );
+  if (resLots.error) throw new Error(resLots.error.message);
+  const lots = (resLots.data ?? []) as Pick<
+    Database["public"]["Tables"]["lots"]["Row"],
+    | "code_patrimoine"
+    | "tranche_code"
+    | "type_lot"
+    | "batiment"
+    | "etage"
+    | "porte"
+    | "surface_utile"
+    | "dpe"
+    | "ville"
+    | "code_postal"
+    | "adresse"
+    | "locataire_nom"
+    | "locataire_telephone"
+    | "locataire_email"
+    | "date_entree"
+    | "date_achevement_travaux"
+  >[];
 
   return { tranches: tranches.data ?? [], lots };
 });
@@ -220,33 +231,22 @@ export const getAdresses = createServerFn({ method: "POST" })
   .validator((d: unknown) => searchAdressesSchema.parse(d))
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase-ext/client.server");
-    let query = supabaseAdmin.from("lots").select("*").eq("actif", true);
-
-    if (data.q) {
-      query = query.or(
-        `code_patrimoine.ilike.%${data.q}%,adresse.ilike.%${data.q}%,locataire_nom.ilike.%${data.q}%`,
-      );
-    }
-    if (data.ville) query = query.eq("ville", data.ville);
-    if (data.tranche) query = query.eq("tranche_code", data.tranche);
-    if (data.rue) query = query.ilike("adresse", `%${data.rue}%`);
-    if (data.adresse) query = query.eq("adresse", data.adresse);
-
-    // PostgREST plafonne chaque requête à 1000 lignes : on pagine par blocs.
-    const results: LotItem[] = [];
-    const PAGE = 1000;
-    let from = 0;
-    for (;;) {
-      const { data: rows, error } = await query
-        .order("code_patrimoine")
-        .range(from, from + PAGE - 1);
-      if (error) throw new Error(error.message);
-      if (!rows?.length) break;
-      results.push(...(rows as LotItem[]));
-      if (rows.length < PAGE) break;
-      from += PAGE;
-    }
-    return results;
+    const q = nettoyerRecherche(data.q ?? "");
+    const { data: rows, error } = await toutLire(() => {
+      let query = supabaseAdmin.from("lots").select("*").eq("actif", true);
+      if (q) {
+        query = query.or(
+          `code_patrimoine.ilike.%${q}%,adresse.ilike.%${q}%,locataire_nom.ilike.%${q}%`,
+        );
+      }
+      if (data.ville) query = query.eq("ville", data.ville);
+      if (data.tranche) query = query.eq("tranche_code", data.tranche);
+      if (data.rue) query = query.ilike("adresse", `%${data.rue}%`);
+      if (data.adresse) query = query.eq("adresse", data.adresse);
+      return query;
+    }, "code_patrimoine");
+    if (error) throw new Error(error.message);
+    return (rows ?? []) as LotItem[];
   });
 
 /**

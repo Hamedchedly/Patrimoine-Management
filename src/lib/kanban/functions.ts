@@ -228,7 +228,7 @@ function resoudreCommandeImportee(
 
 // ── V8.28 — « DÉCLARER TERMINÉE » (fin de travaux signalée, à confirmer à l'import) ───────
 
-/** Bucket Storage public des pièces jointes (créé automatiquement par le serveur). */
+/** Bucket Storage PRIVÉ des pièces jointes (créé par le serveur, lu par lien signé). */
 export const BUCKET_CLOTURES = "kanban-clotures";
 
 export type FichierCloture = {
@@ -275,7 +275,7 @@ export const getKanbanClotures = createServerFn({ method: "POST" })
 async function garantirBucketClotures() {
   const { supabaseAdmin } = await import("@/integrations/supabase-ext/client.server");
   const st = (supabaseAdmin as any).storage;
-  const { error } = await st.createBucket(BUCKET_CLOTURES, { public: true });
+  const { error } = await st.createBucket(BUCKET_CLOTURES, { public: false });
   if (error && !/already exists/i.test(error.message ?? "")) {
     throw new Error(`Création du stockage des clôtures : ${error.message}`);
   }
@@ -450,11 +450,15 @@ export const supprimerFichierCloture = createServerFn({ method: "POST" })
     return { ...(row as any), fichiers } as ClotureKanban;
   });
 
-/** URL publique d'une pièce jointe (bucket public « kanban-clotures »). */
-const urlFichierSchema = z.object({ chemin: z.string().min(1) });
+/** Lien temporaire (5 minutes) vers une pièce jointe : fonctionne bucket public ou privé. */
+const urlFichierSchema = z.object({ chemin: z.string().min(1).startsWith("clotures/") });
 export const getUrlFichierCloture = createServerFn({ method: "POST" })
   .validator((d: unknown) => urlFichierSchema.parse(d))
   .handler(async ({ data }) => {
-    const base = process.env["EXT_SUPABASE_URL"] ?? "";
-    return `${base}/storage/v1/object/public/${BUCKET_CLOTURES}/${encodeURI(data.chemin)}`;
+    const { supabaseAdmin } = await import("@/integrations/supabase-ext/client.server");
+    const { data: lien, error } = await supabaseAdmin.storage
+      .from(BUCKET_CLOTURES)
+      .createSignedUrl(data.chemin, 300);
+    if (error || !lien) throw new Error(`Ouverture du fichier : ${error?.message ?? "refusée"}`);
+    return lien.signedUrl;
   });

@@ -142,7 +142,7 @@ export function ReferentielChargesClienteleBody({
   return (
     <div className="space-y-2">
       {manquants.length > 0 ? (
-        <p className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-[10px] font-bold leading-tight text-amber-800">
+        <p className="rounded-lg border border-warning/40 bg-warning/15 p-2 text-xs font-semibold leading-tight text-warning-text">
           Sous-secteur(s) du patrimoine sans chargé clientèle renseigné : {manquants.join(", ")}.
           Ajoutez-les ci-dessous.
         </p>
@@ -152,18 +152,10 @@ export function ReferentielChargesClienteleBody({
         <Table>
           <TableHeader>
             <TableRow className="bg-muted/50">
-              <TableHead className="w-20 text-[10px] font-black uppercase tracking-widest">
-                Sous-secteur
-              </TableHead>
-              <TableHead className="text-[10px] font-black uppercase tracking-widest">
-                CC (nom)
-              </TableHead>
-              <TableHead className="text-[10px] font-black uppercase tracking-widest">
-                ID CC
-              </TableHead>
-              <TableHead className="w-52 text-[10px] font-black uppercase tracking-widest">
-                Actions
-              </TableHead>
+              <TableHead className="w-20 text-xs font-semibold">Sous-secteur</TableHead>
+              <TableHead className="text-xs font-semibold">CC (nom)</TableHead>
+              <TableHead className="text-xs font-semibold">ID CC</TableHead>
+              <TableHead className="w-52 text-xs font-semibold">Actions</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -184,7 +176,7 @@ export function ReferentielChargesClienteleBody({
             {edition ? (
               <TableRow className="bg-primary/5">
                 <TableCell
-                  className="font-mono text-xs font-bold"
+                  className="font-mono text-xs font-semibold"
                   title="Code sous-secteur (fichier ISIS) — non modifiable"
                 >
                   {edition.sousSecteur}
@@ -205,12 +197,12 @@ export function ReferentielChargesClienteleBody({
                     }
                     placeholder="CMICHEL"
                     title="ID = 1ʳᵉ lettre du prénom + nom de famille (ex. CMICHEL)"
-                    className="h-7 text-xs uppercase"
+                    className="h-7 text-xs"
                   />
                 </TableCell>
                 <TableCell>
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <label className="flex cursor-pointer items-center gap-1 text-[10px] font-bold text-muted-foreground">
+                    <label className="flex cursor-pointer items-center gap-1 text-xs font-semibold text-muted-foreground">
                       <input
                         type="checkbox"
                         checked={edition.actif}
@@ -221,7 +213,7 @@ export function ReferentielChargesClienteleBody({
                     </label>
                     <Button
                       size="sm"
-                      className="h-7 text-[10px]"
+                      className="h-7 text-xs"
                       disabled={saving}
                       onClick={() => void enregistrer()}
                     >
@@ -242,11 +234,13 @@ export function ReferentielChargesClienteleBody({
             {!charge &&
               lignes.map((l) => (
                 <TableRow key={l.sous_secteur}>
-                  <TableCell className="font-mono text-xs font-bold">{l.sous_secteur}</TableCell>
+                  <TableCell className="font-mono text-xs font-semibold">
+                    {l.sous_secteur}
+                  </TableCell>
                   <TableCell className="text-xs font-semibold">
                     {l.charge_clientele || "—"}
                   </TableCell>
-                  <TableCell className="font-mono text-xs font-bold uppercase">
+                  <TableCell className="font-mono text-xs font-semibold">
                     {l.identifiant_personnel ?? "—"}
                   </TableCell>
                   <TableCell>
@@ -254,7 +248,7 @@ export function ReferentielChargesClienteleBody({
                       <Button
                         variant="outline"
                         size="sm"
-                        className="h-7 text-[10px]"
+                        className="h-7 text-xs"
                         onClick={() =>
                           setEdition({
                             sousSecteur: l.sous_secteur,
@@ -269,7 +263,7 @@ export function ReferentielChargesClienteleBody({
                       <Button
                         variant="ghost"
                         size="sm"
-                        className="h-7 text-[10px]"
+                        className="h-7 text-xs"
                         disabled={saving}
                         onClick={() => void basculerActif(l)}
                       >
@@ -283,15 +277,15 @@ export function ReferentielChargesClienteleBody({
                 avec action « Ajouter un CC » (pré-remplit le sous-secteur). */}
             {!charge &&
               manquants.map((ss) => (
-                <TableRow key={`sans-cc:${ss}`} className="bg-amber-50/50">
-                  <TableCell className="font-mono text-xs font-bold">{ss}</TableCell>
+                <TableRow key={`sans-cc:${ss}`} className="bg-warning/10">
+                  <TableCell className="font-mono text-xs font-semibold">{ss}</TableCell>
                   <TableCell className="text-xs italic text-muted-foreground">—</TableCell>
                   <TableCell className="text-xs italic text-muted-foreground">—</TableCell>
                   <TableCell>
                     <Button
                       variant="outline"
                       size="sm"
-                      className="h-7 text-[10px]"
+                      className="h-7 text-xs"
                       onClick={() =>
                         setEdition({
                           sousSecteur: ss,
@@ -311,7 +305,7 @@ export function ReferentielChargesClienteleBody({
       </div>
 
       {message ? (
-        <p className="rounded border border-amber-200 bg-amber-50 px-2 py-1 text-[10px] font-bold text-amber-800">
+        <p className="rounded border border-warning/40 bg-warning/15 px-2 py-1 text-xs font-semibold text-warning-text">
           {message}
         </p>
       ) : null}
@@ -344,11 +338,11 @@ export default function PspChargesClienteleDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Users className="size-4 text-primary" />
-            Référentiel chargé clientèle
+            Chargés de clientèle
           </DialogTitle>
           <DialogDescription>
-            Sous-secteur → chargé de clientèle ACTUEL (`psp_charges_clientele`). Résolution :
-            tranches.sous_secteur → CC. Le CC n'est JAMAIS déduit des commandes historiques.
+            Le chargé de clientèle actuel de chaque sous-secteur. Il s'applique à toutes les
+            tranches du sous-secteur.
           </DialogDescription>
         </DialogHeader>
         <ReferentielChargesClienteleBody

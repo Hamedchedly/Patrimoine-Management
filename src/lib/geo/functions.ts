@@ -1,17 +1,24 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
+import type { Database } from "@/integrations/supabase/types";
+import { toutLire } from "@/lib/lecture";
 import { geocode, type GeoPoint } from "./index";
+
+type AdresseGeo = Pick<
+  Database["public"]["Tables"]["adresses_geo"]["Row"],
+  "cle" | "adresse" | "ville" | "lat" | "lng" | "statut"
+>;
 
 /** Coordinates already cached in the database. */
 export const getAdressesGeo = createServerFn({ method: "GET" }).handler(async () => {
   const { supabaseAdmin } = await import("@/integrations/supabase-ext/client.server");
-  const { data, error } = await supabaseAdmin
-    .from("adresses_geo")
-    .select("cle, adresse, ville, lat, lng, statut")
-    .limit(5000);
+  const { data, error } = await toutLire(
+    () => supabaseAdmin.from("adresses_geo").select("cle, adresse, ville, lat, lng, statut"),
+    "cle",
+  );
   if (error) throw new Error(error.message);
-  return data ?? [];
+  return (data ?? []) as AdresseGeo[];
 });
 
 export type VilleGeo = { ville: string; lat: number; lng: number; n: number };

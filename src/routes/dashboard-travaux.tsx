@@ -1,4 +1,4 @@
-import { useMemo, useState, useEffect, useCallback, lazy, Suspense } from "react";
+import { useMemo, useState, useEffect, useCallback, lazy, Suspense, type ReactNode } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Link, createFileRoute } from "@tanstack/react-router";
@@ -12,50 +12,34 @@ import {
   getAlertesCommande,
   getDernierImportExercice,
   matchesAnnee,
-  resyncImportErrors,
   secteurDe,
   sliderYearDomain,
   villeDeCommande,
   visibleParPerimetre,
   yearRangeInitial,
 } from "@/lib/travaux";
-import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip, Legend } from "recharts";
 import {
   AlertTriangle,
-  ArrowDownUp,
   FilterX,
-  LayoutDashboard,
-  ListFilter,
-  RotateCcw,
   Search,
   Upload,
-  Wrench,
-  MapPin,
   History,
-  ChevronRight,
-  Info,
-  Building2,
-  Calendar,
-  FileText,
-  User,
-  Euro,
-  CheckCircle2,
-  Edit3,
-  Save,
-  X,
   AlertCircle,
-  Map as MapIcon,
-  Filter,
   ArrowUp,
   ArrowDown,
-  Layers,
   SlidersHorizontal,
-  BarChart3,
   Loader2,
   RefreshCw,
-  type LucideIcon,
+  ChevronDown,
 } from "lucide-react";
 import { toast } from "sonner";
+import PageHeader, { LARGEUR_PAGE } from "@/components/PageHeader";
+import { EtatChargement, EtatErreur, EtatVide } from "@/components/commun/Etats";
+import { CarteChiffre } from "@/components/commun/Indicateurs";
+import { Segments } from "@/components/commun/Segments";
+import PspSecteurBadge from "@/components/preparation-psp/PspSecteurBadge";
+import { messageErreur } from "@/lib/erreurs";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -81,7 +65,6 @@ import {
   type CommandeTravauxEnrichie,
   type HistoriqueTravaux,
   type TravauxDashboardData,
-  type ImportTravaux,
 } from "@/lib/travaux/dashboard.functions";
 import { getVillesGeo, type VilleGeo } from "@/lib/geo/functions";
 import { calculerStatsSuiviAnnuel, detecterLBIncoherentes } from "@/lib/travaux/suivi.stats";
@@ -119,10 +102,10 @@ export const Route = createFileRoute("/dashboard-travaux")({
   },
   head: () => ({
     meta: [
-      { title: "Dashboard suivi travaux" },
+      { title: "Budget · Patrimoine S11" },
       {
         name: "description",
-        content: "Pilotage des commandes de travaux par programmation, secteur et tranche.",
+        content: "Budget programmé, engagé et payé des travaux, par catégorie, ville et commande.",
       },
     ],
   }),
@@ -139,8 +122,12 @@ type ClassementRow = {
   tranche?: string;
 };
 const SECTEURS = ["GT", "GE", "CP"] as const;
-const SECTOR_COLORS = { GT: "#2563eb", GE: "#0f766e", CP: "#c2410c" };
 const PAGE_SIZE = 20;
+// Valeurs vides stables : évitent de recalculer tout l'écran pendant le chargement.
+const VIDE: Pick<
+  TravauxDashboardData,
+  "commandes" | "historique" | "imports" | "tranchesDetails" | "adresseRuesParTranche"
+> = { commandes: [], historique: [], imports: [], tranchesDetails: [], adresseRuesParTranche: {} };
 
 const text = (value: unknown) => (value == null ? "" : String(value));
 
@@ -165,11 +152,11 @@ function YearRangeSlider({
       onValueChange={(v) => onChange([v[0] as number, v[1] as number])}
       className="relative flex w-full touch-none select-none items-center"
     >
-      <SliderPrimitive.Track className="relative h-1.5 w-full grow overflow-hidden rounded-full bg-slate-200">
-        <SliderPrimitive.Range className="absolute h-full bg-blue-600" />
+      <SliderPrimitive.Track className="relative h-1.5 w-full grow overflow-hidden rounded-full bg-secondary">
+        <SliderPrimitive.Range className="absolute h-full bg-primary" />
       </SliderPrimitive.Track>
-      <SliderPrimitive.Thumb className="block h-4 w-4 rounded-full border-2 border-blue-600 bg-white shadow transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:pointer-events-none disabled:opacity-50" />
-      <SliderPrimitive.Thumb className="block h-4 w-4 rounded-full border-2 border-blue-600 bg-white shadow transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:pointer-events-none disabled:opacity-50" />
+      <SliderPrimitive.Thumb className="block h-4 w-4 rounded-full border-2 border-primary/40 bg-card shadow transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50" />
+      <SliderPrimitive.Thumb className="block h-4 w-4 rounded-full border-2 border-primary/40 bg-card shadow transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50" />
     </SliderPrimitive.Root>
   );
 }
@@ -185,53 +172,42 @@ const yearOf = (row: Commande) => {
 
 function MultiSelect({
   label,
+  compte,
   options,
   selected,
   onChange,
-  icon: Icon,
 }: {
+  /** Texte sans sélection, par exemple « Toutes les villes ». */
   label: string;
+  /** Nom compté avec une sélection, par exemple « villes ». */
+  compte: string;
   options: { label: string; value: string; sub?: string }[];
   selected: string[];
   onChange: (vals: string[]) => void;
-  icon?: LucideIcon;
 }) {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button
-          variant="outline"
-          size="sm"
-          className="h-9 w-full justify-between text-[10px] font-black uppercase border-slate-200 rounded-xl px-3"
-        >
-          <div className="flex items-center gap-2 overflow-hidden">
-            {Icon && <Icon className="size-3.5 text-slate-400 shrink-0" />}
-            <span className="truncate">
-              {selected.length === 0 ? `Tous ${label}` : `${selected.length} ${label}`}
-            </span>
-          </div>
-          <ChevronRight className="size-3 text-slate-400 rotate-90 shrink-0" />
+        <Button variant="outline" size="sm" className="h-9 w-full justify-between font-normal">
+          <span className="truncate">
+            {selected.length === 0
+              ? label
+              : selected.length === 1
+                ? (options.find((o) => o.value === selected[0])?.label ?? selected[0])
+                : `${selected.length} ${compte}`}
+          </span>
+          <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-72 p-0 rounded-2xl border-slate-200 shadow-2xl" align="start">
-        <div className="p-3 border-b bg-slate-50/50 flex items-center justify-between">
-          <span className="text-[10px] font-black uppercase text-slate-400 tracking-widest">
-            {label}
-          </span>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => onChange([])}
-            className="text-[9px] font-black text-blue-600 h-6 px-2"
-          >
-            TOUT DÉCOCHER
-          </Button>
-        </div>
-        <div className="max-h-64 overflow-y-auto p-2 custom-scrollbar space-y-1">
+      <PopoverContent className="w-72 p-0" align="start">
+        <div className="max-h-72 overflow-y-auto p-1">
+          {options.length === 0 ? (
+            <p className="p-3 text-sm text-muted-foreground">Aucun choix disponible.</p>
+          ) : null}
           {options.map((opt) => (
             <label
               key={opt.value}
-              className="flex items-start gap-3 p-2 rounded-xl hover:bg-slate-50 cursor-pointer transition-colors group"
+              className="flex cursor-pointer items-start gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-accent"
             >
               <Checkbox
                 checked={selected.includes(opt.value)}
@@ -240,21 +216,22 @@ function MultiSelect({
                 }
                 className="mt-0.5"
               />
-              <div className="flex flex-col">
-                <span
-                  className={`text-[11px] font-black uppercase tracking-tight ${selected.includes(opt.value) ? "text-blue-600" : "text-slate-700"}`}
-                >
-                  {opt.label}
-                </span>
-                {opt.sub && (
-                  <span className="text-[9px] font-bold text-slate-400 uppercase leading-none mt-0.5">
-                    {opt.sub}
-                  </span>
-                )}
-              </div>
+              <span>
+                {opt.label}
+                {opt.sub ? (
+                  <span className="block text-xs text-muted-foreground">{opt.sub}</span>
+                ) : null}
+              </span>
             </label>
           ))}
         </div>
+        {selected.length > 0 ? (
+          <div className="border-t p-1">
+            <Button variant="ghost" size="sm" className="w-full" onClick={() => onChange([])}>
+              Tout décocher
+            </Button>
+          </div>
+        ) : null}
       </PopoverContent>
     </Popover>
   );
@@ -282,16 +259,16 @@ function ClientOnlyMap({
   }, []);
   if (!isClient)
     return (
-      <div className="h-full w-full bg-slate-50 flex items-center justify-center text-[10px] font-black uppercase text-slate-300">
-        Chargement carte...
+      <div className="h-full w-full bg-muted/40 flex items-center justify-center text-xs font-semibold text-muted-foreground">
+        Chargement de la carte…
       </div>
     );
 
   return (
     <Suspense
       fallback={
-        <div className="h-full w-full bg-slate-50 flex items-center justify-center text-[10px] font-black uppercase text-slate-300">
-          Chargement carte...
+        <div className="h-full w-full bg-muted/40 flex items-center justify-center text-xs font-semibold text-muted-foreground">
+          Chargement de la carte…
         </div>
       }
     >
@@ -309,7 +286,7 @@ function DashboardTravauxPage() {
   const fetchGetDecision = useServerFn(getPspDecision);
   const saveDecision = useServerFn(savePspDecision);
 
-  const { data, isLoading, isError, error } = useQuery<TravauxDashboardData>({
+  const { data, isLoading, isError, error, refetch } = useQuery<TravauxDashboardData>({
     queryKey: ["travaux-dashboard"],
     queryFn: () => fetchDashboard(),
   });
@@ -321,18 +298,18 @@ function DashboardTravauxPage() {
     staleTime: 1000 * 60 * 30,
   });
 
-  const allCommandes = data?.commandes ?? [];
+  const allCommandes = data?.commandes ?? VIDE.commandes;
   const routeSearch = Route.useSearch();
   const navigate = Route.useNavigate();
   const commandeParam = routeSearch.commande;
-  const historique = data?.historique ?? [];
-  const recentImports = data?.imports ?? [];
-  const tranchesDetails = data?.tranchesDetails ?? [];
+  const historique = data?.historique ?? VIDE.historique;
+  const recentImports = data?.imports ?? VIDE.imports;
+  const tranchesDetails = data?.tranchesDetails ?? VIDE.tranchesDetails;
   // V8.18 — étiquettes des tranches (VEFA, RACHAT…) affichées sous le TR du journal.
   const etiquettes = useEtiquettesTranches();
   const etiquettesParTranche = etiquettes.etiquettesParTranche;
   // V8.16x — rue réelle par tranche (mode des lots) pour un journal lisible.
-  const adresseRuesParTranche = data?.adresseRuesParTranche ?? {};
+  const adresseRuesParTranche = data?.adresseRuesParTranche ?? VIDE.adresseRuesParTranche;
 
   // V8.12 — LIGNES ANNUELLES SANS COMMANDE (matérialisées origine='suivi') : exposées dans
   // le tableau du Dashboard + KPI/barres. Forme « commande-like » (sans n° de commande).
@@ -449,7 +426,7 @@ function DashboardTravauxPage() {
   const [actFilter, setActFilter] = useState(false);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
-  const [mapMode, setMapMode] = useState<"map" | "classement">("map");
+  const [mapMode, setMapMode] = useState<"map" | "classement">("classement");
   const [rankingMode, setRankingMode] = useState<"ville" | "tranche" | "adresse">("ville");
 
   // États Filtres En-tête Tableau
@@ -466,7 +443,7 @@ function DashboardTravauxPage() {
   const [selectedModif, setSelectedModif] = useState<HistoriqueTravaux | null>(null);
   const [selectedDetail, setSelectedDetail] = useState<Commande | null>(null);
   const [historyFor, setHistoryFor] = useState<Commande | null>(null);
-  const [selectedImportErrors, setSelectedImportErrors] = useState<ImportTravaux | null>(null);
+  const [anomaliesOuvertes, setAnomaliesOuvertes] = useState(false);
   // Fournisseur référencé pour la fiche affichée (nom enrichi — source jamais modifiée).
   const [fournisseurFiche, setFournisseurFiche] = useState<FicheFournisseurInfo | null>(null);
   const [versionChoice, setVersionChoice] = useState<"A" | "B">("B");
@@ -492,46 +469,29 @@ function DashboardTravauxPage() {
       // 2. Recharger les données du dashboard et ATTENDRE la fin du refetch.
       await queryClient.invalidateQueries({ queryKey: ["travaux-dashboard"] });
 
-      // 3. Réévaluer l'alerte « Analyse des Erreurs d'Import » avec les données réellement
-      //    rechargées, pour l'EXERCICE consulté : import de l'exercice supprimé / erreurs
-      //    corrigées → l'alerte disparaît ; erreurs > 0 → elle reste avec le nombre réel ;
-      //    nouvel import de l'exercice → elle reflète uniquement le nouvel import. Un import
-      //    d'un autre exercice ne peut jamais déclencher l'alerte. Aucun `setState(false)`
-      //    artificiel : seul `resyncImportErrors` décide.
-      const fresh = queryClient.getQueryData<TravauxDashboardData>(["travaux-dashboard"]);
-      setSelectedImportErrors((prev) => resyncImportErrors(prev, fresh?.imports ?? [], exercice));
-
-      // 4. Message de retour.
+      // 3. Message de retour.
       if (prevLast && latest && latest.id === prevLast.id) {
-        toast("Aucune nouvelle importation détectée.");
+        toast("Vos données sont à jour.");
       } else if (!prevLast && !latest) {
-        toast("Aucune importation disponible.");
+        toast("Aucun import pour l'instant.");
       } else if (
         latest &&
         (!prevLast ||
           new Date(latest.demarre_at).getTime() > new Date(prevLast.demarre_at).getTime())
       ) {
-        toast.success("Nouvelle importation détectée.", {
-          description: "Le dashboard a été actualisé.",
+        toast.success("Nouvel import chargé.", {
+          description: "Le budget a été actualisé.",
         });
       } else {
         // L'import affiché n'existe plus dans Supabase (supprimé) — l'alerte a été réévaluée.
-        toast("L'import affiché a été supprimé de Supabase.");
+        toast("Le dernier import a été supprimé. Les données ont été actualisées.");
       }
     } catch {
-      toast.error("Échec de la vérification de l'import.");
+      toast.error("Actualisation impossible. Réessayez dans un instant.");
     } finally {
       setCheckingImport(false);
     }
   };
-
-  // Réévaluation de l'alerte d'erreurs à CHAQUE changement des imports (données réelles),
-  // pour l'exercice consulté. Garantit que le composant ne conserve jamais en mémoire un
-  // import supprimé ou corrigé : l'alerte ne dépend que de l'import le plus récent de
-  // l'exercice présent dans Supabase.
-  useEffect(() => {
-    setSelectedImportErrors((prev) => resyncImportErrors(prev, recentImports, exercice));
-  }, [recentImports, exercice]);
 
   // État Édition
   const [isEditing, setIsEditing] = useState(false);
@@ -613,7 +573,7 @@ function DashboardTravauxPage() {
       setDecide(null);
       toast.success("Décision enregistrée — réutilisée aux prochains imports.");
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Enregistrement de la décision impossible.");
+      toast.error(`Décision non enregistrée. ${messageErreur(err).texte}`);
     }
   };
   // Navigation depuis un numéro de commande (param ?commande=) — ouvre la fiche.
@@ -627,7 +587,6 @@ function DashboardTravauxPage() {
     if (allCommandes.length === 0) return;
     const found = allCommandes.find((c) => c.numero_commande === commandeParam);
     if (found) setSelectedDetail(found);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [commandeParam, allCommandes]);
 
   // Fournisseur référencé pour la commande affichée (référentiel, lecture seule).
@@ -652,7 +611,6 @@ function DashboardTravauxPage() {
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedDetail?.id]);
 
   const closeFiche = () => {
@@ -866,7 +824,7 @@ function DashboardTravauxPage() {
       });
     }
     return result;
-  }, [visibleCommandes, filtreJournalBase, tableFilters, sortConfig]);
+  }, [visibleCommandes, filtreJournalBase, tableFilters, sortConfig, tranchesDetails, villesGeo]);
 
   // Journal : filtre « ACT. » (anomalies de données OU conflit/doublon) — en surcouche des
   // filtres existants (année, état, secteur, ville, archivage…). Les statistiques globales
@@ -911,54 +869,11 @@ function DashboardTravauxPage() {
     [filtered, suiviAnnee],
   );
 
-  // V8.16 — répartition de l'ENGAGÉ par catégorie GT/GE/CP (montants, lignes suivi
-  // comprises), en complément du comptage par secteur.
-  const dataCategorieEngage = useMemo(
-    () =>
-      statsAnm.cat.map((c) => ({
-        name: c.code,
-        value: c.engage,
-        count: c.nbProg + c.nbHors,
-        prog: c.prog,
-        hors: c.hors,
-        paye: c.paye,
-      })),
-    [statsAnm.cat],
-  );
-
-  // V8.16e — donut « % programmé / % hors budget » de la carte « % Engagé vs Budget »
-  // (100 % = enveloppe budgétaire : programmé + hors prog + reste).
-  const dataDonutBudget = useMemo(
-    () => [
-      { name: "Programmées", value: statsAnm.engProg, color: "#2563eb" },
-      { name: "Hors budget", value: statsAnm.engHors, color: "#f59e0b" },
-      {
-        name: "Reste",
-        value: Math.max(0, statsAnm.budgetTotal - statsAnm.engage),
-        color: "#e2e8f0",
-      },
-    ],
-    [statsAnm],
-  );
-
-  // V8.16e — barre empilée « payé / engagé non payé / reste » de la carte Total engagé
-  // (100 % = enveloppe budgétaire, ou engagé total si dépassement).
-  const barreFlux = useMemo(() => {
-    const scale = Math.max(statsAnm.budgetTotal, statsAnm.engage, 1);
-    const engRestant = Math.max(0, statsAnm.engage - statsAnm.paye);
-    const resteBudget = Math.max(0, statsAnm.budgetTotal - statsAnm.engage);
-    return {
-      pPaye: (statsAnm.paye / scale) * 100,
-      pEngRestant: (engRestant / scale) * 100,
-      pResteBudget: (resteBudget / scale) * 100,
-      engRestant,
-      resteBudget,
-    };
-  }, [statsAnm]);
-
   /** Ville canonique d'une commande (source de vérité : villeDeCommande). */
-  const villeDe = (r: Commande) =>
-    villeDeCommande(r, tranchesDetails, villesGeo ?? []) ?? "Inconnue";
+  const villeDe = useCallback(
+    (r: Commande) => villeDeCommande(r, tranchesDetails, villesGeo ?? []) ?? "Inconnue",
+    [tranchesDetails, villesGeo],
+  );
 
   /**
    * Adresse sans la ville en suffixe (format d'import « ADRESSE, VILLE »). Le dernier
@@ -1057,7 +972,7 @@ function DashboardTravauxPage() {
         tranche: [...g.tranches].sort().join(" / "),
         value: g.value,
       }));
-  }, [filtered, rankingMode, villesGeo]);
+  }, [filtered, rankingMode, villeDe]);
 
   // Villes géocodées avec le montant investi agrégé (pour la cartographie couleur).
   const { dataVilles, nonLocalisees: villesNonLocalisees } = useMemo(
@@ -1091,16 +1006,23 @@ function DashboardTravauxPage() {
     setSelectedVilles([]);
     setSelectedTypes([]);
     setSelectedEtats([]);
+    setSelectedCharges([]);
     setActFilter(false);
     setSearch("");
     setTableFilters({});
     setPage(1);
   };
 
-  const handleLastYear = () => {
-    const last = options.years[options.years.length - 1];
-    if (last) setYearRange([last, last]);
-  };
+  const filtrerMontant = (borne: "min" | "max", saisie: string) =>
+    setTableFilters((p) => {
+      const engage = { ...(p["engage"] ?? {}) };
+      if (saisie === "") delete engage[borne];
+      else engage[borne] = Number(saisie);
+      const suite = { ...p };
+      if (Object.keys(engage).length === 0) delete suite["engage"];
+      else suite["engage"] = engage;
+      return suite;
+    });
 
   const handleEditStart = () => {
     if (!selectedDetail) return;
@@ -1131,158 +1053,50 @@ function DashboardTravauxPage() {
     );
   };
 
-  if (isLoading)
+  if (isError)
     return (
-      <div className="flex h-screen items-center justify-center bg-slate-50 font-black text-slate-300 uppercase tracking-widest">
-        Initialisation du Dashboard Pro...
+      <div className={`${LARGEUR_PAGE.large} py-6`}>
+        <EtatErreur
+          titre="Le budget n'a pas pu être chargé"
+          erreur={error}
+          surReessayer={() => void refetch()}
+        />
       </div>
     );
 
-  if (isError) {
-    const message = error instanceof Error ? error.message : "Erreur inconnue";
-    return (
-      <div className="flex h-screen flex-col items-center justify-center gap-4 bg-slate-50 px-6 text-center">
-        <AlertTriangle className="size-10 text-red-500" />
-        <div className="max-w-lg">
-          <h2 className="text-lg font-black text-slate-900 uppercase tracking-wide">
-            Impossible de charger le dashboard
-          </h2>
-          <p className="mt-2 text-sm font-medium text-slate-500">
-            La connexion à la base de données a échoué. Vérifiez que les variables{" "}
-            <code>EXT_SUPABASE_URL</code> et <code>EXT_SUPABASE_SERVICE_ROLE_KEY</code> sont
-            configurées, puis rechargez la page.
-          </p>
-          <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 font-mono text-xs text-red-600">
-            {message}
-          </p>
-          <Button className="mt-5" size="sm" onClick={() => window.location.reload()}>
-            Recharger la page
-          </Button>
-        </div>
-      </div>
-    );
-  }
+  const nbErreursImport = dernierImportExercice?.erreurs ?? 0;
+  const filtresActifs =
+    selectedTranches.length > 0 ||
+    selectedVilles.length > 0 ||
+    selectedSectors.length !== SECTEURS.length ||
+    !progFilter.prog ||
+    !progFilter.hors ||
+    search !== "" ||
+    selectedTypes.length > 0 ||
+    selectedEtats.length > 0 ||
+    selectedCharges.length > 0 ||
+    actFilter ||
+    Object.keys(tableFilters).length > 0;
+  const nbFiltresJournal = [selectedTypes, selectedEtats, selectedCharges].filter(
+    (f) => f.length > 0,
+  ).length;
+  const nbPages = Math.max(1, Math.ceil(filteredJournal.length / PAGE_SIZE));
+  const pageAffichee = Math.min(page, nbPages);
+  const reste = statsAnm.budgetTotal - statsAnm.engage;
+  const periode =
+    yearRange[0] === yearRange[1] ? `${yearRange[0]}` : `${yearRange[0]} à ${yearRange[1]}`;
 
   return (
-    <main className="min-h-screen bg-slate-50/50 pb-12 text-slate-900 font-sans">
-      <header className="sticky top-0 z-20 border-b bg-white/90 backdrop-blur-lg shadow-sm">
-        <div className="px-4 py-3 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="bg-blue-600 p-2 rounded-lg text-white shadow-blue-200 shadow-lg">
-              <Wrench className="size-5" />
-            </div>
-            <div>
-              <h1 className="text-lg font-black tracking-tight uppercase">TRAVAUX ANALYTICS</h1>
-              <p className="text-[9px] text-muted-foreground font-black uppercase tracking-widest">
-                Pilotage Patrimonial
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-6">
-            {recentImports.length > 0 && (
-              <div className="hidden md:flex items-center gap-3 border-r pr-6">
-                <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest">
-                  Dernier Import :
-                </span>
-                <button
-                  onClick={() => setSelectedImportErrors(dernierImportExercice ?? null)}
-                  title={
-                    alertesLB.length > 0
-                      ? "Lignes budgétaires incohérentes — voir le détail"
-                      : "Voir l'analyse des erreurs d'import"
-                  }
-                  className={`flex items-center gap-1.5 px-2 py-1 rounded-full text-[9px] font-black uppercase transition-all ${alertesLB.length > 0 ? "bg-amber-50 text-amber-700 hover:bg-amber-100" : (dernierImportExercice?.erreurs || 0) > 0 ? "bg-red-50 text-red-600 hover:bg-red-100" : "bg-green-50 text-green-600"}`}
-                >
-                  {alertesLB.length > 0 ? (
-                    <AlertTriangle className="size-3" />
-                  ) : (dernierImportExercice?.erreurs || 0) > 0 ? (
-                    <AlertCircle className="size-3" />
-                  ) : (
-                    <CheckCircle2 className="size-3" />
-                  )}
-                  {alertesLB.length > 0
-                    ? `${alertesLB.length} LB incohérente${alertesLB.length > 1 ? "s" : ""}`
-                    : `${dernierImportExercice?.erreurs || 0} ERREURS`}
-                </button>
-                {dernierImportExercice ? (
-                  <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest">
-                    · {formatDateImportFr(dernierImportExercice.demarre_at)}
-                  </span>
-                ) : (
-                  <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest">
-                    · Aucun import {exercice}
-                  </span>
-                )}
-              </div>
-            )}
-            <div className="flex gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleCheckImport}
-                disabled={checkingImport}
-                title="Vérifier manuellement si une nouvelle importation est arrivée dans Supabase"
-                className="font-black text-[10px] tracking-widest"
-              >
-                {checkingImport ? (
-                  <Loader2 className="size-3.5 mr-2 animate-spin" />
-                ) : (
-                  <RefreshCw className="size-3.5 mr-2" />
-                )}
-                {checkingImport ? "VÉRIFICATION..." : "ACTUALISER"}
-              </Button>
-              <Button
-                asChild
-                variant="ghost"
-                size="sm"
-                className="font-black text-[10px] tracking-widest"
-              >
-                <Link to="/">ACCUEIL</Link>
-              </Button>
-              <Button
-                asChild
-                size="sm"
-                className="bg-slate-900 hover:bg-slate-800 text-[10px] font-black tracking-widest px-4"
-              >
-                <Link to="/import-travaux">
-                  <Upload className="size-3.5 mr-2" /> IMPORT SUIVI BUDGÉTAIRE
-                </Link>
-              </Button>
-            </div>
-          </div>
-        </div>
-      </header>
-
-      <div className="px-4 py-6 space-y-6 max-w-full">
-        {/* SECTION FILTRES */}
-        <section className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-5">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 text-[10px] font-black text-slate-400 uppercase tracking-widest">
-              <ListFilter className="size-4" /> Filtres de Pilotage
-            </div>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={reset}
-              className="text-[9px] font-black text-slate-400 hover:text-red-500 uppercase tracking-widest"
-            >
-              <RotateCcw className="size-3 mr-1" /> RÉINITIALISER
-            </Button>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6">
-            <div className="space-y-4">
-              <Label className="text-[9px] font-black uppercase text-slate-400 tracking-wider">
-                Période (Slider)
-              </Label>
-              <div className="px-2 pt-2">
-                <div className="flex items-center justify-between mb-4">
-                  <span className="text-[10px] font-black text-blue-600 bg-blue-50 px-2 py-0.5 rounded">
-                    {yearRange[0]}
-                  </span>
-                  <span className="text-[10px] font-black text-blue-600 bg-blue-50 px-2 py-0.5 rounded">
-                    {yearRange[1]}
-                  </span>
-                </div>
+    <div className="min-h-screen bg-background pb-12">
+      <PageHeader
+        largeur="large"
+        title="Budget"
+        subtitle="Ce qui est programmé, engagé et payé, par catégorie, ville et commande."
+        bas={
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex h-9 items-center gap-3 rounded-md border bg-card px-3">
+              <span className="tabnum whitespace-nowrap text-sm font-medium">{periode}</span>
+              <div className="w-28">
                 <YearRangeSlider
                   min={yearDomain[0]}
                   max={yearDomain[1]}
@@ -1291,1010 +1105,512 @@ function DashboardTravauxPage() {
                 />
               </div>
             </div>
-            <div className="space-y-3">
-              <Label className="text-[9px] font-black uppercase text-slate-400 tracking-wider">
-                Multi-Sélection Tranches
-              </Label>
+            <div className="relative min-w-52 flex-1 sm:max-w-xs">
+              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Filtrer : commande, adresse, travaux…"
+                aria-label="Filtrer les commandes"
+                className="h-9 pl-9"
+              />
+            </div>
+            <div className="w-40">
               <MultiSelect
-                label="Tranches"
+                label="Toutes les tranches"
+                compte="tranches"
                 options={options.tranches}
                 selected={selectedTranches}
                 onChange={setSelectedTranches}
-                icon={Layers}
               />
             </div>
-            <div className="space-y-3">
-              <Label className="text-[9px] font-black uppercase text-slate-400 tracking-wider">
-                Multi-Sélection Villes
-              </Label>
+            <div className="w-36">
               <MultiSelect
-                label="Villes"
+                label="Toutes les villes"
+                compte="villes"
                 options={options.villes}
                 selected={selectedVilles}
                 onChange={setSelectedVilles}
-                icon={MapPin}
               />
             </div>
-            <div className="space-y-3">
-              <Label className="text-[9px] font-black uppercase text-slate-400 tracking-wider">
-                Secteur & Programmation
-              </Label>
-              <div className="flex flex-wrap gap-2">
-                {SECTEURS.map((s) => (
-                  <button
-                    key={s}
-                    onClick={() =>
-                      setSelectedSectors((prev) =>
-                        prev.includes(s) ? prev.filter((x) => x !== s) : [...prev, s],
-                      )
-                    }
-                    className={`px-2 py-1 rounded-lg text-[9px] font-black transition-all border ${selectedSectors.includes(s) ? "bg-blue-600 text-white border-blue-600 shadow-md" : "bg-slate-50 text-slate-500 border-slate-200"}`}
-                  >
-                    {s}
-                  </button>
-                ))}
-                <div className="w-full h-px bg-slate-100 my-1" />
-                <button
-                  onClick={() => setProgFilter((p) => ({ ...p, prog: !p.prog }))}
-                  className={`px-2 py-1 rounded-lg text-[9px] font-black transition-all border ${progFilter.prog ? "bg-green-600 text-white border-green-600 shadow-md" : "bg-slate-50 text-slate-500 border-slate-200"}`}
+            <div role="group" aria-label="Catégories" className="flex gap-1">
+              {SECTEURS.map((s) => (
+                <Bascule
+                  key={s}
+                  actif={selectedSectors.includes(s)}
+                  onClick={() =>
+                    setSelectedSectors((prev) =>
+                      prev.includes(s) ? prev.filter((x) => x !== s) : [...prev, s],
+                    )
+                  }
                 >
-                  PROG.
-                </button>
-                <button
-                  onClick={() => setProgFilter((p) => ({ ...p, hors: !p.hors }))}
-                  className={`px-2 py-1 rounded-lg text-[9px] font-black transition-all border ${progFilter.hors ? "bg-orange-600 text-white border-orange-600 shadow-md" : "bg-slate-50 text-slate-500 border-slate-200"}`}
-                >
-                  HORS
-                </button>
-              </div>
+                  {s}
+                </Bascule>
+              ))}
             </div>
-            <div className="space-y-3">
-              <Label className="text-[9px] font-black uppercase text-slate-400 tracking-wider">
-                Recherche Rapide
-              </Label>
-              <div className="relative">
-                <Search className="absolute left-3 top-2.5 size-3.5 text-slate-400" />
-                <Input
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="CMD, ADRESSE..."
-                  className="h-9 w-full rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-4 text-[10px] font-black uppercase focus:ring-2 focus:ring-blue-500 outline-none"
-                />
-              </div>
+            <div role="group" aria-label="Programmation" className="flex gap-1">
+              <Bascule
+                actif={progFilter.prog}
+                onClick={() => setProgFilter((p) => ({ ...p, prog: !p.prog }))}
+              >
+                Programmées
+              </Bascule>
+              <Bascule
+                actif={progFilter.hors}
+                onClick={() => setProgFilter((p) => ({ ...p, hors: !p.hors }))}
+              >
+                Hors programme
+              </Bascule>
             </div>
+            {filtresActifs ? (
+              <Button variant="ghost" size="sm" onClick={reset}>
+                <FilterX className="size-4" />
+                Réinitialiser
+              </Button>
+            ) : null}
           </div>
-        </section>
+        }
+      >
+        <Button variant="outline" size="sm" onClick={handleCheckImport} disabled={checkingImport}>
+          {checkingImport ? (
+            <Loader2 className="size-4 animate-spin" />
+          ) : (
+            <RefreshCw className="size-4" />
+          )}
+          Actualiser
+        </Button>
+        <Button asChild size="sm">
+          <Link to="/import-travaux">
+            <Upload className="size-4" />
+            Importer le suivi
+          </Link>
+        </Button>
+      </PageHeader>
 
-        {/* V8.16j — alerte lignes budgétaires incohérentes déplacée dans la boîte de dialogue
-            « Analyse des Erreurs d'Import » (voir plus bas). */}
-
-        {/* V8.12/V8.16e — KPIs réorganisés : Total engagé (payé + barre flux), % Engagé vs
-            Budget (donut programmé/hors), % payé vs engagé, Lignes suivies (LB avec/sans n°) */}
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          {/* V8.16g — Total engagé seul sur sa ligne (pleine largeur) ; en dessous
-              % Engagé vs Budget (2/4) · % payé vs engagé (1/4) · Lignes suivies (1/4) */}
-          <div className="grid grid-cols-1 gap-4">
-            {/* Carte 1 — Total engagé (pleine largeur) : grand nombre + payé + barre flux */}
-            <div className="rounded-xl border bg-card p-4 shadow-sm hover:shadow-md transition-shadow">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-                    Total engagé
-                  </p>
-                  <div className="mt-1 flex items-baseline gap-2">
-                    <p className="text-2xl font-black text-slate-900">{money0(statsAnm.engage)}</p>
-                    <span className="text-[9px] font-black text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded uppercase tracking-tighter">
-                      ACTUEL
-                    </span>
-                  </div>
-                </div>
-                <p className="text-[9px] font-bold text-slate-400 text-right">
-                  Enveloppe :{" "}
-                  <span className="font-black text-slate-700">{money0(statsAnm.budgetTotal)}</span>
-                </p>
-              </div>
-              {/* Barre empilée : payé / engagé non payé / reste budget (100 % = enveloppe ou engagé) */}
-              <div className="relative mt-3 h-3">
-                <div className="absolute inset-0 rounded-full bg-slate-100" />
-                <div className="relative flex h-3 overflow-hidden rounded-full">
-                  <div
-                    className="h-full"
-                    style={{ width: `${barreFlux.pPaye}%`, background: "#2563eb" }}
-                    title={`Payé ${money0(statsAnm.paye)}`}
-                  />
-                  <div
-                    className="h-full"
-                    style={{ width: `${barreFlux.pEngRestant}%`, background: "#0f766e" }}
-                    title={`Engagé non payé ${money0(barreFlux.engRestant)}`}
-                  />
-                  <div
-                    className="h-full bg-[repeating-linear-gradient(45deg,#cbd5e1,#cbd5e1_4px,#e2e8f0_4px,#e2e8f0_8px)]"
-                    style={{ width: `${barreFlux.pResteBudget}%` }}
-                    title={`Reste (enveloppe − engagé) ${money0(barreFlux.resteBudget)}`}
-                  />
-                </div>
-              </div>
-              <div className="mt-1 flex flex-wrap gap-3 text-[9px] font-bold text-slate-500">
-                <span className="inline-flex items-center gap-1">
-                  <span className="size-2 rounded-sm bg-blue-600" />
-                  Payé {money0(statsAnm.paye)} ({statsAnm.pctPaye} %)
+      <main className={`${LARGEUR_PAGE.large} space-y-4 pt-4`}>
+        {isLoading ? (
+          <EtatChargement libelle="Chargement du budget…" lignes={10} />
+        ) : allCommandes.length === 0 && lignesSuiviRows.length === 0 ? (
+          <EtatVide
+            titre="Aucune commande pour l'instant"
+            texte="Importez le fichier de suivi annuel pour voir le budget engagé et payé."
+            action={
+              <Button asChild>
+                <Link to="/import-travaux">Importer le suivi</Link>
+              </Button>
+            }
+          />
+        ) : (
+          <>
+            {alertesLB.length > 0 || nbErreursImport > 0 ? (
+              <button
+                type="button"
+                onClick={() => setAnomaliesOuvertes(true)}
+                className="flex w-full cursor-pointer items-center gap-2 rounded-xl border border-warning/40 bg-warning/10 px-4 py-2 text-left text-sm hover:bg-warning/15"
+              >
+                <AlertTriangle className="size-4 shrink-0 text-warning-text" />
+                <span className="flex-1">
+                  {[
+                    alertesLB.length > 0
+                      ? `${alertesLB.length} ligne${alertesLB.length > 1 ? "s" : ""} budgétaire${alertesLB.length > 1 ? "s" : ""} avec des montants différents`
+                      : null,
+                    nbErreursImport > 0
+                      ? `${nbErreursImport} ligne${nbErreursImport > 1 ? "s" : ""} rejetée${nbErreursImport > 1 ? "s" : ""} au dernier import`
+                      : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
                 </span>
-                <span className="inline-flex items-center gap-1">
-                  <span className="size-2 rounded-sm bg-teal-700" />
-                  Engagé {money0(statsAnm.engage)} ({statsAnm.pctTotal} % du budget)
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <span className="size-2 rounded-sm bg-[repeating-linear-gradient(45deg,#cbd5e1,#cbd5e1_2px,#e2e8f0_2px,#e2e8f0_4px)]" />
-                  Reste {money0(barreFlux.resteBudget)}
-                </span>
-              </div>
+                <span className="font-medium text-primary">Voir le détail</span>
+              </button>
+            ) : null}
+
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <CarteChiffre
+                label={`Budget ${periode}`}
+                valeur={statsAnm.budgetTotal > 0 ? money0(statsAnm.budgetTotal) : "À définir"}
+                note={`${statsAnm.nProg} lignes programmées, ${statsAnm.nHors} hors programme`}
+              />
+              <CarteChiffre
+                label="Engagé"
+                valeur={money0(statsAnm.engage)}
+                note={
+                  statsAnm.budgetTotal > 0 ? `${statsAnm.pctTotal} % du budget` : "Budget à définir"
+                }
+              />
+              <CarteChiffre
+                label="Payé"
+                valeur={money0(statsAnm.paye)}
+                note={`${statsAnm.pctPaye} % de l'engagé`}
+              />
+              <CarteChiffre
+                label={reste < 0 && statsAnm.budgetTotal > 0 ? "Dépassement" : "Reste à engager"}
+                valeur={statsAnm.budgetTotal > 0 ? money0(Math.abs(reste)) : "À définir"}
+                ton={statsAnm.budgetTotal <= 0 ? "neutre" : reste < 0 ? "danger" : "succes"}
+                note={`${statsAnm.nProgSuivi} lignes sans commande`}
+              />
             </div>
 
-            {/* Ligne 2 — % Engagé vs Budget (2/4) · % payé vs engagé (1/4) · Lignes suivies (1/4) */}
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
-              {/* Carte 2 — % Engagé vs Budget (2/4) + donut programmé/hors/reste */}
-              <div className="rounded-xl border bg-card p-4 shadow-sm hover:shadow-md transition-shadow sm:col-span-2">
-                <div className="flex items-center gap-3">
-                  <div className="min-w-[90px]">
-                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-                      % Engagé vs Budget
-                    </p>
-                    <div className="mt-1 flex items-baseline gap-2">
-                      <p className="text-2xl font-black text-slate-900">{statsAnm.pctTotal}%</p>
-                      <span className="text-[9px] font-black text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded uppercase tracking-tighter">
-                        BUDGET
-                      </span>
-                    </div>
-                  </div>
-                  <div className="h-24 w-24 shrink-0">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <PieChart>
-                        <Pie
-                          data={dataDonutBudget}
-                          dataKey="value"
-                          nameKey="name"
-                          innerRadius={30}
-                          outerRadius={46}
-                          paddingAngle={2}
-                          strokeWidth={0}
-                        >
-                          {dataDonutBudget.map((d) => (
-                            <Cell key={d.name} fill={d.color} />
-                          ))}
-                        </Pie>
-                        <Tooltip
-                          content={({ active, payload }) => {
-                            if (active && payload && payload.length) {
-                              const d = payload[0]?.payload as { name: string; value: number };
-                              return (
-                                <div className="bg-slate-900 text-white p-3 rounded-2xl shadow-2xl border-none">
-                                  <p className="text-[10px] font-black uppercase">{d.name}</p>
-                                  <p className="text-xs font-black text-blue-400">
-                                    {money0(d.value)}
-                                  </p>
-                                </div>
-                              );
-                            }
-                            return null;
-                          }}
-                        />
-                      </PieChart>
-                    </ResponsiveContainer>
-                  </div>
-                  <div className="flex-1 space-y-1 text-[9px] font-bold text-slate-500">
-                    <p className="flex items-center gap-1.5">
-                      <span className="size-2 rounded-sm" style={{ background: "#2563eb" }} />
-                      Programmées {statsAnm.pct}%
-                    </p>
-                    <p className="flex items-center gap-1.5">
-                      <span className="size-2 rounded-sm" style={{ background: "#f59e0b" }} />
-                      Hors budget {statsAnm.pctHorsBudget}%
-                    </p>
-                    <p className="flex items-center gap-1.5">
-                      <span className="size-2 rounded-sm bg-slate-200" />
-                      Reste {Math.max(0, 100 - statsAnm.pctTotal)}%
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Carte 3 — % payé vs engagé (1/4) */}
-              <div className="rounded-xl border bg-card p-4 shadow-sm hover:shadow-md transition-shadow sm:col-span-1">
-                <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-                  % payé vs engagé
+            <div className="grid gap-4 lg:grid-cols-2">
+              <section className="rounded-xl border bg-card p-4">
+                <h2 className="text-sm font-semibold">Avancement par catégorie</h2>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Choisissez une catégorie pour voir ses corps d'état.
                 </p>
-                <div className="mt-1 flex items-baseline gap-2">
-                  <p className="text-2xl font-black text-slate-900">{statsAnm.pctPaye}%</p>
-                  <span className="text-[9px] font-black text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded uppercase tracking-tighter">
-                    FLUX
-                  </span>
-                </div>
-                <p className="mt-1 text-[10px] font-bold text-slate-400">
-                  programmé {statsAnm.pctPayeProg} % · hors {statsAnm.pctPayeHors} %
-                </p>
-              </div>
-
-              {/* Carte 4 — Lignes suivies (1/4) + LB avec/sans n° de commande */}
-              <div className="rounded-xl border bg-card p-4 shadow-sm hover:shadow-md transition-shadow sm:col-span-1">
-                <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-                  Lignes suivies
-                </p>
-                <div className="mt-1 flex items-baseline gap-2">
-                  <p className="text-2xl font-black text-slate-900">
-                    {statsAnm.nProg + statsAnm.nHors}
-                  </p>
-                  <span className="text-[9px] font-black text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded uppercase tracking-tighter">
-                    FLUX
-                  </span>
-                </div>
-                <p className="mt-1 text-[10px] font-bold text-slate-400">
-                  {statsAnm.nProg} prog · {statsAnm.nHors} hors
-                </p>
-                <p className="mt-0.5 text-[9px] font-bold text-slate-500">
-                  LB n° de commande :{" "}
-                  <span className="font-black text-slate-900">{statsAnm.nProgCmd}</span>
-                  <span className="mx-1 text-slate-300">·</span>
-                  LB sans commande :{" "}
-                  <span className="font-black text-slate-900">{statsAnm.nProgSuivi}</span>
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {/* Barres d'avancement budgétaire par catégorie (GT · GE · CP) — à côté des KPI */}
-          <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-            <h3 className="mb-1 flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-slate-400">
-              <BarChart3 className="size-4 text-blue-600" /> Avancement budgétaire par catégorie
-            </h3>
-            <p className="mb-3 text-[9px] text-slate-400">
-              Barre 100 % = enveloppe budgétaire (ou engagé si dépassement) : programmé + hors
-              programmation + reste — toujours à l&apos;intérieur, aucun débordement.
-            </p>
-            <div className="space-y-5">
-              {statsAnm.cat.map((c) => {
-                // 100 % = MAX(enveloppe, engagé total) : prog + hors + reste tiennent dans la
-                // barre. En cas de dépassement (engagé > budget), un marqueur indique l'enveloppe.
-                const scale = Math.max(c.budget, c.prog + c.hors, 1);
-                const pProg = (c.prog / scale) * 100;
-                const pHors = (c.hors / scale) * 100;
-                const pReste = (c.reste / scale) * 100;
-                const pBudgetMark = (c.budget / scale) * 100;
-                const pPayeCat = c.engage > 0 ? Math.round((c.paye / c.engage) * 100) : 0;
-                return (
-                  <div key={c.code}>
-                    <div className="flex items-baseline justify-between text-[10px] font-black uppercase tracking-widest">
-                      <span className="text-slate-700">{c.code}</span>
-                      <span className="text-slate-400">
-                        {money0(c.budget)} · engagé {money0(c.engage)} · payé {money0(c.paye)} (
-                        {pPayeCat} %)
-                      </span>
-                    </div>
-                    {/* Barre 100 % = enveloppe : programmé (plein) + hors prog (translucide) +
-                        reste (rayé) — tout est à l'intérieur. Marqueur vertical = enveloppe. */}
-                    <div className="relative mt-1.5 h-4">
-                      <div className="absolute inset-0 rounded-full bg-slate-100" />
-                      <div className="relative flex h-4 overflow-hidden rounded-full">
-                        <div
-                          className="h-full"
-                          style={{ width: `${pProg}%`, background: SECTOR_COLORS[c.code] }}
-                          title={`Programmées (engagé) ${money0(c.prog)} (${c.nbProg})`}
-                        />
-                        {pHors > 0 && (
-                          <div
-                            className="h-full"
-                            style={{
-                              width: `${pHors}%`,
-                              background: SECTOR_COLORS[c.code],
-                              opacity: 0.35,
-                            }}
-                            title={`Hors programmation (engagé) ${money0(c.hors)} (${c.nbHors})`}
-                          />
-                        )}
-                        {pReste > 0 && (
-                          <div
-                            className="h-full bg-[repeating-linear-gradient(45deg,#cbd5e1,#cbd5e1_4px,#e2e8f0_4px,#e2e8f0_8px)]"
-                            style={{ width: `${pReste}%` }}
-                            title={`Reste (budget − engagé) ${money0(c.reste)}`}
-                          />
-                        )}
-                      </div>
-                      {c.overrun > 0 && (
-                        <div
-                          className="absolute inset-y-0 w-0.5 bg-slate-700"
-                          style={{ left: `${pBudgetMark}%` }}
-                          title={`Enveloppe budgétaire (100 % = ${money0(c.budget)}) — dépassement ${money0(c.overrun)}`}
-                        />
-                      )}
-                    </div>
-                    <div className="mt-1 flex flex-wrap gap-3 text-[9px] text-slate-400">
-                      <span className="inline-flex items-center gap-1">
-                        <span
-                          className="size-2 rounded-sm"
-                          style={{ background: SECTOR_COLORS[c.code] }}
-                        />
-                        Programmées (engagé) {money0(c.prog)} ({c.nbProg})
-                      </span>
-                      <span className="inline-flex items-center gap-1">
-                        <span className="size-2 rounded-sm bg-[repeating-linear-gradient(45deg,#cbd5e1,#cbd5e1_2px,#e2e8f0_2px,#e2e8f0_4px)]" />
-                        Reste {money0(c.reste)}
-                      </span>
-                      <span className="inline-flex items-center gap-1">
-                        <span
-                          className="size-2 rounded-sm"
-                          style={{ background: SECTOR_COLORS[c.code], opacity: 0.4 }}
-                        />
-                        Hors prog (engagé) {money0(c.hors)} ({c.nbHors})
-                      </span>
-                      {c.overrun > 0 && (
-                        <span className="inline-flex items-center gap-1 font-black text-red-600">
-                          +{money0(c.overrun)} au-delà de l&apos;enveloppe
-                        </span>
-                      )}
-                      {c.nbSuivi > 0 && <span>· dont {c.nbSuivi} sans commande</span>}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-        </div>
-
-        {/* CARTE & GRAPHIQUES */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <article className="lg:col-span-2 bg-white rounded-3xl border border-slate-200 p-6 shadow-sm overflow-hidden relative min-h-[450px]">
-            <div className="flex items-center justify-between mb-6 relative z-10">
-              <h3 className="text-[10px] font-black uppercase tracking-widest text-slate-400 flex items-center gap-2">
-                <MapIcon className="size-4 text-blue-600" /> Cartographie vs Classement
-              </h3>
-              <div className="flex bg-slate-100 p-1 rounded-xl">
-                <button
-                  onClick={() => setMapMode("map")}
-                  className={`px-3 py-1.5 rounded-lg text-[9px] font-black uppercase transition-all ${mapMode === "map" ? "bg-white text-blue-600 shadow-sm" : "text-slate-400 hover:text-slate-600"}`}
-                >
-                  <MapIcon className="size-3 mr-1.5 inline" /> Carte
-                </button>
-                <button
-                  onClick={() => setMapMode("classement")}
-                  className={`px-3 py-1.5 rounded-lg text-[9px] font-black uppercase transition-all ${mapMode === "classement" ? "bg-white text-blue-600 shadow-sm" : "text-slate-400 hover:text-slate-600"}`}
-                >
-                  <BarChart3 className="size-3 mr-1.5 inline" /> Classement
-                </button>
-              </div>
-            </div>
-            {mapMode === "map" ? (
-              <div className="absolute inset-0 z-0">
-                <ClientOnlyMap dataVilles={dataVilles} missing={villesNonLocalisees} />
-              </div>
-            ) : (
-              <>
-                <div className="flex bg-slate-100 p-1 rounded-xl w-max mb-4">
-                  {(["ville", "tranche", "adresse"] as const).map((mode) => (
-                    <button
-                      key={mode}
-                      onClick={() => setRankingMode(mode)}
-                      className={`px-3 py-1.5 rounded-lg text-[9px] font-black uppercase transition-all ${rankingMode === mode ? "bg-white text-blue-600 shadow-sm" : "text-slate-400 hover:text-slate-600"}`}
-                    >
-                      {mode === "ville" ? "Ville" : mode === "tranche" ? "Tranche" : "Adresse"}
-                    </button>
+                <ul className="mt-3 space-y-1">
+                  {statsAnm.cat.map((c) => (
+                    <li key={c.code}>
+                      <LigneCategorie cat={c} surClic={() => setDrilldownSector(c.code)} />
+                    </li>
                   ))}
+                </ul>
+                <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 border-t pt-3 text-xs text-muted-foreground">
+                  <Legende couleur="var(--success)">Payé</Legende>
+                  <Legende couleur="var(--primary)">Engagé non payé</Legende>
+                  <Legende couleur="var(--border)">Reste du budget</Legende>
+                </ul>
+              </section>
+
+              <section className="flex min-h-80 flex-col rounded-xl border bg-card p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-sm font-semibold">Où va le budget engagé</h2>
+                  <Segments
+                    label="Regrouper par"
+                    valeur={mapMode === "map" ? "carte" : rankingMode}
+                    options={[
+                      { valeur: "ville", label: "Ville" },
+                      { valeur: "tranche", label: "Tranche" },
+                      { valeur: "adresse", label: "Adresse" },
+                      { valeur: "carte", label: "Carte" },
+                    ]}
+                    surChange={(v) => {
+                      if (v === "carte") setMapMode("map");
+                      else {
+                        setMapMode("classement");
+                        setRankingMode(v);
+                      }
+                    }}
+                  />
                 </div>
-                <div className="space-y-4 h-[350px] overflow-y-auto pr-2 custom-scrollbar">
-                  {dataClassement.map((row, idx) => {
-                    const max = dataClassement[0]?.value || 1;
-                    const pct = (row.value / max) * 100;
-                    const color =
-                      pct > 70 ? "bg-red-500" : pct > 40 ? "bg-orange-400" : "bg-yellow-400";
-                    return (
-                      <div key={`${rankingMode}-${idx}-${row.label}`} className="group relative">
-                        <div className="flex items-center justify-between mb-1 gap-2">
-                          <div className="flex items-center gap-1.5 min-w-0">
-                            <span className="text-[10px] font-black text-slate-700 uppercase truncate">
-                              {row.label}
+                {mapMode === "map" ? (
+                  <div className="relative mt-3 min-h-72 flex-1 overflow-hidden rounded-lg border">
+                    <div className="absolute inset-0">
+                      <ClientOnlyMap dataVilles={dataVilles} missing={villesNonLocalisees} />
+                    </div>
+                  </div>
+                ) : dataClassement.length === 0 ? (
+                  <p className="m-auto text-sm text-muted-foreground">
+                    Aucun montant engagé avec ces filtres.
+                  </p>
+                ) : (
+                  <ol className="mt-3 max-h-80 space-y-3 overflow-y-auto pr-2">
+                    {dataClassement.map((row) => (
+                      <li key={`${rankingMode}-${row.label}-${row.ville ?? ""}`}>
+                        <div className="flex items-baseline justify-between gap-3 text-sm">
+                          <span className="min-w-0 truncate">
+                            <span className="font-medium">{row.label}</span>
+                            <span className="text-xs text-muted-foreground">
+                              {[row.adresse, row.ville, row.tranche ? `TR ${row.tranche}` : null]
+                                .filter(Boolean)
+                                .map((v) => ` · ${v}`)
+                                .join("")}
                             </span>
-                            {row.ville && (
-                              <span className="text-[9px] font-bold text-slate-400 truncate">
-                                {rankingMode === "tranche"
-                                  ? `· ${row.adresse ?? ""} · ${row.ville}`
-                                  : row.tranche
-                                    ? `· ${row.ville} · Tr. ${row.tranche}`
-                                    : `· ${row.ville}`}
-                              </span>
-                            )}
-                          </div>
-                          <span className="text-[10px] font-black text-slate-900 shrink-0">
-                            {money0(row.value)}
                           </span>
+                          <span className="tabnum shrink-0 font-medium">{money0(row.value)}</span>
                         </div>
-                        <div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden">
+                        <div
+                          className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted"
+                          aria-hidden
+                        >
                           <div
-                            className={`h-full rounded-full transition-all duration-1000 ${color}`}
-                            style={{ width: `${pct}%` }}
+                            className="h-full rounded-full bg-primary"
+                            style={{
+                              width: `${(row.value / (dataClassement[0]?.value || 1)) * 100}%`,
+                            }}
                           />
                         </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </>
-            )}
-          </article>
-          <article className="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm">
-            <div className="flex items-center justify-between mb-6">
-              <h3 className="text-[10px] font-black uppercase tracking-widest text-slate-400">
-                Engagé par catégorie
-              </h3>
-              <Filter className="size-3.5 text-slate-300" />
-            </div>
-            <div className="h-64">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={dataCategorieEngage}
-                    dataKey="value"
-                    nameKey="name"
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={60}
-                    outerRadius={90}
-                    paddingAngle={10}
-                    onClick={(e) => setDrilldownSector(e.name)}
-                    className="cursor-pointer"
-                  >
-                    {dataCategorieEngage.map((entry) => (
-                      <Cell
-                        key={entry.name}
-                        fill={SECTOR_COLORS[entry.name as keyof typeof SECTOR_COLORS]}
-                      />
+                      </li>
                     ))}
-                  </Pie>
-                  <Tooltip
-                    content={({ active, payload }) => {
-                      if (active && payload && payload.length) {
-                        const d = payload[0]?.payload as {
-                          name: string;
-                          value: number;
-                          count: number;
-                          paye: number;
-                        };
-                        return (
-                          <div className="bg-slate-900 text-white p-3 rounded-2xl shadow-2xl border-none">
-                            <p className="text-[10px] font-black uppercase mb-1">{d.name}</p>
-                            <p className="text-[9px] font-bold text-slate-400 uppercase mb-2">
-                              {d.count} lignes
-                            </p>
-                            <p className="text-xs font-black text-blue-400">
-                              Engagé : {money0(d.value)}
-                            </p>
-                            <p className="text-[9px] font-bold text-slate-400 uppercase">
-                              Payé : {money0(d.paye)}
-                            </p>
-                          </div>
-                        );
-                      }
-                      return null;
-                    }}
-                  />
-                  <Legend
-                    verticalAlign="bottom"
-                    height={36}
-                    iconType="circle"
-                    wrapperStyle={{
-                      fontSize: "9px",
-                      fontWeight: "black",
-                      textTransform: "uppercase",
-                      letterSpacing: "0.1em",
-                    }}
-                  />
-                </PieChart>
-              </ResponsiveContainer>
+                  </ol>
+                )}
+              </section>
             </div>
-            <p className="mt-4 text-[9px] text-center text-slate-400 font-black uppercase tracking-widest">
-              Cliquez pour voir les corps d'état
-            </p>
-          </article>
-        </div>
 
-        {/* V8.16k — section « Classement des Tranches » supprimée du dashboard : le classement
-            (villes / tranches / adresses) vit désormais dans l'onglet « Classement » de la
-            carte « Cartographie vs Classement ». */}
-
-        {/* JOURNAL DES COMMANDES */}
-        <section className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
-          <div className="p-5 border-b bg-slate-50/50 flex flex-wrap items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <h3 className="text-[10px] font-black uppercase tracking-widest text-slate-900">
-                Journal des Commandes
-              </h3>
-              <Badge className="bg-slate-200 text-slate-700 text-[9px] font-black uppercase tracking-tighter rounded-lg">
-                {filteredJournal.length} LIGNES
-              </Badge>
-            </div>
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="flex items-center gap-2">
-                <Label className="text-[9px] font-black uppercase text-slate-400 tracking-wider">
-                  Années
-                </Label>
-                <span className="text-[10px] font-black text-blue-600 bg-blue-50 px-2 py-0.5 rounded">
-                  {yearRange[0]}
-                </span>
-                <div className="relative w-36 h-6 flex items-center">
-                  <YearRangeSlider
-                    min={yearDomain[0]}
-                    max={yearDomain[1]}
-                    value={yearRange}
-                    onChange={setYearRange}
-                  />
-                </div>
-                <span className="text-[10px] font-black text-blue-600 bg-blue-50 px-2 py-0.5 rounded">
-                  {yearRange[1]}
-                </span>
-              </div>
-              <label className="flex items-center gap-2 cursor-pointer select-none">
-                <Checkbox
-                  checked={includeArchived}
-                  onCheckedChange={(checked) => setIncludeArchived(checked === true)}
-                  className="size-4"
-                />
-                <span className="text-[9px] font-black uppercase text-slate-500 tracking-wider">
-                  Inclure archivées
-                </span>
-              </label>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="text-[9px] font-black uppercase tracking-widest border-slate-200 rounded-lg h-8"
-                  >
-                    <SlidersHorizontal className="size-3 mr-1.5" /> PARAMÈTRES
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-96 p-4 rounded-2xl space-y-5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-black uppercase text-slate-900 tracking-widest">
-                      Filtres du Journal
-                    </span>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => {
-                        setSelectedTranches([]);
-                        setSelectedTypes([]);
-                        setSelectedEtats([]);
-                        setSelectedCharges([]);
-                        setProgFilter({ prog: true, hors: true });
-                      }}
-                      className="text-[9px] font-black text-red-500 h-6 px-2"
-                    >
-                      EFFACER
+            <section className="relative min-w-0 overflow-hidden rounded-xl border bg-card">
+              <div className="flex flex-wrap items-center gap-2 border-b px-4 py-2">
+                <h2 className="mr-auto text-sm font-semibold">
+                  Commandes{" "}
+                  <span className="tabnum font-normal text-muted-foreground">
+                    {filteredJournal.length}
+                  </span>
+                </h2>
+                <Bascule actif={actFilter} onClick={() => setActFilter((v) => !v)}>
+                  Anomalies seulement
+                </Bascule>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button variant="outline" size="sm">
+                      <SlidersHorizontal className="size-4" />
+                      Filtres{nbFiltresJournal > 0 ? ` (${nbFiltresJournal})` : ""}
                     </Button>
-                  </div>
-                  <div className="space-y-2">
-                    <Label className="text-[9px] font-black uppercase text-slate-400 tracking-wider">
-                      Tranche
-                    </Label>
+                  </PopoverTrigger>
+                  <PopoverContent align="end" className="w-80 space-y-3 p-4">
                     <MultiSelect
-                      label="Tranches"
-                      options={options.tranches}
-                      selected={selectedTranches}
-                      onChange={setSelectedTranches}
-                      icon={Layers}
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label className="text-[9px] font-black uppercase text-slate-400 tracking-wider">
-                      Type
-                    </Label>
-                    <MultiSelect
-                      label="Types"
+                      label="Tous les corps d'état"
+                      compte="corps d'état"
                       options={typeOptions}
                       selected={selectedTypes}
                       onChange={setSelectedTypes}
-                      icon={Wrench}
                     />
-                  </div>
-                  <div className="space-y-2">
-                    <Label className="text-[9px] font-black uppercase text-slate-400 tracking-wider">
-                      État
-                    </Label>
                     <MultiSelect
-                      label="États"
+                      label="Tous les états"
+                      compte="états"
                       options={etatOptions}
                       selected={selectedEtats}
                       onChange={setSelectedEtats}
-                      icon={CheckCircle2}
                     />
-                  </div>
-                  <div className="space-y-2">
-                    <Label className="text-[9px] font-black uppercase text-slate-400 tracking-wider">
-                      Chargé d'opération (Hist. CMD)
-                    </Label>
                     <MultiSelect
-                      label="Chargés d'opération"
+                      label="Tous les chargés d'opération"
+                      compte="chargés d'opération"
                       options={chargeOptions}
                       selected={selectedCharges}
                       onChange={setSelectedCharges}
-                      icon={User}
                     />
-                  </div>
-                  <div className="space-y-2">
-                    <Label className="text-[9px] font-black uppercase text-slate-400 tracking-wider">
-                      Programmation
-                    </Label>
-                    <div className="flex gap-2">
-                      <button
-                        onClick={() => setProgFilter((p) => ({ ...p, prog: !p.prog }))}
-                        className={`px-3 py-1.5 rounded-lg text-[9px] font-black transition-all border ${progFilter.prog ? "bg-green-600 text-white border-green-600 shadow-md" : "bg-slate-50 text-slate-500 border-slate-200"}`}
-                      >
-                        PROG.
-                      </button>
-                      <button
-                        onClick={() => setProgFilter((p) => ({ ...p, hors: !p.hors }))}
-                        className={`px-3 py-1.5 rounded-lg text-[9px] font-black transition-all border ${progFilter.hors ? "bg-orange-600 text-white border-orange-600 shadow-md" : "bg-slate-50 text-slate-500 border-slate-200"}`}
-                      >
-                        HORS
-                      </button>
-                    </div>
-                  </div>
-                </PopoverContent>
-              </Popover>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleLastYear}
-                className="text-[9px] font-black uppercase tracking-widest border-slate-200 rounded-lg h-8"
-              >
-                DERNIÈRE ANNÉE
-              </Button>
-            </div>
-          </div>
-          <div className="overflow-x-auto custom-scrollbar">
-            <table className="w-full text-left text-[10px] border-collapse">
-              <thead className="bg-slate-50 border-b text-slate-400 font-black uppercase tracking-widest">
-                <tr>
-                  <th className="p-4 w-20">Année</th>
-                  <th className="p-4 w-32">
-                    <button
-                      onClick={() => toggleSort("numero_commande")}
-                      className="flex items-center gap-1 hover:text-blue-600 transition-colors"
-                    >
-                      N° Commande{" "}
-                      {sortConfig?.key === "numero_commande" &&
-                        (sortConfig.direction === "asc" ? (
-                          <ArrowUp className="size-3" />
-                        ) : (
-                          <ArrowDown className="size-3" />
-                        ))}
-                    </button>
-                  </th>
-                  <th className="p-4 w-24">
-                    <button
-                      onClick={() => toggleSort("tranche_code")}
-                      className="flex items-center gap-1 hover:text-blue-600 transition-colors"
-                    >
-                      Tranche{" "}
-                      {sortConfig?.key === "tranche_code" &&
-                        (sortConfig.direction === "asc" ? (
-                          <ArrowUp className="size-3" />
-                        ) : (
-                          <ArrowDown className="size-3" />
-                        ))}
-                    </button>
-                  </th>
-                  <th className="p-4 w-48">Adresse</th>
-                  <th className="p-4 w-28">
-                    <button
-                      onClick={() => toggleSort("city")}
-                      className="flex items-center gap-1 hover:text-blue-600 transition-colors"
-                    >
-                      Ville{" "}
-                      {sortConfig?.key === "city" &&
-                        (sortConfig.direction === "asc" ? (
-                          <ArrowUp className="size-3" />
-                        ) : (
-                          <ArrowDown className="size-3" />
-                        ))}
-                    </button>
-                  </th>
-                  <th className="p-4 w-56">
-                    <Popover>
-                      <PopoverTrigger asChild>
-                        <button className="flex items-center gap-1 hover:text-blue-600">
-                          Descriptif <Search className="size-3" />
-                        </button>
-                      </PopoverTrigger>
-                      <PopoverContent className="w-80 p-4 rounded-2xl">
-                        <Label className="text-[9px] font-black uppercase mb-4 block">
-                          Recherche Descriptif
-                        </Label>
-                        <div className="relative">
-                          <Search className="absolute left-3 top-2.5 size-3.5 text-slate-400" />
-                          <Input
-                            type="text"
-                            value={tableFilters["descriptif"]?.search ?? ""}
-                            onChange={(e) =>
-                              setTableFilters((p) => ({
-                                ...p,
-                                descriptif: {
-                                  ...(p["descriptif"] ?? {}),
-                                  search: e.target.value,
-                                },
-                              }))
-                            }
-                            placeholder="Rechercher dans le descriptif..."
-                            autoFocus
-                            className="h-9 w-full rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-4 text-[10px] font-black uppercase focus:ring-2 focus:ring-blue-500 outline-none"
-                          />
-                        </div>
-                        {tableFilters["descriptif"]?.search ? (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() =>
-                              setTableFilters((p) => {
-                                const next = { ...(p["descriptif"] ?? {}) };
-                                delete next.search;
-                                return { ...p, descriptif: next };
-                              })
-                            }
-                            className="mt-2 text-[9px] font-black text-red-500 h-6 px-2"
-                          >
-                            EFFACER LA RECHERCHE
-                          </Button>
-                        ) : null}
-                      </PopoverContent>
-                    </Popover>
-                  </th>
-                  <th className="p-4 w-24">Type</th>
-                  <th className="p-4 w-28">Entreprise</th>
-                  <th className="p-4 w-32 text-right">
-                    <Popover>
-                      <PopoverTrigger asChild>
-                        <button className="flex items-center gap-1 ml-auto hover:text-blue-600">
-                          Engagé <Filter className="size-3" />
-                        </button>
-                      </PopoverTrigger>
-                      <PopoverContent className="w-64 p-4 rounded-2xl">
-                        <Label className="text-[9px] font-black uppercase mb-4 block">
-                          Plage Engagé (€)
-                        </Label>
-                        <div className="space-y-4">
-                          <Input
-                            type="number"
-                            placeholder="Min"
-                            onChange={(e) => {
-                              const value = Number(e.target.value);
-                              setTableFilters((p) => ({
-                                ...p,
-                                engage: {
-                                  ...(p["engage"] ?? {}),
-                                  ...(value ? { min: value } : {}),
-                                },
-                              }));
-                            }}
-                            className="h-8 text-[10px] font-black"
-                          />
-                          <Input
-                            type="number"
-                            placeholder="Max"
-                            onChange={(e) => {
-                              const value = Number(e.target.value);
-                              setTableFilters((p) => ({
-                                ...p,
-                                engage: {
-                                  ...(p["engage"] ?? {}),
-                                  ...(value ? { max: value } : {}),
-                                },
-                              }));
-                            }}
-                            className="h-8 text-[10px] font-black"
-                          />
-                        </div>
-                      </PopoverContent>
-                    </Popover>
-                  </th>
-                  <th className="p-4 w-32 text-right">Payé</th>
-                  <th className="p-4 w-16 text-center">Prog.</th>
-                  <th className="p-4 w-24">État</th>
-                  <th className="p-4 w-12 text-center">
-                    <button
-                      onClick={() => setActFilter((v) => !v)}
-                      title={
-                        actFilter
-                          ? "Désactiver le filtre anomalies"
-                          : "Filtrer les commandes avec anomalie"
-                      }
-                      className={`px-1.5 py-0.5 rounded text-[8px] font-black uppercase transition-all ${
-                        actFilter
-                          ? "bg-blue-600 text-white shadow-sm"
-                          : "text-slate-400 hover:text-blue-600"
-                      }`}
-                    >
-                      ACT.
-                    </button>
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {filteredJournal.length === 0 && (
-                  <tr>
-                    <td
-                      colSpan={13}
-                      className="p-8 text-center text-[10px] font-bold uppercase tracking-widest text-slate-400"
-                    >
-                      {actFilter ? "Aucune anomalie détectée" : "Aucune commande"}
-                    </td>
-                  </tr>
-                )}
-                {filteredJournal.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map((row) => {
-                  const modif = historyMap.get(row.id);
-                  const alertes = getAlertesCommande(row);
-                  const sect = secteurDe(row);
-                  const isProg = !!row.ligne_budget;
-                  return (
-                    <tr key={row.id} className="hover:bg-blue-50/30 transition-colors group">
-                      <td className="p-4 font-bold text-slate-400">{yearOf(row)}</td>
-                      <td className="p-4 font-black truncate">
-                        {row.sans_commande ? (
-                          <span className="inline-block rounded bg-slate-200 px-2 py-0.5 text-[8px] font-black uppercase tracking-wider text-slate-600">
-                            Sans commande
-                          </span>
-                        ) : (
-                          <button
-                            onClick={() => {
-                              // V8.12 — la ligne est garantie « commande » ici (hors badge
-                              // « Sans commande ») : cast sûr vers le type enrichi.
-                              setSelectedDetail(row as CommandeTravauxEnrichie);
-                              // Ouvre la fiche VIA l'URL (param ?commande=) en FUSIONNANT avec
-                              // les autres paramètres (de/a) : le bouton retour navigateur
-                              // retirera le param et fermera l'overlay.
-                              if (row.numero_commande) {
-                                navigate({
-                                  search: (prev) => ({ ...prev, commande: row.numero_commande }),
-                                });
-                              }
-                            }}
-                            className="hover:underline flex items-center gap-1 text-blue-600"
-                          >
-                            {row.numero_commande}
-                            <Info className="size-3 opacity-0 group-hover:opacity-100" />
-                          </button>
-                        )}
-                      </td>
-                      <td className="p-4 font-black text-slate-700 truncate">
-                        <Link
-                          to="/adresses"
-                          search={construireSearchAdresses({ tranche: row.tranche_code })}
-                          className="hover:underline"
-                        >
-                          {row.tranche_code || "—"}
-                        </Link>
-                        {etiquettesParTranche[row.tranche_code ?? ""] ? (
-                          <span className="mt-0.5 block">
-                            <EtiquetteTranche
-                              etiquette={etiquettesParTranche[row.tranche_code ?? ""]}
-                            />
-                          </span>
-                        ) : null}
-                      </td>
-                      <td className="p-4 font-bold text-slate-600 truncate uppercase">
-                        {adresseRuesParTranche[row.tranche_code ?? ""] || row.adresse || "—"}
-                      </td>
-                      <td className="p-4 font-bold text-slate-500 truncate uppercase">
-                        {villeDeCommande(row, tranchesDetails, villesGeo ?? []) || "—"}
-                      </td>
-                      <td className="p-4 text-slate-500 truncate">{row.descriptif || "—"}</td>
-                      <td className="p-4">
-                        <span
-                          className={`px-2 py-0.5 rounded text-[8px] font-black ${sect === "GT" ? "bg-blue-100 text-blue-700" : sect === "GE" ? "bg-teal-100 text-teal-700" : "bg-orange-100 text-orange-700"}`}
-                        >
-                          {sect}
-                        </span>
-                      </td>
-                      <td className="p-4 font-bold text-slate-500 truncate">
-                        {row.numero_fournisseur || "—"}
-                      </td>
-                      <td className="p-4 text-right font-black text-slate-900">
-                        {money0(row.engage)}
-                      </td>
-                      <td className="p-4 text-right text-slate-600">{money0(row.paye)}</td>
-                      <td className="p-4 text-center">
-                        <div
-                          className={`mx-auto size-2 rounded-full ${isProg ? "bg-green-500 shadow-green-200" : "bg-slate-300"} shadow-sm`}
+                    <div className="space-y-1.5">
+                      <Label>Montant engagé</Label>
+                      <div className="flex items-center gap-2">
+                        <Input
+                          type="number"
+                          placeholder="De"
+                          aria-label="Montant engagé minimum"
+                          value={tableFilters["engage"]?.min ?? ""}
+                          onChange={(e) => filtrerMontant("min", e.target.value)}
                         />
-                      </td>
-                      <td className="p-4 truncate">
-                        <span className="text-slate-400 font-black uppercase text-[8px]">
-                          {row.etat_travaux || row.etat_commande || "—"}
-                        </span>
-                      </td>
-                      <td className="p-4 text-center">
-                        {alertes.length > 0 || modif ? (
-                          <div className="flex items-center justify-center gap-1">
-                            {alertes.length > 0 && (
-                              <Popover>
-                                <PopoverTrigger asChild>
-                                  <button
-                                    className="text-red-500 hover:scale-110"
-                                    title={alertes.join("\n")}
-                                    aria-label="Anomalies de données"
-                                  >
-                                    <AlertCircle className="size-4" />
-                                  </button>
-                                </PopoverTrigger>
-                                <PopoverContent
-                                  className="w-80 rounded-2xl border-red-200 shadow-2xl p-3"
-                                  align="start"
-                                >
-                                  <p className="text-[9px] font-black uppercase tracking-widest text-red-500 mb-2">
-                                    Anomalies données
-                                  </p>
-                                  <div className="space-y-1">
-                                    {alertes.map((alerte, i) => (
-                                      <p
-                                        key={i}
-                                        className="text-[10px] font-bold text-slate-700 leading-snug"
-                                      >
-                                        {alerte}
-                                      </p>
-                                    ))}
-                                  </div>
-                                </PopoverContent>
-                              </Popover>
-                            )}
-                            {modif && (
-                              <button
-                                onClick={() => {
-                                  setSelectedModif(modif);
-                                  setVersionChoice("B");
-                                }}
-                                className="text-amber-500 hover:scale-110"
-                              >
-                                <AlertTriangle className="size-4 fill-amber-50" />
-                              </button>
-                            )}
-                          </div>
-                        ) : (
-                          <div className="size-4 mx-auto rounded-full border-2 border-slate-100 group-hover:border-slate-200" />
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-          {filteredJournal.length > PAGE_SIZE ? (
-            <div className="p-4 bg-slate-50/50 border-t flex items-center justify-between">
-              <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest">
-                PAGE {page} SUR {Math.ceil(filteredJournal.length / PAGE_SIZE) || 1}
-              </span>
-              <div className="flex gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-8 font-black text-[9px] rounded-xl uppercase tracking-widest"
-                  disabled={page === 1}
-                  onClick={() => setPage((p) => p - 1)}
-                >
-                  PRÉCÉDENT
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-8 font-black text-[9px] rounded-xl uppercase tracking-widest"
-                  disabled={page * PAGE_SIZE >= filteredJournal.length}
-                  onClick={() => setPage((p) => p + 1)}
-                >
-                  SUIVANT
-                </Button>
+                        <Input
+                          type="number"
+                          placeholder="À"
+                          aria-label="Montant engagé maximum"
+                          value={tableFilters["engage"]?.max ?? ""}
+                          onChange={(e) => filtrerMontant("max", e.target.value)}
+                        />
+                      </div>
+                    </div>
+                    <label className="flex cursor-pointer items-center gap-2 text-sm">
+                      <Checkbox
+                        checked={includeArchived}
+                        onCheckedChange={(checked) => setIncludeArchived(checked === true)}
+                      />
+                      Inclure les commandes archivées
+                    </label>
+                  </PopoverContent>
+                </Popover>
               </div>
-            </div>
-          ) : null}
-        </section>
-      </div>
+              {filteredJournal.length === 0 ? (
+                <EtatVide
+                  className="m-4"
+                  titre={actFilter ? "Aucune anomalie" : "Aucune commande avec ces filtres"}
+                  texte={
+                    actFilter
+                      ? "Toutes les commandes affichées sont cohérentes."
+                      : "Élargissez la période ou retirez un filtre."
+                  }
+                  action={
+                    <Button variant="outline" size="sm" onClick={reset}>
+                      Réinitialiser les filtres
+                    </Button>
+                  }
+                />
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[1000px] text-left text-sm">
+                    <thead className="border-b bg-muted text-xs text-muted-foreground">
+                      <tr className="[&>th]:px-3 [&>th]:py-2 [&>th]:font-medium">
+                        <EnteteTri cle="numero_commande" tri={sortConfig} surTri={toggleSort}>
+                          Commande
+                        </EnteteTri>
+                        <EnteteTri cle="tranche_code" tri={sortConfig} surTri={toggleSort}>
+                          Tranche
+                        </EnteteTri>
+                        <EnteteTri cle="city" tri={sortConfig} surTri={toggleSort}>
+                          Adresse
+                        </EnteteTri>
+                        <EnteteTri cle="descriptif" tri={sortConfig} surTri={toggleSort}>
+                          Travaux
+                        </EnteteTri>
+                        <th>Catégorie</th>
+                        <EnteteTri cle="fournisseur" tri={sortConfig} surTri={toggleSort}>
+                          Entreprise
+                        </EnteteTri>
+                        <EnteteTri cle="engage" tri={sortConfig} surTri={toggleSort} droite>
+                          Engagé
+                        </EnteteTri>
+                        <EnteteTri cle="paye" tri={sortConfig} surTri={toggleSort} droite>
+                          Payé
+                        </EnteteTri>
+                        <th>État</th>
+                        <th>
+                          <span className="sr-only">Anomalies</span>
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y">
+                      {filteredJournal
+                        .slice((pageAffichee - 1) * PAGE_SIZE, pageAffichee * PAGE_SIZE)
+                        .map((row) => {
+                          const modif = historyMap.get(row.id);
+                          const alertes = getAlertesCommande(row);
+                          const etiquette = etiquettesParTranche[row.tranche_code ?? ""];
+                          return (
+                            <tr
+                              key={row.id}
+                              className="align-top hover:bg-accent/50 [&>td]:px-3 [&>td]:py-2"
+                            >
+                              <td className="tabnum whitespace-nowrap">
+                                {row.sans_commande ? (
+                                  <span className="text-muted-foreground">Sans commande</span>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setSelectedDetail(row as CommandeTravauxEnrichie);
+                                      // Fiche pilotée par l'URL : le retour navigateur la ferme.
+                                      if (row.numero_commande)
+                                        navigate({
+                                          search: (prev) => ({
+                                            ...prev,
+                                            commande: row.numero_commande,
+                                          }),
+                                        });
+                                    }}
+                                    className="cursor-pointer font-medium text-primary hover:underline"
+                                  >
+                                    {row.numero_commande}
+                                  </button>
+                                )}
+                                <span className="block text-xs text-muted-foreground">
+                                  {yearOf(row)}
+                                </span>
+                              </td>
+                              <td>
+                                <Link
+                                  to="/adresses"
+                                  search={construireSearchAdresses({ tranche: row.tranche_code })}
+                                  className="tabnum font-medium hover:underline"
+                                >
+                                  {row.tranche_code || "—"}
+                                </Link>
+                                {etiquette ? (
+                                  <span className="mt-0.5 block">
+                                    <EtiquetteTranche etiquette={etiquette} />
+                                  </span>
+                                ) : null}
+                              </td>
+                              <td>
+                                {adresseRuesParTranche[row.tranche_code ?? ""] ||
+                                  row.adresse ||
+                                  "—"}
+                                <span className="block text-xs text-muted-foreground">
+                                  {villeDeCommande(row, tranchesDetails, villesGeo ?? []) ?? ""}
+                                </span>
+                              </td>
+                              <td className="max-w-80">
+                                <span className="line-clamp-2">{row.descriptif || "—"}</span>
+                              </td>
+                              <td>
+                                <CategorieBadge code={secteurDe(row)} />
+                                {!row.ligne_budget ? (
+                                  <span className="mt-0.5 block text-xs text-muted-foreground">
+                                    Hors programme
+                                  </span>
+                                ) : null}
+                              </td>
+                              <td className="max-w-48 truncate">
+                                {row.fournisseur || row.numero_fournisseur || "—"}
+                              </td>
+                              <td className="tabnum whitespace-nowrap text-right font-medium">
+                                {money0(row.engage)}
+                              </td>
+                              <td className="tabnum whitespace-nowrap text-right text-muted-foreground">
+                                {money0(row.paye)}
+                              </td>
+                              <td className="whitespace-nowrap">
+                                {row.etat_travaux || row.etat_commande || "—"}
+                              </td>
+                              <td>
+                                <div className="flex justify-end gap-1">
+                                  {alertes.length > 0 ? (
+                                    <Popover>
+                                      <PopoverTrigger asChild>
+                                        <button
+                                          type="button"
+                                          className="cursor-pointer text-destructive"
+                                          aria-label="Voir les anomalies de cette commande"
+                                        >
+                                          <AlertCircle className="size-4" />
+                                        </button>
+                                      </PopoverTrigger>
+                                      <PopoverContent className="w-80 p-3 text-sm" align="end">
+                                        <p className="font-semibold">À vérifier</p>
+                                        <ul className="mt-1 list-disc space-y-1 pl-4">
+                                          {alertes.map((alerte) => (
+                                            <li key={alerte}>{alerte}</li>
+                                          ))}
+                                        </ul>
+                                      </PopoverContent>
+                                    </Popover>
+                                  ) : null}
+                                  {modif ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setSelectedModif(modif);
+                                        setVersionChoice("B");
+                                      }}
+                                      className="cursor-pointer text-warning-text"
+                                      aria-label="Deux versions de cette commande : choisir"
+                                    >
+                                      <AlertTriangle className="size-4" />
+                                    </button>
+                                  ) : null}
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              {nbPages > 1 ? (
+                <div className="flex items-center justify-between gap-2 border-t px-4 py-2">
+                  <span className="tabnum text-xs text-muted-foreground">
+                    Page {pageAffichee} sur {nbPages}
+                  </span>
+                  <div className="flex gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={pageAffichee === 1}
+                      onClick={() => setPage(pageAffichee - 1)}
+                    >
+                      Précédent
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={pageAffichee >= nbPages}
+                      onClick={() => setPage(pageAffichee + 1)}
+                    >
+                      Suivant
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
+            </section>
+          </>
+        )}
+      </main>
 
-      {/* MODALE FICHE DÉTAILLÉE ÉDITABLE — composant PARTAGÉ (Dashboard + Fournisseur) */}
       <CommandeFicheDialog
         open={!!selectedDetail}
         commande={selectedDetail}
@@ -2314,244 +1630,265 @@ function DashboardTravauxPage() {
 
       <DecideDialog state={decide} onClose={() => setDecide(null)} onSave={handleSaveDecision} />
 
-      {/* DRILL-DOWN SECTEUR */}
       <Dialog open={!!drilldownSector} onOpenChange={(o) => !o && setDrilldownSector(null)}>
-        <DialogContent className="max-w-xl rounded-3xl border-none shadow-2xl">
+        <DialogContent className="max-w-xl">
           <DialogHeader>
-            <DialogTitle className="text-lg font-black uppercase tracking-tight">
-              Détail : {drilldownSector}
-            </DialogTitle>
-            <DialogDescription className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-              Répartition Engagé par Corps d'état
-            </DialogDescription>
+            <DialogTitle>{drilldownSector} par corps d'état</DialogTitle>
+            <DialogDescription>Montants engagés, {periode}.</DialogDescription>
           </DialogHeader>
-          <div className="py-4 space-y-2 max-h-[60vh] overflow-y-auto pr-2 custom-scrollbar">
-            {dataDrilldown.map((d, i) => (
-              <div
-                key={d.name}
-                className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-100 hover:border-blue-200 transition-colors"
-              >
-                <div className="flex items-center gap-3">
-                  <span className="text-[9px] font-black text-slate-300">#0{i + 1}</span>
-                  <span className="text-[10px] font-black text-slate-700 uppercase">{d.name}</span>
-                </div>
-                <span className="text-[10px] font-black text-blue-600">{money0(d.value)}</span>
-              </div>
-            ))}
-          </div>
-          <DialogFooter>
-            <Button
-              onClick={() => setDrilldownSector(null)}
-              className="w-full bg-slate-900 font-black text-[10px] rounded-xl uppercase tracking-widest h-12"
-            >
-              FERMER
-            </Button>
-          </DialogFooter>
+          {dataDrilldown.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Aucun montant engagé.</p>
+          ) : (
+            <ul className="divide-y rounded-lg border">
+              {dataDrilldown.map((d) => (
+                <li key={d.name} className="flex justify-between gap-4 px-3 py-2 text-sm">
+                  <span>{d.name}</span>
+                  <span className="tabnum font-medium">{money0(d.value)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
         </DialogContent>
       </Dialog>
 
-      {/* ALERTE MODIFICATIONS (⚠️) */}
       <Dialog open={!!selectedModif} onOpenChange={(o) => !o && setSelectedModif(null)}>
-        <DialogContent className="max-w-4xl rounded-3xl overflow-hidden p-0 border-none shadow-2xl">
-          <div className="bg-amber-500 p-6 text-white">
-            <div className="flex items-center gap-3">
-              <AlertTriangle className="size-8" />
-              <div>
-                <h2 className="text-xl font-black uppercase tracking-tight">
-                  Conflit de version détecté
-                </h2>
-                <p className="text-[10px] font-black opacity-80 uppercase tracking-widest">
-                  Commande N°{" "}
-                  {(
-                    selectedModif as unknown as { travaux_commandes?: { numero_commande?: string } }
-                  )?.travaux_commandes?.numero_commande || "—"}
-                </p>
-              </div>
-            </div>
-          </div>
-          <div className="p-8 space-y-8 bg-white">
-            <div className="grid grid-cols-2 gap-8">
-              <div
-                className={`rounded-2xl border-2 p-6 transition-all ${versionChoice === "A" ? "border-blue-600 bg-blue-50/30 ring-4 ring-blue-50" : "border-slate-100 bg-slate-50"}`}
-              >
-                <div className="flex items-center justify-between mb-4">
-                  <span className="text-[9px] font-black uppercase tracking-widest text-slate-400">
-                    VERSION ACTUELLE (A)
-                  </span>
-                  <RadioGroup
-                    value={versionChoice}
-                    onValueChange={(v) => setVersionChoice(v as "A" | "B")}
-                  >
-                    <div className="flex items-center space-x-2">
-                      <RadioGroupItem value="A" id="vA" />
-                      <Label
-                        htmlFor="vA"
-                        className="text-[10px] font-black cursor-pointer uppercase"
-                      >
-                        GARDER L'ANCIENNE
-                      </Label>
-                    </div>
-                  </RadioGroup>
-                </div>
-                <div className="space-y-3">
-                  {selectedModif?.avant &&
-                    Object.entries(selectedModif.avant).map(([k, v]) => (
-                      <div
-                        key={k}
-                        className="flex justify-between text-[10px] border-b border-slate-100 pb-1"
-                      >
-                        <span className="text-slate-400 font-black uppercase tracking-tighter">
-                          {k.replace(/_/g, " ")}
-                        </span>
-                        <span className="text-slate-900 font-bold">{text(v)}</span>
-                      </div>
-                    ))}
-                </div>
-              </div>
-              <div
-                className={`rounded-2xl border-2 p-6 transition-all ${versionChoice === "B" ? "border-blue-600 bg-blue-50/30 ring-4 ring-blue-50" : "border-slate-100 bg-slate-50"}`}
-              >
-                <div className="flex items-center justify-between mb-4">
-                  <span className="text-[9px] font-black uppercase tracking-widest text-slate-400">
-                    VERSION IMPORTÉE (B)
-                  </span>
-                  <RadioGroup
-                    value={versionChoice}
-                    onValueChange={(v) => setVersionChoice(v as "A" | "B")}
-                  >
-                    <div className="flex items-center space-x-2">
-                      <RadioGroupItem value="B" id="vB" />
-                      <Label
-                        htmlFor="vB"
-                        className="text-[10px] font-black cursor-pointer uppercase"
-                      >
-                        GARDER LA NOUVELLE
-                      </Label>
-                    </div>
-                  </RadioGroup>
-                </div>
-                <div className="space-y-3">
-                  {selectedModif?.apres &&
-                    Object.entries(selectedModif.apres).map(([k, v]) => {
-                      const changed =
-                        JSON.stringify(selectedModif.avant?.[k]) !== JSON.stringify(v);
-                      return (
-                        <div
-                          key={k}
-                          className={`flex justify-between text-[10px] border-b border-slate-100 pb-1 ${changed ? "text-blue-600 font-black bg-blue-50 -mx-2 px-2 rounded" : ""}`}
-                        >
-                          <span className="text-slate-400 font-black uppercase tracking-tighter">
-                            {k.replace(/_/g, " ")}
-                          </span>
-                          <span>{text(v)}</span>
-                        </div>
-                      );
-                    })}
-                </div>
-              </div>
-            </div>
-            <div className="flex gap-4">
-              <Button
-                className="flex-1 h-12 bg-slate-900 hover:bg-slate-800 text-white font-black text-[11px] uppercase tracking-[0.2em] rounded-2xl shadow-xl"
-                onClick={handleResolve}
-                disabled={resolveMutation.isPending}
-              >
-                VALIDER LA DÉCISION
-              </Button>
-              <Button
-                variant="ghost"
-                className="h-12 px-8 font-black text-[11px] uppercase tracking-widest rounded-2xl"
-                onClick={() => setSelectedModif(null)}
-              >
-                ANNULER
-              </Button>
-            </div>
-            {resolveMutation.isError ? (
-              <p className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive">
-                La résolution a échoué :{" "}
-                {resolveMutation.error instanceof Error
-                  ? resolveMutation.error.message
-                  : "erreur inconnue"}
-                . L'alerte reste active.
-              </p>
-            ) : null}
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      {/* ERREURS IMPORT */}
-      <Dialog
-        open={!!selectedImportErrors}
-        onOpenChange={(o) => !o && setSelectedImportErrors(null)}
-      >
-        <DialogContent className="max-w-2xl rounded-3xl border-none shadow-2xl">
+        <DialogContent className="max-w-4xl">
           <DialogHeader>
-            <DialogTitle className="text-lg font-black uppercase tracking-tight flex items-center gap-2 text-red-600">
-              <AlertCircle className="size-5" /> Analyse des Erreurs d'Import
+            <DialogTitle>
+              Commande{" "}
+              {(selectedModif as unknown as { travaux_commandes?: { numero_commande?: string } })
+                ?.travaux_commandes?.numero_commande ?? ""}{" "}
+              : deux versions
             </DialogTitle>
-            <DialogDescription className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-              Fichier : {selectedImportErrors?.fichier}
+            <DialogDescription>
+              Le dernier import contient des valeurs différentes de celles enregistrées. Choisissez
+              la version à garder.
             </DialogDescription>
           </DialogHeader>
-          <div className="py-4 space-y-4 max-h-[60vh] overflow-y-auto pr-2 custom-scrollbar">
-            <div className="bg-red-50 p-5 rounded-2xl border border-red-100 text-xs text-red-800 font-bold uppercase tracking-tight leading-relaxed">
-              {selectedImportErrors?.erreurs} lignes ont été rejetées car le numéro de commande
-              était manquant ou les données financières étaient corrompues.
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100">
-                <p className="text-[9px] font-black text-slate-400 uppercase mb-1">Total Scanné</p>
-                <p className="text-xl font-black text-slate-900">{selectedImportErrors?.lignes}</p>
-              </div>
-              <div className="p-4 rounded-2xl bg-green-50 border border-green-100">
-                <p className="text-[9px] font-black text-green-400 uppercase mb-1">Réussites</p>
-                <p className="text-xl font-black text-green-700">{selectedImportErrors?.creees}</p>
-              </div>
-            </div>
-            {/* V8.16j — lignes budgétaires incohérentes (même LB, budgets différents) */}
-            {alertesLB.length > 0 && (
-              <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-800">
-                <p className="flex items-center gap-2 font-black uppercase tracking-widest">
-                  <AlertTriangle className="size-4 text-amber-600 shrink-0" />
-                  {alertesLB.length} ligne{alertesLB.length > 1 ? "s" : ""} budgétaire
-                  {alertesLB.length > 1 ? "s" : ""} incohérente{alertesLB.length > 1 ? "s" : ""}
-                </p>
-                <div className="mt-2 space-y-2">
-                  {alertesLB.map((a) => (
+          <RadioGroup
+            value={versionChoice}
+            onValueChange={(v) => setVersionChoice(v as "A" | "B")}
+            className="grid gap-4 md:grid-cols-2"
+          >
+            {(
+              [
+                ["A", "Version enregistrée", selectedModif?.avant],
+                ["B", "Version importée", selectedModif?.apres],
+              ] as const
+            ).map(([code, titre, valeurs]) => (
+              <label
+                key={code}
+                className={cn(
+                  "cursor-pointer rounded-xl border p-4",
+                  versionChoice === code && "border-primary ring-1 ring-primary",
+                )}
+              >
+                <span className="flex items-center gap-2 text-sm font-semibold">
+                  <RadioGroupItem value={code} />
+                  {titre}
+                </span>
+                <dl className="mt-3 space-y-1 text-xs">
+                  {Object.entries(valeurs ?? {}).map(([k, v]) => (
                     <div
-                      key={a.ligne_budget}
-                      className="rounded-xl border border-amber-200 bg-white/60 p-3"
+                      key={k}
+                      className={cn(
+                        "flex justify-between gap-3 rounded px-1 py-0.5",
+                        JSON.stringify(selectedModif?.avant?.[k]) !==
+                          JSON.stringify(selectedModif?.apres?.[k]) &&
+                          "bg-warning/15 font-semibold",
+                      )}
                     >
-                      <p className="font-black uppercase">LB {a.ligne_budget}</p>
-                      <p className="mt-0.5 font-bold">
-                        {a.budgets.map((b) => money0(b)).join(" vs ")} ({a.nbLignes} lignes)
-                      </p>
+                      <dt className="text-muted-foreground">{k.replace(/_/g, " ")}</dt>
+                      <dd className="text-right">{text(v)}</dd>
                     </div>
                   ))}
-                </div>
-                <p className="mt-2 font-bold text-amber-600">
-                  La même ligne budgétaire porte des montants différents — l&apos;enveloppe sera
-                  re-calculée au prochain import.
-                </p>
-              </div>
-            )}
-          </div>
+                </dl>
+              </label>
+            ))}
+          </RadioGroup>
+          {resolveMutation.isError ? (
+            <EtatErreur titre="Le choix n'a pas été enregistré" erreur={resolveMutation.error} />
+          ) : null}
           <DialogFooter>
-            <Button
-              onClick={() => setSelectedImportErrors(null)}
-              className="w-full bg-slate-900 font-black text-[10px] rounded-2xl uppercase tracking-widest h-12"
-            >
-              COMPRIS
+            <Button variant="outline" onClick={() => setSelectedModif(null)}>
+              Annuler
+            </Button>
+            <Button onClick={handleResolve} disabled={resolveMutation.isPending}>
+              Garder cette version
             </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={anomaliesOuvertes} onOpenChange={setAnomaliesOuvertes}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Points à vérifier dans le suivi</DialogTitle>
+            <DialogDescription>
+              {dernierImportExercice
+                ? `Dernier import ${exercice} : ${formatDateImportFr(dernierImportExercice.demarre_at)}, ${dernierImportExercice.lignes} lignes lues.`
+                : `Aucun import pour ${exercice}.`}
+            </DialogDescription>
+          </DialogHeader>
+          {nbErreursImport > 0 ? (
+            <p className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm">
+              {nbErreursImport} lignes rejetées : numéro de commande manquant ou montants
+              illisibles. Corrigez-les dans le fichier Excel, puis importez-le de nouveau.
+            </p>
+          ) : null}
+          {alertesLB.length > 0 ? (
+            <div className="space-y-2 text-sm">
+              <p>
+                Ces lignes budgétaires portent plusieurs montants. Le budget total sera juste une
+                fois le fichier corrigé et réimporté.
+              </p>
+              <ul className="divide-y rounded-lg border">
+                {alertesLB.map((a) => (
+                  <li key={a.ligne_budget} className="flex justify-between gap-4 px-3 py-2">
+                    <span className="font-medium">
+                      {a.ligne_budget}{" "}
+                      <span className="font-normal text-muted-foreground">{a.nbLignes} lignes</span>
+                    </span>
+                    <span className="tabnum">{a.budgets.map((b) => money0(b)).join(" ou ")}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
         </DialogContent>
       </Dialog>
       {historyFor ? (
         <CommandeHistoriqueDialog commande={historyFor} onClose={() => setHistoryFor(null)} />
       ) : null}
-    </main>
+    </div>
   );
 }
+
+/** Bouton à deux états (filtre actif ou non). */
+function Bascule({
+  actif,
+  onClick,
+  children,
+}: {
+  actif: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={actif}
+      onClick={onClick}
+      className={cn(
+        "h-8 cursor-pointer rounded-md border px-2.5 text-xs font-medium transition-colors",
+        actif
+          ? "border-primary/40 bg-primary/10 text-primary"
+          : "bg-card text-muted-foreground hover:text-foreground",
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+function Legende({ couleur, children }: { couleur: string; children: ReactNode }) {
+  return (
+    <li className="flex items-center gap-1.5">
+      <span className="size-2 rounded-full" style={{ backgroundColor: couleur }} aria-hidden />
+      {children}
+    </li>
+  );
+}
+
+function EnteteTri({
+  cle,
+  tri,
+  surTri,
+  droite = false,
+  children,
+}: {
+  cle: string;
+  tri: { key: string; direction: "asc" | "desc" } | null;
+  surTri: (cle: string) => void;
+  droite?: boolean;
+  children: ReactNode;
+}) {
+  const actif = tri?.key === cle;
+  const Icone = tri?.direction === "asc" ? ArrowUp : ArrowDown;
+  return (
+    <th aria-sort={actif ? (tri.direction === "asc" ? "ascending" : "descending") : "none"}>
+      <button
+        type="button"
+        onClick={() => surTri(cle)}
+        className={cn(
+          "flex cursor-pointer items-center gap-1 whitespace-nowrap hover:text-foreground",
+          droite && "ml-auto",
+          actif && "text-foreground",
+        )}
+      >
+        {children}
+        {actif ? <Icone className="size-3" /> : null}
+      </button>
+    </th>
+  );
+}
+
+function CategorieBadge({ code }: { code: string }) {
+  return code === "GT" || code === "GE" || code === "CP" ? (
+    <PspSecteurBadge categorie={code} />
+  ) : (
+    <span>{code}</span>
+  );
+}
+
+/** Une catégorie : payé, engagé non payé et reste, sur le budget (ou l'engagé s'il le dépasse). */
+function LigneCategorie({
+  cat,
+  surClic,
+}: {
+  cat: ReturnType<typeof calculerStatsSuiviAnnuel>["cat"][number];
+  surClic: () => void;
+}) {
+  const echelle = Math.max(cat.budget, cat.engage, 1);
+  const nonPaye = Math.max(0, cat.engage - cat.paye);
+  return (
+    <button
+      type="button"
+      onClick={surClic}
+      className="w-full cursor-pointer rounded-lg px-2 py-2 text-left hover:bg-accent/60"
+    >
+      <span className="flex items-baseline justify-between gap-2 text-sm">
+        <span className="font-semibold">{cat.code}</span>
+        <span className="tabnum">
+          {money0(cat.engage)}
+          <span className="text-muted-foreground">
+            {cat.budget > 0 ? ` engagés sur ${money0(cat.budget)}` : " engagés, budget à définir"}
+          </span>
+        </span>
+      </span>
+      <span className="mt-1.5 flex h-2 gap-0.5 overflow-hidden rounded-full bg-muted" aria-hidden>
+        <span
+          className="bg-success"
+          style={{ width: `${(Math.min(cat.paye, cat.engage) / echelle) * 100}%` }}
+        />
+        <span className="bg-primary" style={{ width: `${(nonPaye / echelle) * 100}%` }} />
+      </span>
+      <span className="mt-1.5 flex flex-wrap gap-x-3 text-xs text-muted-foreground">
+        <span className="tabnum">Payé {money0(cat.paye)}</span>
+        {cat.overrun > 0 ? (
+          <span className="tabnum font-medium text-destructive">
+            Dépassement {money0(cat.overrun)}
+          </span>
+        ) : (
+          <span className="tabnum">Reste {money0(cat.reste)}</span>
+        )}
+        {cat.hors > 0 ? <span className="tabnum">Hors programme {money0(cat.hors)}</span> : null}
+        {cat.nbSuivi > 0 ? <span>{cat.nbSuivi} sans commande</span> : null}
+      </span>
+    </button>
+  );
+}
+
 function CommandeHistoriqueDialog({
   commande,
   onClose,
@@ -2611,11 +1948,11 @@ function CommandeHistoriqueDialog({
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto rounded-3xl">
+      <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto rounded-xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <History className="size-4 text-blue-600" />
-            Historique — Commande N° {commande.numero_commande}
+            <History className="size-4 text-primary" />
+            Historique de la commande {commande.numero_commande}
           </DialogTitle>
           <DialogDescription>
             Année d'exercice : {commande.annee_exercice ?? "—"} · {rows.length} événement(s)
@@ -2635,37 +1972,37 @@ function CommandeHistoriqueDialog({
               return (
                 <div
                   key={h.id}
-                  className="rounded-2xl border border-slate-100 bg-slate-50/50 p-4 space-y-2"
+                  className="rounded-xl border border-border bg-muted/40 p-4 space-y-2"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[10px] font-black uppercase tracking-widest text-blue-600 bg-blue-50 px-2 py-0.5 rounded">
+                    <span className="text-xs font-semibold text-primary bg-primary/10 px-2 py-0.5 rounded">
                       {operationLabel[h.operation] ?? h.operation}
                     </span>
-                    <span className="text-[10px] text-slate-400 font-bold">
+                    <span className="text-xs text-muted-foreground font-semibold">
                       {new Date(h.created_at).toLocaleString("fr-FR")}
                     </span>
                   </div>
 
                   {isResolution ? (
-                    <p className="text-xs font-bold text-slate-700">
+                    <p className="text-xs font-semibold text-foreground">
                       Version conservée : {String(apres["version_conservee"] ?? "—")}
                     </p>
                   ) : null}
 
                   {isConflit ? (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                      <div className="rounded-xl bg-white border border-slate-100 p-3 space-y-1">
-                        <p className="text-[9px] font-black uppercase text-slate-400">
+                      <div className="rounded-xl bg-card border border-border p-3 space-y-1">
+                        <p className="text-[11px] font-semibold text-muted-foreground">
                           Ancienne version
                         </p>
                         {displayedKeys.map((k) => (
                           <p key={k} className="flex justify-between gap-2">
-                            <span className="text-slate-400">{keyLabel[k] ?? k}</span>
+                            <span className="text-muted-foreground">{keyLabel[k] ?? k}</span>
                             <span
                               className={
                                 String(avant[k]) !== String(apres[k])
-                                  ? "text-red-500 font-bold"
-                                  : "text-slate-700"
+                                  ? "text-destructive font-semibold"
+                                  : "text-foreground"
                               }
                             >
                               {fmt(k, avant[k])}
@@ -2673,18 +2010,18 @@ function CommandeHistoriqueDialog({
                           </p>
                         ))}
                       </div>
-                      <div className="rounded-xl bg-white border border-slate-100 p-3 space-y-1">
-                        <p className="text-[9px] font-black uppercase text-slate-400">
+                      <div className="rounded-xl bg-card border border-border p-3 space-y-1">
+                        <p className="text-[11px] font-semibold text-muted-foreground">
                           Nouvelle version
                         </p>
                         {displayedKeys.map((k) => (
                           <p key={k} className="flex justify-between gap-2">
-                            <span className="text-slate-400">{keyLabel[k] ?? k}</span>
+                            <span className="text-muted-foreground">{keyLabel[k] ?? k}</span>
                             <span
                               className={
                                 String(avant[k]) !== String(apres[k])
-                                  ? "text-green-600 font-bold"
-                                  : "text-slate-700"
+                                  ? "text-success font-semibold"
+                                  : "text-foreground"
                               }
                             >
                               {fmt(k, apres[k])}
@@ -2694,14 +2031,14 @@ function CommandeHistoriqueDialog({
                       </div>
                     </div>
                   ) : (
-                    <div className="rounded-xl bg-white border border-slate-100 p-3">
+                    <div className="rounded-xl bg-card border border-border p-3">
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-xs">
                         {displayedKeys
                           .filter((k) => apres[k] !== null && apres[k] !== undefined)
                           .map((k) => (
                             <p key={k} className="flex justify-between gap-2">
-                              <span className="text-slate-400">{keyLabel[k] ?? k}</span>
-                              <span className="text-slate-700 font-bold truncate">
+                              <span className="text-muted-foreground">{keyLabel[k] ?? k}</span>
+                              <span className="text-foreground font-semibold truncate">
                                 {fmt(k, apres[k])}
                               </span>
                             </p>
@@ -2714,14 +2051,6 @@ function CommandeHistoriqueDialog({
             })}
           </div>
         )}
-        <DialogFooter>
-          <Button
-            onClick={onClose}
-            className="w-full bg-slate-900 font-black text-[10px] rounded-2xl uppercase tracking-widest h-12"
-          >
-            FERMER
-          </Button>
-        </DialogFooter>
       </DialogContent>
     </Dialog>
   );
@@ -2748,24 +2077,24 @@ function DecideDialog({
 
   return (
     <Dialog open={!!state} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-md rounded-3xl border-none shadow-2xl">
+      <DialogContent className="max-w-md rounded-xl border-none">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-base font-black uppercase tracking-tight">
-            <AlertTriangle className="size-4 text-amber-600" /> {state?.titre ?? "Décision"}
+          <DialogTitle className="flex items-center gap-2 text-base font-semibold">
+            <AlertTriangle className="size-4 text-warning-text" /> {state?.titre ?? "Décision"}
           </DialogTitle>
           <DialogDescription>
-            Choisissez la valeur à retenir pour cette commande. Les données sources (Excel, suivi
-            annuel, Historique CMD) ne sont jamais modifiées.
+            Choisissez la valeur à retenir pour cette commande. Les fichiers importés ne sont pas
+            modifiés.
           </DialogDescription>
         </DialogHeader>
         <RadioGroup value={choice ?? ""} onValueChange={(v) => setChoice(v)} className="space-y-2">
           {state?.options.map((o, i) => (
             <label
               key={i}
-              className="flex cursor-pointer items-start gap-2 rounded-xl border border-slate-200 p-3"
+              className="flex cursor-pointer items-start gap-2 rounded-xl border border-border p-3"
             >
               <RadioGroupItem value={o.value} id={`dec-${i}`} />
-              <span className="text-xs font-semibold text-slate-700">{o.label}</span>
+              <span className="text-xs font-semibold text-foreground">{o.label}</span>
             </label>
           ))}
         </RadioGroup>
@@ -2773,11 +2102,7 @@ function DecideDialog({
           <Button variant="outline" onClick={onClose}>
             Annuler
           </Button>
-          <Button
-            className="bg-amber-600 text-white hover:bg-amber-700"
-            disabled={!choice}
-            onClick={() => choice && onSave(choice)}
-          >
+          <Button disabled={!choice} onClick={() => choice && onSave(choice)}>
             Valider la décision
           </Button>
         </DialogFooter>

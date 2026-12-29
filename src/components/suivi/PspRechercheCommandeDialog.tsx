@@ -111,26 +111,21 @@ export default function PspRechercheCommandeDialog({
           <div className="relative flex-1">
             <Search className="absolute left-2 top-1/2 size-3 -translate-y-1/2 text-muted-foreground" />
             <Input
-              className="h-8 pl-7 text-[11px]"
+              className="h-8 pl-7 text-xs"
               placeholder="N° commande, entreprise, TR, adresse, descriptif…"
               value={q}
               onChange={(e) => setQ(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && lancerRecherche()}
             />
           </div>
-          <Button
-            size="sm"
-            className="h-8 text-[11px]"
-            onClick={lancerRecherche}
-            disabled={chargement}
-          >
+          <Button size="sm" className="h-8 text-xs" onClick={lancerRecherche} disabled={chargement}>
             Rechercher
           </Button>
         </div>
-        {erreur && <p className="text-[11px] font-semibold text-red-700">{erreur}</p>}
-        {chargement && <p className="text-[11px] text-muted-foreground">Recherche…</p>}
+        {erreur && <p className="text-xs font-semibold text-destructive">{erreur}</p>}
+        {chargement && <p className="text-xs text-muted-foreground">Recherche…</p>}
         {resultats && !chargement && resultats.length === 0 && (
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             Aucune commande ne correspond à cette recherche.
           </p>
         )}
@@ -138,9 +133,9 @@ export default function PspRechercheCommandeDialog({
         {resultats && resultats.length > 0 && (
           <ul className="max-h-[50vh] space-y-1.5 overflow-y-auto">
             {resultats.map((c) => (
-              <li key={c.id} className="rounded border border-dashed px-2 py-1.5 text-[11px]">
+              <li key={c.id} className="rounded border border-dashed px-2 py-1.5 text-xs">
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
-                  <span className="font-bold">{c.numero_commande ?? "—"}</span>
+                  <span className="font-semibold">{c.numero_commande ?? "—"}</span>
                   <Badge variant="outline">{c.tranche_code ?? "TR —"}</Badge>
                   <Badge variant={c.rapprochement.dejaLie ? "default" : "outline"}>
                     {c.rapprochement.dejaLie ? "Déjà rattachée" : "Non rattachée"}
@@ -149,7 +144,7 @@ export default function PspRechercheCommandeDialog({
                     Exercice : {c.annee_exercice ?? "—"}
                   </span>
                 </div>
-                <div className="mt-0.5 grid grid-cols-2 gap-x-3 gap-y-0.5 text-[10px] text-muted-foreground sm:grid-cols-3">
+                <div className="mt-0.5 grid grid-cols-2 gap-x-3 gap-y-0.5 text-xs text-muted-foreground sm:grid-cols-3">
                   <span>{libelleEntreprise(c.fournisseur, c.numero_fournisseur)}</span>
                   <span>{c.adresse ?? "Adresse —"}</span>
                   <span>Commandé : {fmtMontant(c.budget)}</span>
@@ -161,7 +156,7 @@ export default function PspRechercheCommandeDialog({
                     <>
                       <Button
                         size="sm"
-                        className="h-6 text-[10px]"
+                        className="h-6 text-xs"
                         disabled={busyId === c.id}
                         onClick={() => rattacher(c.id)}
                       >
@@ -171,20 +166,20 @@ export default function PspRechercheCommandeDialog({
                       <Button
                         size="sm"
                         variant="outline"
-                        className="h-6 text-[10px]"
+                        className="h-6 text-xs"
                         onClick={() => setCommandeCorrespondance(c.id)}
                       >
                         Opérations correspondantes
                       </Button>
                     </>
                   ) : (
-                    <span className="text-[10px] text-muted-foreground">
+                    <span className="text-xs text-muted-foreground">
                       {c.rapprochement.pspLigneId
                         ? `Liée à une autre opération (${c.rapprochement.pspLigneId.slice(0, 8)}…) — ${c.rapprochement.methode ?? "manuel"} · ${c.rapprochement.statut ?? ""}`
                         : `Méthode : ${c.rapprochement.methode ?? "manuel"} · ${c.rapprochement.statut ?? ""}`}
                     </span>
                   )}
-                  <span className="text-[10px] text-muted-foreground">
+                  <span className="text-xs text-muted-foreground">
                     {c.rapprochement.dejaLie
                       ? "Examiner le conflit — aucune modification automatique"
                       : "Examiner — l'utilisateur garde l'autorité métier"}

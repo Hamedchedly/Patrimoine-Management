@@ -167,7 +167,7 @@ export default function PspCorrespondanceCommandeDialog({
 
           {/* La commande importée (lecture seule, jamais modifiée). */}
           {commande && (
-            <div className="rounded border border-dashed px-2 py-1.5 text-[11px]">
+            <div className="rounded border border-dashed px-2 py-1.5 text-xs">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
                 <Badge variant="outline">{commande.tranche_code ?? "TR —"}</Badge>
                 <span className="font-semibold">
@@ -176,7 +176,7 @@ export default function PspCorrespondanceCommandeDialog({
                 <span>Commandé : {fmtMontant(commande.budget)}</span>
                 <span>Exercice : {commande.annee_exercice ?? "—"}</span>
               </div>
-              <div className="mt-0.5 grid grid-cols-2 gap-x-3 gap-y-0.5 text-[10px] text-muted-foreground sm:grid-cols-3">
+              <div className="mt-0.5 grid grid-cols-2 gap-x-3 gap-y-0.5 text-xs text-muted-foreground sm:grid-cols-3">
                 <span>{commande.adresse ?? "Adresse —"}</span>
                 <span>{commande.corps_etat ?? "Corps d'état —"}</span>
                 <span className="col-span-2">{commande.descriptif ?? "Descriptif —"}</span>
@@ -185,13 +185,13 @@ export default function PspCorrespondanceCommandeDialog({
           )}
 
           {isLoading && (
-            <p className="flex items-center gap-2 text-[11px] text-muted-foreground">
+            <p className="flex items-center gap-2 text-xs text-muted-foreground">
               <Loader2 className="size-3 animate-spin" /> Analyse des correspondances…
             </p>
           )}
 
           {!isLoading && commande && propositions.length === 0 && (
-            <div className="rounded border border-dashed px-3 py-2 text-[11px]">
+            <div className="rounded border border-dashed px-3 py-2 text-xs">
               <p className="font-semibold">
                 Aucune correspondance fiable trouvée pour cette commande.
               </p>
@@ -206,17 +206,16 @@ export default function PspCorrespondanceCommandeDialog({
           {!isLoading && propositions.length > 0 && (
             <>
               {/* Message central du flux anti-doublon (§4). */}
-              <div className="rounded border border-amber-300 bg-amber-50 px-3 py-2 text-[11px]">
-                <p className="flex items-center gap-1.5 font-black text-amber-800">
+              <div className="rounded border border-warning/40 bg-warning/15 px-3 py-2 text-xs">
+                <p className="flex items-center gap-1.5 font-semibold text-warning-text">
                   <AlertTriangle className="size-3.5" />
                   {dejaLiee
                     ? "Cette commande est déjà rattachée à une opération existante."
                     : "Cette commande semble correspondre à une opération existante."}
                 </p>
-                <p className="mt-0.5 text-amber-700">
-                  Un rattachement ne crée JAMAIS une nouvelle opération : seul un lien{" "}
-                  <span className="font-semibold">psp_command_links</span> est créé, après
-                  confirmation humaine. La commande importée reste intacte dans sa table source.
+                <p className="mt-0.5 text-warning-text">
+                  Rattacher ne crée pas de nouvelle opération et ne modifie pas la commande
+                  importée.
                 </p>
               </div>
 
@@ -233,10 +232,10 @@ export default function PspCorrespondanceCommandeDialog({
                   return (
                     <li
                       key={p.operationId}
-                      className="rounded border border-dashed px-2 py-1.5 text-[11px]"
+                      className="rounded border border-dashed px-2 py-1.5 text-xs"
                     >
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
-                        <span className="font-bold">TR {operation?.tranche_code ?? "—"}</span>
+                        <span className="font-semibold">TR {operation?.tranche_code ?? "—"}</span>
                         <Badge variant="outline">
                           {operation?.origine === "hors_psp" ? "Hors PSP" : "PSP"}
                         </Badge>
@@ -254,11 +253,11 @@ export default function PspCorrespondanceCommandeDialog({
                         {p.dejaLie ? (
                           <Badge variant="default">Déjà rattachée</Badge>
                         ) : rattache ? (
-                          <Badge className="bg-emerald-100 text-emerald-800">Rattachée</Badge>
+                          <Badge className="bg-success/10 text-success">Rattachée</Badge>
                         ) : null}
                         <span className="text-muted-foreground">{periode.libelle}</span>
                       </div>
-                      <div className="mt-0.5 grid grid-cols-2 gap-x-3 gap-y-0.5 text-[10px] text-muted-foreground sm:grid-cols-3">
+                      <div className="mt-0.5 grid grid-cols-2 gap-x-3 gap-y-0.5 text-xs text-muted-foreground sm:grid-cols-3">
                         <span>Adresse : {operation?.adresse ?? "—"}</span>
                         <span>Corps d'état : {operation?.corps_etat ?? "—"}</span>
                         <span>Nature : {operation?.nature_travaux ?? "—"}</span>
@@ -275,14 +274,14 @@ export default function PspCorrespondanceCommandeDialog({
                         </span>
                       </div>
                       {p.raisons?.length > 0 && (
-                        <ul className="mt-1 space-y-0.5 border-t border-dashed pt-1 text-[10px] text-emerald-700">
+                        <ul className="mt-1 space-y-0.5 border-t border-dashed pt-1 text-xs text-success">
                           {p.raisons.map((r) => (
                             <li key={r}>✓ {r}</li>
                           ))}
                         </ul>
                       )}
                       {p.conflits?.length > 0 && (
-                        <ul className="mt-1 space-y-0.5 border-t border-dashed pt-1 text-[10px] text-amber-700">
+                        <ul className="mt-1 space-y-0.5 border-t border-dashed pt-1 text-xs text-warning-text">
                           {p.conflits.map((c) => (
                             <li key={c}>⚠ {c}</li>
                           ))}
@@ -292,7 +291,7 @@ export default function PspCorrespondanceCommandeDialog({
                         {!p.dejaLie && !rattache ? (
                           <Button
                             size="sm"
-                            className="h-6 text-[10px]"
+                            className="h-6 text-xs"
                             disabled={busy}
                             onClick={() => setARattacher(p)}
                           >
@@ -300,7 +299,7 @@ export default function PspCorrespondanceCommandeDialog({
                             {operation?.tranche_code ?? "—"}
                           </Button>
                         ) : (
-                          <span className="text-[10px] text-muted-foreground">
+                          <span className="text-xs text-muted-foreground">
                             {p.dejaLie
                               ? "Commande déjà liée (opération existante) — aucune modification automatique."
                               : "Rattachement enregistré."}
@@ -314,7 +313,7 @@ export default function PspCorrespondanceCommandeDialog({
             </>
           )}
 
-          {erreur && <p className="text-[11px] font-semibold text-red-700">{erreur}</p>}
+          {erreur && <p className="text-xs font-semibold text-destructive">{erreur}</p>}
         </DialogContent>
       </Dialog>
 
@@ -327,7 +326,7 @@ export default function PspCorrespondanceCommandeDialog({
             </AlertDialogTitle>
             <AlertDialogDescription>
               {aRattacher && (
-                <div className="space-y-1 text-[11px]">
+                <div className="space-y-1 text-xs">
                   <p>
                     Commande :{" "}
                     {libelleEntreprise(commande?.fournisseur, commande?.numero_fournisseur)} ·
@@ -340,15 +339,14 @@ export default function PspCorrespondanceCommandeDialog({
                     {NIVEAU_LABEL[aRattacher.niveau] ?? aRattacher.niveau}
                   </p>
                   {estConflitBloquant(aRattacher).length > 0 && (
-                    <p className="font-semibold text-amber-700">
+                    <p className="font-semibold text-warning-text">
                       Des incohérences ont été détectées (TR, corps d'état, montant, entreprise,
                       etc.). Vous êtes sur le point de créer un rattachement manuel malgré ces
                       différences.
                     </p>
                   )}
                   <p className="text-muted-foreground">
-                    Seul un lien psp_command_links est créé : la commande importée, les imports et
-                    les tables d'exécution restent INTACTS. Aucune nouvelle opération n'est créée.
+                    La commande importée n'est pas modifiée et aucune opération n'est créée.
                   </p>
                 </div>
               )}

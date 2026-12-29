@@ -27,7 +27,7 @@ export type ColonneKanban =
 export const COLONNES_KANBAN: Array<{ code: ColonneKanban; label: string; dot: string }> = [
   { code: "sans_devis", label: "Sans devis", dot: "bg-slate-400" },
   { code: "demande_devis", label: "Demande de devis", dot: "bg-sky-500" },
-  { code: "devis_recus", label: "Devis reçus", dot: "bg-emerald-500" },
+  { code: "devis_recus", label: "Devis reçus", dot: "bg-success" },
   { code: "commande_a_passer", label: "Commande à passer", dot: "bg-indigo-500" },
   { code: "commande_passee", label: "Commande passée", dot: "bg-violet-500" },
   { code: "travaux_en_cours", label: "Travaux en cours", dot: "bg-orange-500" },

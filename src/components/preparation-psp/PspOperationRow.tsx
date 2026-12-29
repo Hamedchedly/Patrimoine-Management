@@ -1,4 +1,4 @@
-import { AlertTriangle, Building2, Pencil, Trash2 } from "lucide-react";
+import { AlertTriangle, Pencil, Trash2 } from "lucide-react";
 
 import PspSecteurBadge from "@/components/preparation-psp/PspSecteurBadge";
 import { EtiquetteTranche } from "@/components/tranches/EtiquetteTranche";
@@ -29,13 +29,13 @@ import {
 import { cn } from "@/lib/utils";
 
 const STATUT_STYLES: Record<string, string> = {
-  a_definir: "border-amber-200 bg-amber-50 text-amber-800",
-  attente_agence: "border-blue-200 bg-blue-50 text-blue-800",
-  attente_confirmation: "border-violet-200 bg-violet-50 text-violet-800",
+  a_definir: "border-warning/40 bg-warning/15 text-warning-text",
+  attente_agence: "border-primary/40 bg-primary/10 text-primary",
+  attente_confirmation: "border-info/40 bg-info/10 text-info-text",
 };
 const PRIORITE_STYLES: Record<string, string> = {
-  prioritaire: "border-red-200 bg-red-50 text-red-800",
-  normale: "border-slate-200 bg-slate-100 text-slate-700",
+  prioritaire: "border-destructive/40 bg-destructive/10 text-destructive",
+  normale: "border-border bg-muted text-foreground",
   non_prioritaire: "border-border bg-muted text-muted-foreground",
 };
 
@@ -91,19 +91,15 @@ export default function PspOperationRow({
 
   return (
     <TableRow
-      className={cn(
-        "cursor-pointer transition-colors hover:bg-primary/5",
-        editionActive && "bg-primary/10",
-      )}
+      className={cn("group cursor-pointer", editionActive && "bg-primary/10")}
       onClick={onEditRequest}
-      title="Cliquer pour modifier sur le tableau"
+      title="Cliquer pour modifier dans le tableau"
     >
       <TableCell className="py-2 font-mono text-xs font-semibold">
         <span className="block">{op.tranche}</span>
         <EtiquetteTranche etiquette={etiquette ?? null} className="mt-0.5" />
       </TableCell>
-      <TableCell className="py-2 text-xs font-medium">{op.charge_clientele}</TableCell>
-      <TableCell className="max-w-[220px] py-2">
+      <TableCell className="max-w-[190px] py-2">
         <span
           className="flex items-center gap-1"
           title={adresseAmbigu ? `${adresse}\n⚠ ${adresseAmbigu}` : adresse}
@@ -111,13 +107,14 @@ export default function PspOperationRow({
           <span className="block truncate text-xs">{adresse}</span>
           {adresseAmbigu ? (
             <AlertTriangle
-              className="size-3.5 shrink-0 text-amber-500"
-              aria-label="Interférence ER"
+              className="size-3.5 shrink-0 text-warning"
+              aria-label="Adresse à vérifier"
             />
           ) : null}
         </span>
       </TableCell>
-      <TableCell className="max-w-[180px] py-2">
+      <TableCell className="py-2 text-xs font-medium">{op.charge_clientele}</TableCell>
+      <TableCell className="max-w-[140px] py-2">
         <span className="block truncate text-xs" title={op.corps_etat}>
           {op.corps_etat || "—"}
         </span>
@@ -125,14 +122,14 @@ export default function PspOperationRow({
       <TableCell className="py-2">
         <PspSecteurBadge categorie={op.categorie} />
       </TableCell>
-      <TableCell className="max-w-[240px] py-2">
+      <TableCell className="max-w-[210px] py-2">
         <span className="flex items-center gap-1.5">
           <span className="block truncate text-xs font-medium" title={op.nature_travaux}>
             {op.nature_travaux}
           </span>
           {op.reportee ? (
-            <Badge className="shrink-0 border-amber-200 bg-amber-50 px-1.5 py-0 text-[9px] font-black text-amber-700">
-              REPORTÉ{op.ancienne_annee ? ` DE ${op.ancienne_annee}` : ""}
+            <Badge className="shrink-0 border-warning/40 bg-warning/15 px-1.5 py-0 text-[11px] font-semibold text-warning-text">
+              Reporté{op.ancienne_annee ? ` de ${op.ancienne_annee}` : ""}
             </Badge>
           ) : null}
         </span>
@@ -154,7 +151,7 @@ export default function PspOperationRow({
         );
       })}
       <TableCell className="py-2 text-right">
-        <span className="tabnum text-xs font-black">{money0(totalOperation(op))}</span>
+        <span className="tabnum text-xs font-semibold">{money0(totalOperation(op))}</span>
       </TableCell>
       <TableCell className="py-2">
         <button
@@ -165,29 +162,32 @@ export default function PspOperationRow({
           }}
           title="Ouvrir la fiche d'édition sur la section Devis"
           className={cn(
-            "inline-flex items-center gap-1 text-[11px] font-bold hover:underline",
-            nbDevis > 0 ? "text-emerald-700" : "text-muted-foreground",
+            "cursor-pointer whitespace-nowrap text-xs font-medium hover:underline",
+            nbDevis > 0 ? "text-success" : "text-muted-foreground",
           )}
         >
-          <Building2 className="size-3" />
-          {consultation.code === "aucune" ? "Aucune demande" : `${consultation.label} (${nbDevis})`}
+          {consultation.code === "aucune"
+            ? "À demander"
+            : `${consultation.label}${nbDevis > 1 ? ` (${nbDevis})` : ""}`}
         </button>
       </TableCell>
 
       {/* Priorité — affichage (édition via le formulaire étendu sous la ligne). */}
       <TableCell className="py-2" onClick={(e) => e.stopPropagation()}>
-        <Badge className={cn("font-bold", PRIORITE_STYLES[priorite] ?? PRIORITE_STYLES["normale"])}>
+        <Badge
+          className={cn("font-semibold", PRIORITE_STYLES[priorite] ?? PRIORITE_STYLES["normale"])}
+        >
           {PRIORITE_LABELS[priorite] ?? priorite}
         </Badge>
       </TableCell>
 
       {/* Statut / Notes — affichage (édition via le formulaire étendu sous la ligne). */}
-      <TableCell className="min-w-[180px] py-2" onClick={(e) => e.stopPropagation()}>
-        <Badge className={cn("font-bold", STATUT_STYLES[statut] ?? STATUT_STYLES["a_definir"])}>
-          {STATUT_LABELS[statut] ?? statut}
+      <TableCell className="max-w-[150px] py-2" onClick={(e) => e.stopPropagation()}>
+        <Badge className={cn("font-semibold", STATUT_STYLES[statut] ?? STATUT_STYLES["a_definir"])}>
+          {STATUT_LABELS[statut] ?? statut.replace(/_/g, " ")}
         </Badge>
         <p
-          className="mt-1 truncate text-[11px] text-muted-foreground"
+          className="mt-1 truncate text-xs text-muted-foreground"
           title={op.remarques ?? undefined}
         >
           {op.remarques || ""}
@@ -222,8 +222,7 @@ export default function PspOperationRow({
               <AlertDialogHeader>
                 <AlertDialogTitle>Supprimer cette ligne ?</AlertDialogTitle>
                 <AlertDialogDescription>
-                  {op.tranche} — {op.nature_travaux || "sans nature"}. Cette action est définitive
-                  (psp_lignes).
+                  {op.tranche} — {op.nature_travaux || "sans nature"}. Cette action est définitive.
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>

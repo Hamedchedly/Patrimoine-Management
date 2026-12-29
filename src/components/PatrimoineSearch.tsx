@@ -228,7 +228,7 @@ export default function PatrimoineSearch({
       <Search className="absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
       <Input
         type="search"
-        placeholder="Rechercher… ( * = tout )"
+        placeholder="Ville, adresse, locataire, ER…"
         className="pl-9"
         value={draft}
         onFocus={() => draft.trim().length >= SEUIL && setOpen(true)}
@@ -241,15 +241,15 @@ export default function PatrimoineSearch({
       />
 
       {open && total > 0 ? (
-        <div className="absolute right-0 z-40 mt-1 max-h-80 w-72 overflow-auto rounded-lg border bg-popover p-1 shadow-lg">
+        <div className="absolute right-0 z-40 mt-1 max-h-80 w-72 overflow-auto rounded-lg border bg-popover p-1">
           {jokerActif ? (
-            <p className="px-2 py-1 text-[9px] font-medium text-muted-foreground">
+            <p className="px-2 py-1 text-[11px] font-medium text-muted-foreground">
               « * » = n&apos;importe quelle suite de caractères
             </p>
           ) : null}
           {groupes.map((g) => (
             <div key={g.titre} className="mb-0.5">
-              <p className="flex items-center gap-1 px-2 py-1 text-[9px] font-black uppercase tracking-widest text-muted-foreground">
+              <p className="flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-muted-foreground">
                 <g.icone className="size-3" /> {g.titre}
               </p>
               {g.items.map((item) => {
@@ -262,7 +262,7 @@ export default function PatrimoineSearch({
                     onMouseEnter={() => setActive(idx)}
                     onClick={() => choisir(item)}
                     className={`flex w-full items-center justify-between gap-2 rounded px-2 py-1 text-left text-xs hover:bg-accent ${
-                      actif ? "bg-primary/10 font-bold" : ""
+                      actif ? "bg-primary/10 font-semibold" : ""
                     }`}
                   >
                     <span className="truncate">{libelleItem(item)}</span>
@@ -276,13 +276,13 @@ export default function PatrimoineSearch({
       ) : null}
 
       {open && total === 0 && draft.trim().length >= SEUIL && isLoading ? (
-        <div className="absolute right-0 z-40 mt-1 w-72 rounded-lg border bg-popover p-2 text-[11px] text-muted-foreground shadow-lg">
+        <div className="absolute right-0 z-40 mt-1 w-72 rounded-lg border bg-popover p-2 text-xs text-muted-foreground">
           Chargement du patrimoine…
         </div>
       ) : null}
 
       {open && total === 0 && draft.trim().length >= SEUIL && !isLoading && allLots ? (
-        <div className="absolute right-0 z-40 mt-1 w-72 rounded-lg border bg-popover p-2 text-[11px] text-muted-foreground shadow-lg">
+        <div className="absolute right-0 z-40 mt-1 w-72 rounded-lg border bg-popover p-2 text-xs text-muted-foreground">
           Aucune correspondance pour « {draft} » — utilisez « * » pour généraliser.
         </div>
       ) : null}

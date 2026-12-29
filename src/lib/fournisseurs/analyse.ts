@@ -876,13 +876,13 @@ export const NIVEAU_LABEL: Record<string, string> = {
 };
 
 export const NIVEAU_COULEUR: Record<string, string> = {
-  principal: "bg-emerald-100 text-emerald-700",
-  secondaire: "bg-amber-100 text-amber-700",
-  occasionnel: "bg-slate-100 text-slate-600",
+  principal: "bg-success/15 text-success",
+  secondaire: "bg-warning/15 text-warning-text",
+  occasionnel: "bg-muted text-muted-foreground",
 };
 
 export const PROFIL_BADGE: Record<string, string> = {
-  TCE: "bg-violet-100 text-violet-700",
-  CEA: "bg-teal-100 text-teal-700",
-  "CVC-P": "bg-sky-100 text-sky-700",
+  TCE: "bg-primary/10 text-primary",
+  CEA: "bg-success/15 text-success",
+  "CVC-P": "bg-info/15 text-info-text",
 };

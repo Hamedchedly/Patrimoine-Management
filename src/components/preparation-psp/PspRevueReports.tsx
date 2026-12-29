@@ -51,27 +51,27 @@ import { cn } from "@/lib/utils";
 const STATUTS: Record<StatutArbitrage, { label: string; className: string }> = {
   non_engagee: {
     label: "Programmée · non engagée",
-    className: "border-amber-200 bg-amber-50 text-amber-700",
+    className: "border-warning/40 bg-warning/15 text-warning-text",
   },
   commande_non_terminee: {
     label: "Commande non terminée",
-    className: "border-blue-200 bg-blue-50 text-blue-700",
+    className: "border-primary/40 bg-primary/10 text-primary",
   },
   terminee: {
     label: "Terminée",
-    className: "border-emerald-200 bg-emerald-50 text-emerald-700",
+    className: "border-success/40 bg-success/10 text-success",
   },
   pas_realisee: {
     label: "Pas réalisée",
-    className: "border-red-200 bg-red-50 text-red-600",
+    className: "border-destructive/40 bg-destructive/10 text-destructive",
   },
   hors_programmation: {
     label: "Hors programmation",
-    className: "border-violet-200 bg-violet-50 text-violet-700",
+    className: "border-info/40 bg-info/10 text-info-text",
   },
   inconnue: {
     label: "À arbitrer",
-    className: "border-slate-200 bg-slate-50 text-slate-600",
+    className: "border-border bg-muted/40 text-muted-foreground",
   },
 };
 
@@ -154,49 +154,49 @@ export default function PspRevueReports({
       label: "Programmées",
       count: resume.programmees,
       actif: filtres.kpi === "programmees",
-      className: "border-slate-200 bg-slate-100 text-slate-700",
+      className: "border-border bg-muted text-foreground",
     },
     {
       cle: "terminees",
       label: "Terminées",
       count: resume.terminees,
       actif: filtres.kpi === "terminees",
-      className: "border-emerald-200 bg-emerald-50 text-emerald-700",
+      className: "border-success/40 bg-success/10 text-success",
     },
     {
       cle: "avecCommande",
       label: "Avec commande",
       count: resume.avecCommande,
       actif: filtres.kpi === "avecCommande",
-      className: "border-blue-200 bg-blue-50 text-blue-700",
+      className: "border-primary/40 bg-primary/10 text-primary",
     },
     {
       cle: "sansCommande",
       label: "Sans commande",
       count: resume.sansCommande,
       actif: filtres.kpi === "sansCommande",
-      className: "border-amber-200 bg-amber-50 text-amber-700",
+      className: "border-warning/40 bg-warning/15 text-warning-text",
     },
     {
       cle: "commandeNonTerminee",
       label: "Commandes en cours",
       count: resume.commandeNonTerminee,
       actif: filtres.kpi === "commandeNonTerminee",
-      className: "border-blue-200 bg-blue-50 text-blue-700",
+      className: "border-primary/40 bg-primary/10 text-primary",
     },
     {
       cle: "aReporter",
       label: "À reporter",
       count: resume.aReporter,
       actif: filtres.kpi === "aReporter",
-      className: "border-orange-200 bg-orange-50 text-orange-700",
+      className: "border-warning/40 bg-warning/15 text-warning-text",
     },
     {
       cle: "horsProgrammation",
       label: "Hors programmation",
       count: resume.horsProgrammation,
       actif: filtres.kpi === "horsProgrammation",
-      className: "border-violet-200 bg-violet-50 text-violet-700",
+      className: "border-info/40 bg-info/10 text-info-text",
     },
   ];
 
@@ -210,12 +210,12 @@ export default function PspRevueReports({
 
   return (
     <div className="space-y-4">
-      <Card className="shadow-panel">
+      <Card className="">
         <CardHeader className="pb-2">
           <CardTitle className="flex items-center gap-2 text-sm font-semibold">
             <Flag className="size-4 text-muted-foreground" />
             Opérations {exercice - 1} à arbitrer
-            <span className="ml-auto text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+            <span className="ml-auto text-xs font-semibold text-muted-foreground">
               {sourceFichiers
                 ? "Source : fichiers réels 2026 (moteur d'import existant)"
                 : "Source : suivi annuel (mock — fichiers 2026 absents)"}
@@ -231,7 +231,7 @@ export default function PspRevueReports({
                 onClick={() => basculerKpi(k.cle)}
                 title={k.actif ? "Désélectionner ce filtre" : `Filtrer : ${k.label.toLowerCase()}`}
                 className={cn(
-                  "rounded-full border px-2.5 py-0.5 text-[11px] font-bold transition-colors",
+                  "rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors",
                   k.className,
                   k.actif && "ring-2 ring-primary ring-offset-1",
                 )}
@@ -240,7 +240,7 @@ export default function PspRevueReports({
               </button>
             ))}
           </div>
-          <p className="mt-1.5 flex items-center gap-1.5 text-[10px] text-muted-foreground">
+          <p className="mt-1.5 flex items-center gap-1.5 text-xs text-muted-foreground">
             <Info className="size-3" />
             Filtre actif : {kpiItems.find((k) => k.actif)?.label ?? "aucun"} — cliquer un indicateur
             filtre le tableau, re-cliquer désélectionne.
@@ -284,7 +284,7 @@ export default function PspRevueReports({
                 }))
               }
             />
-            <span className="ml-auto text-[10px] font-bold text-muted-foreground">
+            <span className="ml-auto text-xs font-semibold text-muted-foreground">
               {lignesFiltrees.length} / {lignes.length} lignes
             </span>
           </div>
@@ -297,7 +297,7 @@ export default function PspRevueReports({
                     <TableHead
                       key={col.cle}
                       className={cn(
-                        "cursor-pointer select-none text-[10px] font-black uppercase tracking-widest hover:text-foreground",
+                        "cursor-pointer select-none text-xs font-semibold hover:text-foreground",
                         col.align === "right" && "text-right",
                       )}
                       onClick={() => changerTriRevue(col.cle)}
@@ -316,9 +316,7 @@ export default function PspRevueReports({
                       </span>
                     </TableHead>
                   ))}
-                  <TableHead className="text-right text-[10px] font-black uppercase tracking-widest">
-                    Décision
-                  </TableHead>
+                  <TableHead className="text-right text-xs font-semibold">Décision</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -372,11 +370,11 @@ function LigneReportRow({
   const statut = STATUTS[ligne.statut];
   return (
     <TableRow className={cn("align-top", ligne.statut === "terminee" && "opacity-70")}>
-      <TableCell className="py-2 font-mono text-xs font-bold">{ligne.tranche}</TableCell>
+      <TableCell className="py-2 font-mono text-xs font-semibold">{ligne.tranche}</TableCell>
       <TableCell className="py-2">
         <PspSecteurBadge categorie={ligne.categorie} />
       </TableCell>
-      <TableCell className="py-2 font-mono text-[11px] text-muted-foreground">
+      <TableCell className="py-2 font-mono text-xs text-muted-foreground">
         {ligne.ligne_budget ?? "—"}
       </TableCell>
       <TableCell className="max-w-[240px] py-2">
@@ -384,21 +382,21 @@ function LigneReportRow({
           {ligne.nature_travaux}
         </span>
         {ligne.statut === "hors_programmation" ? (
-          <span className="mt-0.5 block text-[10px] font-bold text-violet-700">
+          <span className="mt-0.5 block text-xs font-semibold text-info-text">
             HORS PROGRAMMATION / HORS BUDGET
           </span>
         ) : null}
       </TableCell>
       <TableCell className="py-2 text-right">
-        <span className="tabnum text-xs font-black">{money0(ligne.montant_programme)}</span>
+        <span className="tabnum text-xs font-semibold">{money0(ligne.montant_programme)}</span>
       </TableCell>
       <TableCell className="py-2">
         <span className="font-mono text-xs">{ligne.commande ?? "—"}</span>
       </TableCell>
       <TableCell className="py-2">
-        <Badge className={cn("border text-[9px]", statut.className)}>{statut.label}</Badge>
+        <Badge className={cn("border text-[11px]", statut.className)}>{statut.label}</Badge>
         {ligne.ligne_suivi ? (
-          <span className="mt-0.5 block text-[10px] text-muted-foreground">
+          <span className="mt-0.5 block text-xs text-muted-foreground">
             état suivi : {ligne.etat}
           </span>
         ) : null}
@@ -406,7 +404,7 @@ function LigneReportRow({
       <TableCell className="py-2 font-mono text-xs">{ligne.annee_initiale}</TableCell>
       <TableCell className="py-2 text-right">
         {decision ? (
-          <Badge className="border-emerald-200 bg-emerald-50 text-emerald-700">{decision}</Badge>
+          <Badge className="border-success/40 bg-success/10 text-success">{decision}</Badge>
         ) : (
           <ActionsLigne
             ligne={ligne}
@@ -441,11 +439,11 @@ function ActionsLigne({
   onReevaluer: (l: LigneArbitrage) => void;
 }) {
   if (ligne.statut === "terminee") {
-    return <span className="text-[10px] text-muted-foreground">—</span>;
+    return <span className="text-xs text-muted-foreground">—</span>;
   }
 
   if (ligne.statut === "hors_programmation") {
-    return <span className="text-[10px] text-muted-foreground">—</span>;
+    return <span className="text-xs text-muted-foreground">—</span>;
   }
 
   if (ligne.statut === "commande_non_terminee") {
@@ -454,7 +452,7 @@ function ActionsLigne({
         <Button
           variant="outline"
           size="sm"
-          className="h-7 text-[11px]"
+          className="h-7 text-xs"
           onClick={() => onConserver(ligne)}
         >
           <CheckCircle2 className="size-3" />
@@ -463,7 +461,7 @@ function ActionsLigne({
         <Button
           variant="outline"
           size="sm"
-          className="h-7 text-[11px]"
+          className="h-7 text-xs"
           onClick={() => onReevaluer(ligne)}
         >
           <RefreshCw className="size-3" />
@@ -472,7 +470,7 @@ function ActionsLigne({
         <Button
           variant="outline"
           size="sm"
-          className="h-7 text-[11px]"
+          className="h-7 text-xs"
           onClick={() => onReporter(ligne, anneeCible)}
         >
           <ArrowRightLeft className="size-3" />
@@ -487,7 +485,7 @@ function ActionsLigne({
     <div className="flex flex-col items-end gap-1">
       <div className="flex items-center gap-1">
         <Select value={String(anneeCible)} onValueChange={(v) => onAnneeCible(Number(v))}>
-          <SelectTrigger className="h-7 w-[86px] text-[11px]">
+          <SelectTrigger className="h-7 w-[86px] text-xs">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -501,7 +499,7 @@ function ActionsLigne({
         <Button
           variant="outline"
           size="sm"
-          className="h-7 text-[11px]"
+          className="h-7 text-xs"
           onClick={() => onReporter(ligne, anneeCible)}
         >
           <ArrowRightLeft className="size-3" />
@@ -511,7 +509,7 @@ function ActionsLigne({
       <Button
         variant="ghost"
         size="sm"
-        className="h-7 text-[11px] text-destructive hover:text-destructive"
+        className="h-7 text-xs text-destructive hover:text-destructive"
         onClick={() => onAnnuler(ligne)}
       >
         Annuler
@@ -537,12 +535,12 @@ function ModificationsCard({
 }) {
   if (modifications.length === 0) return null;
   return (
-    <Card className="shadow-panel">
+    <Card className="">
       <CardHeader className="pb-2">
         <CardTitle className="flex items-center gap-2 text-sm font-semibold">
-          <AlertTriangle className="size-4 text-amber-500" />
+          <AlertTriangle className="size-4 text-warning" />
           Modifications détectées par les imports
-          <span className="ml-auto text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+          <span className="ml-auto text-xs font-semibold text-muted-foreground">
             source : historique du moteur d'import (conflits)
           </span>
         </CardTitle>
@@ -556,10 +554,10 @@ function ModificationsCard({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <Badge className="border-amber-200 bg-amber-50 text-amber-700">
+                      <Badge className="border-warning/40 bg-warning/15 text-warning-text">
                         {m.type}
                       </Badge>
-                      <span className="text-[10px] text-muted-foreground">
+                      <span className="text-xs text-muted-foreground">
                         Ligne {m.ligne}
                         {m.date ? ` · import du ${m.date.slice(0, 10)}` : ""}
                         {m.source ? ` · ${m.source}` : ""}
@@ -572,14 +570,14 @@ function ModificationsCard({
                     </p>
                   </div>
                   {confirmee ? (
-                    <Badge className="border-emerald-200 bg-emerald-50 text-emerald-700">
+                    <Badge className="border-success/40 bg-success/10 text-success">
                       Confirmée
                     </Badge>
                   ) : (
                     <Button
                       variant="outline"
                       size="sm"
-                      className="h-7 text-[11px]"
+                      className="h-7 text-xs"
                       onClick={() => onConfirmer(m)}
                     >
                       <CheckCircle2 className="size-3" />
@@ -591,7 +589,7 @@ function ModificationsCard({
             );
           })}
         </ul>
-        <p className="mt-2 flex items-center gap-1.5 text-[10px] text-muted-foreground">
+        <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
           <Info className="size-3" />
           Décisions locales : une modification confirmée ne sera pas redemandée (même mécanisme que
           `travaux_commandes_historique.resolu`).
@@ -614,7 +612,7 @@ function FiltreSelect({
 }) {
   return (
     <Select value={value || "tous"} onValueChange={onValueChange}>
-      <SelectTrigger className="h-7 w-auto min-w-[120px] text-[11px]">
+      <SelectTrigger className="h-7 w-auto min-w-[120px] text-xs">
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
       <SelectContent>

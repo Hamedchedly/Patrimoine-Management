@@ -11,6 +11,7 @@
  * La référence est construite côté client (`psp.prep.data.ts`) à partir des
  * tableaux bruts renvoyés (une `Map` ne se sérialise pas proprement).
  */
+import { toutLire } from "@/lib/lecture";
 import { createServerFn } from "@tanstack/react-start";
 
 import { parseProgrammationWorkbook } from "./prep.data.ts";
@@ -30,61 +31,35 @@ export const getPspReferencePatrimoine = createServerFn({ method: "GET" }).handl
     const { supabaseAdmin } = await import("@/integrations/supabase-ext/client.server");
     const db = supabaseAdmin as any;
 
-    const PAGE = 1000;
-
-    const tranchesResult = await db
-      .from("tranches")
-      .select("code, libelle, localite, sous_secteur, secteur, nb_logements")
-      .eq("actif", true);
+    const [tranchesResult, lotsResult, commandesResult, chargesClienteleResult] = await Promise.all(
+      [
+        db
+          .from("tranches")
+          .select("code, libelle, localite, sous_secteur, secteur, nb_logements")
+          .eq("actif", true),
+        toutLire(() => db.from("lots").select("id, code_patrimoine, tranche_code, adresse, ville")),
+        toutLire(() => db.from("travaux_commandes").select("tranche_code, charge_clientele")),
+        db
+          .from("psp_charges_clientele")
+          .select("sous_secteur, charge_clientele, identifiant_personnel, actif")
+          .eq("actif", true),
+      ],
+    );
     if (tranchesResult.error) {
       throw new Error(`Lecture des tranches : ${tranchesResult.error.message}`);
     }
-
-    const chargerPage = async (table: string, colonnes: string, from: number) =>
-      db
-        .from(table)
-        .select(colonnes)
-        .order("created_at")
-        .range(from, from + PAGE - 1);
-
-    const lots: LotRaw[] = [];
-    for (let from = 0; ; from += PAGE) {
-      const { data, error } = await chargerPage(
-        "lots",
-        "id, code_patrimoine, tranche_code, adresse, ville",
-        from,
-      );
-      if (error) throw new Error(`Lecture des lots : ${error.message}`);
-      const page = (data ?? []) as LotRaw[];
-      lots.push(...page);
-      if (page.length < PAGE) break;
+    if (lotsResult.error) throw new Error(`Lecture des lots : ${lotsResult.error.message}`);
+    if (commandesResult.error) {
+      throw new Error(`Lecture des commandes : ${commandesResult.error.message}`);
     }
-
-    const commandes: CommandeRaw[] = [];
-    for (let from = 0; ; from += PAGE) {
-      const { data, error } = await chargerPage(
-        "travaux_commandes",
-        "tranche_code, charge_clientele",
-        from,
-      );
-      if (error) throw new Error(`Lecture des commandes : ${error.message}`);
-      const page = (data ?? []) as CommandeRaw[];
-      commandes.push(...page);
-      if (page.length < PAGE) break;
-    }
-
-    const chargesClienteleResult = await db
-      .from("psp_charges_clientele")
-      .select("sous_secteur, charge_clientele, identifiant_personnel, actif")
-      .eq("actif", true);
     if (chargesClienteleResult.error) {
       throw new Error(`Lecture du référentiel CC : ${chargesClienteleResult.error.message}`);
     }
 
     return {
       tranches: (tranchesResult.data ?? []) as TrancheRaw[],
-      lots,
-      commandes,
+      lots: (lotsResult.data ?? []) as LotRaw[],
+      commandes: (commandesResult.data ?? []) as CommandeRaw[],
       chargesClientele: (chargesClienteleResult.data ?? []) as ChargesClienteleReferentiel[],
     };
   },

@@ -1,0 +1,665 @@
+/**
+ * OPÉRATIONS : page unique du devis à la fin des travaux (remplace Suivi devis et Pilotage).
+ * Tableau, Kanban et compteurs partagent la même liste (voir lib/kanban/lignes).
+ */
+import { useEffect, useMemo, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { Link } from "@tanstack/react-router";
+import { AlertTriangle, Columns3, Link2, Search, Send, Table2 } from "lucide-react";
+import { toast } from "sonner";
+
+import { EtatChargement, EtatErreur, EtatVide } from "@/components/commun/Etats";
+import { KpiOperations } from "@/components/commun/Indicateurs";
+import { Segments } from "@/components/commun/Segments";
+import CarteOperation, { type ActionsLigne } from "@/components/operations/CarteOperation";
+import CommandesARapprocher from "@/components/operations/CommandesARapprocher";
+import DeclarerTermineeDialog from "@/components/operations/DeclarerTermineeDialog";
+import EtapeSuivanteDialog from "@/components/operations/EtapeSuivanteDialog";
+import TableauOperations from "@/components/operations/TableauOperations";
+import PageHeader, { LARGEUR_PAGE } from "@/components/PageHeader";
+import DevisGroupesParLotDialog from "@/components/suivi/DevisGroupesParLotDialog";
+import SuiviOperationFiche from "@/components/suivi/SuiviOperationFiche";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { extraireErTexte } from "@/lib/commande/rattachement.lots";
+import { messageErreur } from "@/lib/erreurs";
+import {
+  confronterKanbanCommandesPassees,
+  getKanbanClotures,
+  getKanbanCommandesPassees,
+  retirerCloture,
+  supprimerCommandePassee,
+  type ClotureKanban,
+} from "@/lib/kanban/functions";
+import {
+  cleLigne,
+  construireLignesOperations,
+  correspondRecherche,
+  groupeDeLigne,
+  kpiExercice,
+  trierLignes,
+  type LigneOperation,
+} from "@/lib/kanban/lignes";
+import {
+  GROUPES_KANBAN,
+  anneesKanban,
+  type CommandePasseeKanban,
+  type GroupeKanban,
+  type TriCartesKanban,
+} from "@/lib/kanban/view";
+import { ROUTES } from "@/lib/navigation";
+import {
+  getLotsParRefsEr,
+  getPspSuiviAnnuel,
+  getPspSuiviOperations,
+} from "@/lib/psp/prep.supabase.functions";
+import type { SuiviOperationVue } from "@/lib/psp/suivi.foundation";
+import {
+  appliquerErAdresse,
+  indexerLotsParCode,
+  ligneDemandeDevisDepuisOperation,
+  type LigneRegistreAnnuel,
+  type LotErLeger,
+} from "@/lib/psp/suivi.view";
+import { getEtatSite } from "@/lib/site.functions";
+import { useEtiquettesTranches } from "@/lib/tranches/etiquettes.hooks";
+import { cn } from "@/lib/utils";
+
+export type RechercheOperations = {
+  vue?: "tableau" | "kanban" | "rapprocher" | undefined;
+  exercice?: number | undefined;
+  etat?: GroupeKanban | undefined;
+  q?: string | undefined;
+  cc?: string | undefined;
+  /** Opération dont la fiche est ouverte. */
+  op?: string | undefined;
+};
+
+const TOUS = "__tous__";
+const SANS_CC = "__sans_cc__";
+const CLES = [
+  "psp-suivi-annuel",
+  "psp-suivi-operations",
+  "kanban-commandes-passees",
+  "kanban-clotures",
+];
+
+export default function OperationsPage({
+  recherche,
+  surRecherche,
+}: {
+  recherche: RechercheOperations;
+  surRecherche: (patch: RechercheOperations) => void;
+}) {
+  const queryClient = useQueryClient();
+  const vue = recherche.vue ?? "tableau";
+
+  const etatFn = useServerFn(getEtatSite);
+  const etatSite = useQuery({
+    queryKey: ["etat-site"],
+    queryFn: () => etatFn(),
+    staleTime: 1000 * 60 * 5,
+    retry: 1,
+  });
+  // Exercice par défaut : le dernier qui contient des commandes. Au 1er janvier, la page
+  // reste donc sur l'année suivie tant que le nouveau fichier annuel n'est pas importé.
+  const exercice =
+    recherche.exercice ??
+    (etatSite.data || etatSite.isError
+      ? (etatSite.data?.exercice ?? new Date().getFullYear())
+      : null);
+  const pret = exercice != null;
+
+  const opsFn = useServerFn(getPspSuiviOperations);
+  const registreFn = useServerFn(getPspSuiviAnnuel);
+  const passeesFn = useServerFn(getKanbanCommandesPassees);
+  const cloturesFn = useServerFn(getKanbanClotures);
+  const lotsErFn = useServerFn(getLotsParRefsEr);
+  const confronterFn = useServerFn(confronterKanbanCommandesPassees);
+  const supprimerFn = useServerFn(supprimerCommandePassee);
+  const retirerFn = useServerFn(retirerCloture);
+
+  const ops = useQuery({
+    queryKey: ["psp-suivi-operations"],
+    queryFn: () => opsFn(),
+    staleTime: 60_000,
+    retry: 1,
+  });
+  const registre = useQuery({
+    queryKey: ["psp-suivi-annuel", exercice],
+    queryFn: () => registreFn({ data: { annee: exercice as number } }),
+    enabled: pret,
+    staleTime: 30_000,
+    retry: 1,
+  });
+  const passees = useQuery({
+    queryKey: ["kanban-commandes-passees", exercice],
+    queryFn: () => passeesFn({ data: { exercice: exercice as number } }),
+    enabled: pret,
+    staleTime: 30_000,
+    retry: false,
+  });
+  const clotures = useQuery({
+    queryKey: ["kanban-clotures", exercice],
+    queryFn: () => cloturesFn({ data: { exercice: exercice as number } }),
+    enabled: pret,
+    staleTime: 30_000,
+    retry: false,
+  });
+  const { etiquettesParTranche } = useEtiquettesTranches();
+
+  const operations = useMemo(() => (ops.data?.operations ?? []) as SuiviOperationVue[], [ops.data]);
+  const parId = useMemo(() => new Map(operations.map((o) => [o.identite.id, o])), [operations]);
+  const lignesRegistre = useMemo(
+    () => (registre.data?.lignes ?? []) as LigneRegistreAnnuel[],
+    [registre.data],
+  );
+  const commandesPassees = useMemo(
+    () => (passees.data ?? []) as CommandePasseeKanban[],
+    [passees.data],
+  );
+  const clotureParCle = useMemo(() => {
+    const m = new Map<string, ClotureKanban>();
+    for (const c of (clotures.data ?? []) as ClotureKanban[]) {
+      const cle = c.psp_ligne_id ? `psp:${c.psp_ligne_id}` : `cmd:${c.commande_id}`;
+      if (!m.has(cle)) m.set(cle, c);
+    }
+    return m;
+  }, [clotures.data]);
+
+  const toutes = useMemo(
+    () =>
+      construireLignesOperations({
+        registre: lignesRegistre,
+        operations: parId,
+        exercice: exercice ?? 0,
+        commandesPassees,
+        cloturees: new Set(clotureParCle.keys()),
+      }),
+    [lignesRegistre, parId, exercice, commandesPassees, clotureParCle],
+  );
+  const kpi = useMemo(() => kpiExercice(lignesRegistre), [lignesRegistre]);
+
+  // Saisie locale, reportée dans l'adresse de la page avec un léger délai.
+  const [q, setQ] = useState(recherche.q ?? "");
+  useEffect(() => {
+    const t = setTimeout(() => {
+      if (q !== (recherche.q ?? "")) surRecherche({ q: q || undefined });
+    }, 300);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q]);
+  const [tri, setTri] = useState<TriCartesKanban>("recent");
+
+  const ccListe = useMemo(
+    () =>
+      [...new Set(toutes.map((l) => (l.cc ?? "").trim()).filter(Boolean))].sort((a, b) =>
+        a.localeCompare(b, "fr"),
+      ),
+    [toutes],
+  );
+  const filtrees = useMemo(
+    () =>
+      toutes.filter((l) => {
+        const cc = (l.cc ?? "").trim();
+        if (recherche.cc === SANS_CC ? cc : recherche.cc && cc !== recherche.cc) return false;
+        return correspondRecherche(l, q);
+      }),
+    [toutes, recherche.cc, q],
+  );
+  const parGroupe = useMemo(() => {
+    const m = new Map<GroupeKanban, LigneOperation[]>(GROUPES_KANBAN.map((g) => [g.code, []]));
+    for (const l of filtrees) m.get(groupeDeLigne(l))?.push(l);
+    return m;
+  }, [filtrees]);
+  const affichees = recherche.etat ? (parGroupe.get(recherche.etat) ?? []) : filtrees;
+
+  const [etape, setEtape] = useState<LigneOperation | null>(null);
+  const [declaree, setDeclaree] = useState<LigneOperation | null>(null);
+  const [selection, setSelection] = useState<Set<string> | null>(null);
+  const [devisGroupes, setDevisGroupes] = useState(false);
+
+  // Adresse exacte du logement quand l'opération cite un ER (mails de demande de devis).
+  const refsEr = useMemo(() => {
+    if (!selection) return [];
+    const refs = new Set<string>();
+    for (const l of toutes)
+      for (const texte of [l.adresse, l.nature])
+        for (const r of extraireErTexte(texte)) refs.add(r);
+    return [...refs];
+  }, [selection, toutes]);
+  const lotsEr = useQuery({
+    queryKey: ["psp-lots-er", refsEr.join("|")],
+    queryFn: () => lotsErFn({ data: { refs: refsEr } }),
+    enabled: refsEr.length > 0,
+    staleTime: 5 * 60_000,
+  });
+  const lignesDevis = useMemo(() => {
+    if (!selection || !exercice) return [];
+    const parCode = indexerLotsParCode((lotsEr.data as LotErLeger[] | undefined) ?? []);
+    return toutes
+      .filter((l) => l.kind === "op" && selection.has(l.key))
+      .map((l) => {
+        const op = parId.get(l.key) as SuiviOperationVue;
+        const base = ligneDemandeDevisDepuisOperation(op, exercice);
+        return appliquerErAdresse(
+          { ...base, adresse_rue: l.adresse, ville: l.ville, montant: l.montant },
+          parCode,
+        );
+      });
+  }, [selection, toutes, parId, exercice, lotsEr.data]);
+
+  const rafraichir = async () => {
+    await Promise.all(CLES.map((k) => queryClient.invalidateQueries({ queryKey: [k] })));
+  };
+  const agir = async (action: () => Promise<unknown>, ok: string, echec: string) => {
+    try {
+      await action();
+      toast.success(ok);
+      await rafraichir();
+    } catch (e) {
+      toast.error(`${echec} ${messageErreur(e).texte}`);
+    }
+  };
+
+  const actions: ActionsLigne = {
+    surFiche: (l) => {
+      if (l.kind === "op") surRecherche({ op: l.key });
+      else setDeclaree(l);
+    },
+    surEtape: setEtape,
+    surDeclarer: setDeclaree,
+    surRetirerSignalement: (l) => {
+      const c = clotureParCle.get(cleLigne(l));
+      if (c)
+        void agir(
+          () => retirerFn({ data: { id: c.id } }),
+          "Signalement retiré.",
+          "Signalement non retiré.",
+        );
+    },
+    surSupprimerCommande: (id) =>
+      void agir(
+        () => supprimerFn({ data: { id } }),
+        "Commande saisie supprimée.",
+        "Suppression impossible.",
+      ),
+  };
+
+  const annees = useMemo(() => {
+    const s = new Set<number>([
+      ...anneesKanban(operations),
+      ...((registre.data?.anneesDisponibles ?? []) as number[]),
+    ]);
+    if (exercice) s.add(exercice);
+    return [...s].sort((a, b) => b - a);
+  }, [operations, registre.data, exercice]);
+
+  const sansDevis = toutes.filter((l) => l.kind === "op" && l.colonne === "sans_devis");
+  const aConfirmer = commandesPassees.filter((c) => c.statut === "a_confirmer").length;
+  const conflits = filtrees.filter((l) => l.kind === "op" && l.carte.conflit_pilotage);
+  const ficheOp = recherche.op ? parId.get(recherche.op) : undefined;
+  const erreur = ops.error ?? registre.error;
+  const chargement = !erreur && (!ops.data || !registre.data);
+
+  return (
+    <div className="pb-12">
+      <PageHeader
+        largeur="large"
+        title="Opérations"
+        subtitle="Du devis à la fin des travaux, pour l'exercice choisi."
+        bas={
+          <div className="flex flex-wrap items-center gap-2">
+            <Segments
+              label="Affichage"
+              valeur={vue}
+              surChange={(v) => surRecherche({ vue: v })}
+              options={[
+                {
+                  valeur: "tableau",
+                  label: (
+                    <>
+                      <Table2 aria-hidden /> Tableau
+                    </>
+                  ),
+                },
+                {
+                  valeur: "kanban",
+                  label: (
+                    <>
+                      <Columns3 aria-hidden /> Kanban
+                    </>
+                  ),
+                },
+                {
+                  valeur: "rapprocher",
+                  label: (
+                    <>
+                      <Link2 aria-hidden /> À rapprocher
+                    </>
+                  ),
+                  ...(etatSite.data && etatSite.data.exercice === exercice
+                    ? { compte: etatSite.data.aRapprocher }
+                    : {}),
+                },
+              ]}
+            />
+            <div className="relative min-w-52 flex-1 sm:max-w-sm">
+              <Search
+                className="absolute left-2.5 top-2.5 size-4 text-muted-foreground"
+                aria-hidden
+              />
+              <Input
+                type="search"
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                aria-label="Filtrer les opérations"
+                placeholder="Filtrer : tranche, adresse, travaux, entreprise…"
+                className="pl-9"
+              />
+            </div>
+            {vue !== "rapprocher" ? (
+              <Select
+                value={recherche.cc ?? TOUS}
+                onValueChange={(v) => surRecherche({ cc: v === TOUS ? undefined : v })}
+              >
+                <SelectTrigger className="w-44" aria-label="Chargé de clientèle">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={TOUS}>Tous les chargés</SelectItem>
+                  {ccListe.map((c) => (
+                    <SelectItem key={c} value={c}>
+                      {c}
+                    </SelectItem>
+                  ))}
+                  <SelectItem value={SANS_CC}>Sans chargé</SelectItem>
+                </SelectContent>
+              </Select>
+            ) : null}
+            {vue === "kanban" ? (
+              <Select value={tri} onValueChange={(v) => setTri(v as TriCartesKanban)}>
+                <SelectTrigger className="w-44" aria-label="Ordre des cartes">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="recent">Modifiées récemment</SelectItem>
+                  <SelectItem value="tranche">Par tranche</SelectItem>
+                  <SelectItem value="etat">Par avancement</SelectItem>
+                </SelectContent>
+              </Select>
+            ) : null}
+          </div>
+        }
+      >
+        <Select
+          value={exercice ? String(exercice) : ""}
+          onValueChange={(v) => {
+            setSelection(null);
+            surRecherche({ exercice: Number(v) });
+          }}
+        >
+          <SelectTrigger className="w-36" aria-label="Exercice">
+            <SelectValue placeholder="Exercice" />
+          </SelectTrigger>
+          <SelectContent>
+            {annees.map((a) => (
+              <SelectItem key={a} value={String(a)}>
+                Exercice {a}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Button
+          disabled={sansDevis.length === 0}
+          title="Un mail par lot de travaux, aux entreprises habituelles. Vous relisez tout avant l'envoi."
+          onClick={() => {
+            setSelection(new Set(sansDevis.map((l) => l.key)));
+            setDevisGroupes(true);
+          }}
+        >
+          <Send className="size-4" /> Demander les devis ({sansDevis.length})
+        </Button>
+      </PageHeader>
+
+      <main className={cn(LARGEUR_PAGE.large, "space-y-4 pt-4")}>
+        {erreur ? (
+          <EtatErreur
+            titre="Impossible de charger les opérations"
+            erreur={erreur}
+            surReessayer={() => void rafraichir()}
+          />
+        ) : vue === "rapprocher" ? (
+          exercice ? (
+            <CommandesARapprocher
+              exercice={exercice}
+              q={q}
+              surFiche={(id) => surRecherche({ op: id })}
+            />
+          ) : null
+        ) : chargement ? (
+          <EtatChargement libelle="Chargement des opérations…" />
+        ) : (
+          <>
+            <KpiOperations kpi={kpi} />
+
+            {conflits.length > 0 || aConfirmer > 0 ? (
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-warning/40 bg-warning/10 px-4 py-2 text-sm">
+                <AlertTriangle className="size-4 text-warning-text" aria-hidden />
+                {conflits[0] ? (
+                  <span className="flex items-center gap-2">
+                    {conflits.length} états fixés à la main ne correspondent plus à l'import.
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setEtape(conflits[0] ?? null)}
+                    >
+                      Examiner
+                    </Button>
+                  </span>
+                ) : null}
+                {aConfirmer > 0 ? (
+                  <span className="flex items-center gap-2">
+                    {aConfirmer} commandes saisies attendent l'import.
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() =>
+                        void agir(
+                          () => confronterFn({ data: { exercice: exercice as number } }),
+                          "Comparaison avec l'import terminée.",
+                          "Comparaison impossible.",
+                        )
+                      }
+                    >
+                      Comparer avec l'import
+                    </Button>
+                  </span>
+                ) : null}
+              </div>
+            ) : null}
+
+            {toutes.length === 0 ? (
+              <EtatVide
+                titre={`Aucune opération pour ${exercice}`}
+                texte="Les opérations viennent de la programmation PSP ou du fichier de suivi annuel."
+                action={
+                  <>
+                    <Button asChild>
+                      <Link to={ROUTES.importSuivi}>Importer le suivi annuel</Link>
+                    </Button>
+                    <Button asChild variant="outline">
+                      <Link to={ROUTES.preparation}>Ouvrir la préparation PSP</Link>
+                    </Button>
+                  </>
+                }
+              />
+            ) : vue === "tableau" ? (
+              <>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Segments
+                    label="État"
+                    valeur={recherche.etat ?? "toutes"}
+                    surChange={(v) => surRecherche({ etat: v === "toutes" ? undefined : v })}
+                    options={[
+                      { valeur: "toutes" as const, label: "Toutes", compte: filtrees.length },
+                      ...GROUPES_KANBAN.map((g) => ({
+                        valeur: g.code,
+                        label: g.label,
+                        compte: parGroupe.get(g.code)?.length ?? 0,
+                      })),
+                    ]}
+                  />
+                  <div className="ml-auto flex items-center gap-2">
+                    {selection ? (
+                      <>
+                        <Button
+                          size="sm"
+                          disabled={selection.size === 0}
+                          onClick={() => setDevisGroupes(true)}
+                        >
+                          Demander {selection.size} devis
+                        </Button>
+                        <Button size="sm" variant="ghost" onClick={() => setSelection(null)}>
+                          Annuler
+                        </Button>
+                      </>
+                    ) : (
+                      <Button size="sm" variant="outline" onClick={() => setSelection(new Set())}>
+                        Choisir des opérations
+                      </Button>
+                    )}
+                  </div>
+                </div>
+                {affichees.length === 0 ? (
+                  <AucunResultat
+                    surEffacer={() => {
+                      setQ("");
+                      surRecherche({ q: undefined, cc: undefined, etat: undefined });
+                    }}
+                  />
+                ) : (
+                  <TableauOperations
+                    lignes={affichees}
+                    actions={actions}
+                    selection={selection}
+                    surSelection={setSelection}
+                    etiquettesParTranche={etiquettesParTranche}
+                  />
+                )}
+              </>
+            ) : (
+              <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+                <div className="grid auto-cols-[minmax(270px,1fr)] grid-flow-col gap-3">
+                  {GROUPES_KANBAN.map((g) => {
+                    const liste = trierLignes(parGroupe.get(g.code) ?? [], tri);
+                    return (
+                      <section
+                        key={g.code}
+                        aria-label={g.label}
+                        className="flex max-h-[calc(100dvh-9rem)] flex-col rounded-xl bg-muted"
+                      >
+                        <h2 className="flex items-center gap-2 px-3 py-2.5 text-sm font-semibold">
+                          <span className={cn("size-2 rounded-full", g.dot)} aria-hidden />
+                          {g.label}
+                          <span className="tabnum ml-auto font-normal text-muted-foreground">
+                            {liste.length}
+                          </span>
+                        </h2>
+                        <Colonne lignes={liste} actions={actions} />
+                      </section>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </>
+        )}
+      </main>
+
+      {etape?.kind === "op" && exercice ? (
+        <EtapeSuivanteDialog
+          carte={etape.carte}
+          exercice={exercice}
+          onClose={() => setEtape(null)}
+          surOuvrirFiche={() => surRecherche({ op: etape.key })}
+          surChangement={rafraichir}
+        />
+      ) : null}
+      {declaree && exercice ? (
+        <DeclarerTermineeDialog
+          cible={declaree}
+          exercice={exercice}
+          cloture={clotureParCle.get(cleLigne(declaree)) ?? null}
+          onClose={() => setDeclaree(null)}
+          onSaved={rafraichir}
+        />
+      ) : null}
+      {ficheOp ? (
+        <SuiviOperationFiche
+          operation={ficheOp}
+          onClose={() => surRecherche({ op: undefined })}
+          onRefresh={rafraichir}
+        />
+      ) : null}
+      <DevisGroupesParLotDialog
+        lignes={lignesDevis}
+        ouvert={devisGroupes}
+        onFermer={() => {
+          setDevisGroupes(false);
+          setSelection(null);
+        }}
+        onEnvoye={rafraichir}
+      />
+    </div>
+  );
+}
+
+const PAGE_COLONNE = 40;
+
+/** Colonne du Kanban : cartes ajoutées à la demande, pour rester fluide. */
+function Colonne({ lignes, actions }: { lignes: LigneOperation[]; actions: ActionsLigne }) {
+  const [limite, setLimite] = useState(PAGE_COLONNE);
+  return (
+    <div className="min-h-24 flex-1 space-y-2 overflow-y-auto px-2 pb-2">
+      {lignes.length === 0 ? (
+        <p className="px-2 py-6 text-center text-xs text-muted-foreground">Aucune opération ici.</p>
+      ) : null}
+      {lignes.slice(0, limite).map((l) => (
+        <CarteOperation key={l.key} ligne={l} actions={actions} />
+      ))}
+      {lignes.length > limite ? (
+        <Button
+          variant="ghost"
+          size="sm"
+          className="w-full"
+          onClick={() => setLimite((n) => n + PAGE_COLONNE)}
+        >
+          Afficher la suite ({lignes.length - limite})
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
+function AucunResultat({ surEffacer }: { surEffacer: () => void }) {
+  return (
+    <EtatVide
+      icone={Search}
+      titre="Aucune opération ne correspond à ces filtres"
+      action={
+        <Button variant="outline" onClick={surEffacer}>
+          Effacer les filtres
+        </Button>
+      }
+    />
+  );
+}

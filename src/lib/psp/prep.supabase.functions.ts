@@ -15,6 +15,7 @@
  *    proposition_initiale, valeur_retenue, statut) sont renseignés avec de vraies
  *    valeurs métier (cible_type='psp_ligne', cible_id=ligne.id).
  */
+import { toutLire } from "@/lib/lecture";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
@@ -261,7 +262,9 @@ export const getPspBrouillon = createServerFn({ method: "POST" })
       .from("psp_lignes")
       .select("*")
       .eq("programmation_id", pid)
-      .order("tranche_code");
+      .order("tranche_code")
+      .order("created_at")
+      .order("id");
     if (eL) throw new Error(`Lecture des lignes : ${eL.message}`);
 
     const ids = ((lignes ?? []) as Array<{ id: string }>).map((l) => l.id);
@@ -950,10 +953,9 @@ export const getCorpsEtats = createServerFn({ method: "POST" })
 
     // 3. Union — V8.16u « synchronisé avec les commandes » : corps d'état réellement
     //    utilisés dans les commandes (travaux_commandes), même hors référentiel.
-    const { data: corpsCommandes, error: errCmd } = await db
-      .from("travaux_commandes")
-      .select("corps_etat")
-      .not("corps_etat", "is", null);
+    const { data: corpsCommandes, error: errCmd } = await toutLire(() =>
+      db.from("travaux_commandes").select("corps_etat").not("corps_etat", "is", null),
+    );
     if (errCmd) throw new Error(`Lecture des corps d'état commandes : ${errCmd.message}`);
     for (const c of (corpsCommandes ?? []) as Array<Record<string, unknown>>) {
       const v = String(c["corps_etat"] ?? "").trim();
@@ -1401,11 +1403,13 @@ export const rechercherFournisseursDevis = createServerFn({ method: "POST" })
     if (eA) throw new Error(`Lecture des alias fournisseurs : ${eA.message}`);
 
     // V8.16p — corps d'état par numéro (commandes réelles) + activités validées par fiche.
-    const { data: commandesCorps, error: eC } = await db
-      .from("travaux_commandes")
-      .select("numero_fournisseur, corps_etat")
-      .eq("actif", true)
-      .not("numero_fournisseur", "is", null);
+    const { data: commandesCorps, error: eC } = await toutLire(() =>
+      db
+        .from("travaux_commandes")
+        .select("numero_fournisseur, corps_etat")
+        .eq("actif", true)
+        .not("numero_fournisseur", "is", null),
+    );
     if (eC) throw new Error(`Lecture des corps d'état : ${eC.message}`);
     const corpsParNumero = new Map<string, Set<string>>();
     for (const c of (commandesCorps ?? []) as Array<{
@@ -1854,11 +1858,15 @@ async function chargerDonneesSuggestions(db: any): Promise<DonneesSuggestions> {
     db
       .from("fournisseur_activites")
       .select("fournisseur_id, corps_etat_code, corps_etat_libelle, niveau"),
-    db.from("fournisseur_aliases").select("fournisseur_id, source, identifiant_source"),
-    db
-      .from("travaux_commandes")
-      .select("id, numero_fournisseur, corps_etat, budget, annee_exercice")
-      .not("numero_fournisseur", "is", null),
+    toutLire(() =>
+      db.from("fournisseur_aliases").select("fournisseur_id, source, identifiant_source"),
+    ),
+    toutLire(() =>
+      db
+        .from("travaux_commandes")
+        .select("id, numero_fournisseur, corps_etat, budget, annee_exercice")
+        .not("numero_fournisseur", "is", null),
+    ),
     db.from("fournisseurs_contacts").select("fournisseur_id, email").not("email", "is", null),
   ]);
   if (fournisseursR.error)
@@ -2321,7 +2329,7 @@ export const getPspSuiviAnnuel = createServerFn({ method: "POST" })
       lotsR,
       aliasesR,
     ] = await Promise.all([
-      db.from("travaux_commandes").select("annee_exercice"),
+      toutLire(() => db.from("travaux_commandes").select("annee_exercice")),
       db
         .from("travaux_commandes")
         .select(
@@ -2335,10 +2343,10 @@ export const getPspSuiviAnnuel = createServerFn({ method: "POST" })
         .eq("type", "officielle")
         .order("version", { ascending: false })
         .limit(1),
-      db.from("psp_lignes").select("*"),
-      db.from("psp_ligne_patrimoine").select("*"),
-      db.from("psp_devis").select("*"),
-      db.from("psp_command_links").select("*"),
+      toutLire(() => db.from("psp_lignes").select("*")),
+      toutLire(() => db.from("psp_ligne_patrimoine").select("*")),
+      toutLire(() => db.from("psp_devis").select("*")),
+      toutLire(() => db.from("psp_command_links").select("*")),
       // V8.8 §4 / V8.13 — dernier import de l'exercice demandé (pour compter les
       // lignes annuelles SANS commande de l'état COURANT du fichier, pas le cumul
       // des imports successifs du même fichier : chaque réimport du même export
@@ -2351,10 +2359,12 @@ export const getPspSuiviAnnuel = createServerFn({ method: "POST" })
         .limit(1),
       // V8.16n/p — adresse + ville de référence des tranches (mode des lots ACTIFS, comme la
       // page patrimoine) en secours du périmètre pour les colonnes « Adresse » et « Ville ».
-      db.from("lots").select("tranche_code, adresse, ville").eq("actif", true),
+      toutLire(() => db.from("lots").select("tranche_code, adresse, ville").eq("actif", true)),
       // V8.16o — numéro fournisseur réel (alias travaux_commandes) : affiché en
       // secours quand le NOM d'entreprise d'une demande n'est pas renseigné.
-      db.from("fournisseur_aliases").select("fournisseur_id, source, identifiant_source"),
+      toutLire(() =>
+        db.from("fournisseur_aliases").select("fournisseur_id, source, identifiant_source"),
+      ),
     ]);
     if (commandesR.error) throw new Error(`Lecture du registre : ${commandesR.error.message}`);
 
@@ -2809,20 +2819,26 @@ export const getPspCorrespondances = createServerFn({ method: "POST" })
     // Batch : toutes les opérations + dépendances en quelques requêtes.
     const [lignesR, perimetresR, devisR, commandesR, liensR, fournisseursR, aliasesR, lotsR] =
       await Promise.all([
-        db.from("psp_lignes").select("*"),
-        db.from("psp_ligne_patrimoine").select("*"),
-        db.from("psp_devis").select("psp_ligne_id, fournisseur_id, entreprise"),
-        db
-          .from("travaux_commandes")
-          .select(
-            "id, numero_commande, tranche_code, adresse, corps_etat, descriptif, fournisseur, numero_fournisseur, budget, annee_exercice, nature_analytique",
-          ),
-        db
-          .from("psp_command_links")
-          .select("id, commande_id, psp_ligne_id, methode, confiance, statut"),
+        toutLire(() => db.from("psp_lignes").select("*")),
+        toutLire(() => db.from("psp_ligne_patrimoine").select("*")),
+        toutLire(() => db.from("psp_devis").select("psp_ligne_id, fournisseur_id, entreprise")),
+        toutLire(() =>
+          db
+            .from("travaux_commandes")
+            .select(
+              "id, numero_commande, tranche_code, adresse, corps_etat, descriptif, fournisseur, numero_fournisseur, budget, annee_exercice, nature_analytique",
+            ),
+        ),
+        toutLire(() =>
+          db
+            .from("psp_command_links")
+            .select("id, commande_id, psp_ligne_id, methode, confiance, statut"),
+        ),
         db.from("fournisseurs").select("id, nom"),
-        db.from("fournisseur_aliases").select("fournisseur_id, source, identifiant_source"),
-        db.from("lots").select("id, code_patrimoine"),
+        toutLire(() =>
+          db.from("fournisseur_aliases").select("fournisseur_id, source, identifiant_source"),
+        ),
+        toutLire(() => db.from("lots").select("id, code_patrimoine")),
       ]);
     if (lignesR.error) throw new Error(`Lecture des opérations : ${lignesR.error.message}`);
     if (commandesR.error) throw new Error(`Lecture des commandes : ${commandesR.error.message}`);
@@ -2994,13 +3010,13 @@ export const rechercherOperationsPourCommande = createServerFn({ method: "POST" 
 
     const [cmdR, lignesR, perimR, devisR, liensR, fsR, aliasesR, lotsR] = await Promise.all([
       db.from("travaux_commandes").select("*").eq("id", data.commandeId).single(),
-      db.from("psp_lignes").select("*"),
-      db.from("psp_ligne_patrimoine").select("*"),
-      db.from("psp_devis").select("psp_ligne_id, fournisseur_id, entreprise"),
-      db.from("psp_command_links").select("*"),
+      toutLire(() => db.from("psp_lignes").select("*")),
+      toutLire(() => db.from("psp_ligne_patrimoine").select("*")),
+      toutLire(() => db.from("psp_devis").select("psp_ligne_id, fournisseur_id, entreprise")),
+      toutLire(() => db.from("psp_command_links").select("*")),
       db.from("fournisseurs").select("id, nom"),
-      db.from("fournisseur_aliases").select("fournisseur_id, identifiant_source"),
-      db.from("lots").select("id, code_patrimoine"),
+      toutLire(() => db.from("fournisseur_aliases").select("fournisseur_id, identifiant_source")),
+      toutLire(() => db.from("lots").select("id, code_patrimoine")),
     ]);
     if (cmdR.error) throw new Error(`Commande introuvable : ${cmdR.error.message}`);
 
@@ -3134,18 +3150,24 @@ export const getPspCommandesARapprocher = createServerFn({ method: "POST" })
 
     const [lignesR, perimetresR, devisR, commandesR, liensR, fournisseursR, aliasesR, lotsR] =
       await Promise.all([
-        db.from("psp_lignes").select("*"),
-        db.from("psp_ligne_patrimoine").select("*"),
-        db.from("psp_devis").select("psp_ligne_id, fournisseur_id, entreprise"),
-        db
-          .from("travaux_commandes")
-          .select(
-            "id, numero_commande, tranche_code, adresse, corps_etat, descriptif, fournisseur, numero_fournisseur, budget, engage, paye, annee_exercice, date_demarrage, etat_commande, etat_travaux",
-          ),
-        db.from("psp_command_links").select("id, commande_id, psp_ligne_id, methode, statut"),
+        toutLire(() => db.from("psp_lignes").select("*")),
+        toutLire(() => db.from("psp_ligne_patrimoine").select("*")),
+        toutLire(() => db.from("psp_devis").select("psp_ligne_id, fournisseur_id, entreprise")),
+        toutLire(() =>
+          db
+            .from("travaux_commandes")
+            .select(
+              "id, numero_commande, tranche_code, adresse, corps_etat, descriptif, fournisseur, numero_fournisseur, budget, engage, paye, annee_exercice, date_demarrage, etat_commande, etat_travaux",
+            ),
+        ),
+        toutLire(() =>
+          db.from("psp_command_links").select("id, commande_id, psp_ligne_id, methode, statut"),
+        ),
         db.from("fournisseurs").select("id, nom"),
-        db.from("fournisseur_aliases").select("fournisseur_id, source, identifiant_source"),
-        db.from("lots").select("id, code_patrimoine"),
+        toutLire(() =>
+          db.from("fournisseur_aliases").select("fournisseur_id, source, identifiant_source"),
+        ),
+        toutLire(() => db.from("lots").select("id, code_patrimoine")),
       ]);
     if (commandesR.error) throw new Error(`Lecture des commandes : ${commandesR.error.message}`);
     if (lignesR.error) throw new Error(`Lecture des opérations : ${lignesR.error.message}`);
@@ -3339,7 +3361,7 @@ export const getPspRevueAnciennes = createServerFn({ method: "POST" })
     const db = supabaseAdmin as any;
 
     const [lignesR, perimetresR, devisR, liensR] = await Promise.all([
-      db.from("psp_lignes").select("*"),
+      toutLire(() => db.from("psp_lignes").select("*")),
       db
         .from("psp_ligne_patrimoine")
         .select("psp_ligne_id, tranche_code, niveau, rue, numero, lot_id"),

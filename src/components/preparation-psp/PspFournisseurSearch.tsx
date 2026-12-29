@@ -82,12 +82,12 @@ export default function PspFournisseurSearch({
       />
       <Search className="pointer-events-none absolute right-2 top-2 size-3 text-muted-foreground" />
       {sug.length > 0 ? (
-        <div className="absolute z-40 mt-1 max-h-36 w-full overflow-auto rounded-lg border bg-popover p-1 shadow-lg">
+        <div className="absolute z-40 mt-1 max-h-36 w-full overflow-auto rounded-lg border bg-popover p-1">
           {sug.map((f) => (
             <button
               key={f.id ?? `ref:${f.codes[0] ?? f.nom}`}
               type="button"
-              className="flex w-full items-center justify-between gap-2 rounded px-2 py-1 text-left text-[10px] hover:bg-accent"
+              className="flex w-full items-center justify-between gap-2 rounded px-2 py-1 text-left text-xs hover:bg-accent"
               onClick={() => {
                 // V8.16p — ref sans fiche (nom vide) : on enregistre le n° comme nom
                 // (devis.entreprise = n°), sinon libellé « Fournisseur n°XXXX ».
@@ -103,13 +103,13 @@ export default function PspFournisseurSearch({
                     {libelleEntreprise(f.nom, f.codes[0])}
                   </span>
                   {f.codes[0] ? (
-                    <span className="shrink-0 font-mono text-[9px] text-muted-foreground">
+                    <span className="shrink-0 font-mono text-[11px] text-muted-foreground">
                       #{f.codes[0]}
                     </span>
                   ) : null}
                 </span>
                 {f.corps && f.corps.length > 0 ? (
-                  <span className="truncate text-[9px] text-muted-foreground">
+                  <span className="truncate text-[11px] text-muted-foreground">
                     {f.corps.slice(0, 3).join(" · ")}
                   </span>
                 ) : null}

@@ -22,9 +22,9 @@ import { money0 } from "@/lib/formats";
 import type { DecisionImport, PlanImport } from "@/lib/psp/import.programmation";
 
 const DECISION: Record<DecisionImport, { label: string; classe: string }> = {
-  creer: { label: "À créer", classe: "bg-emerald-600 text-white" },
-  doublon: { label: "Déjà présente", classe: "bg-slate-200 text-slate-700" },
-  tranche_inconnue: { label: "TR inconnue", classe: "bg-amber-100 text-amber-800" },
+  creer: { label: "À créer", classe: "bg-success text-success-foreground" },
+  doublon: { label: "Déjà présente", classe: "bg-secondary text-foreground" },
+  tranche_inconnue: { label: "TR inconnue", classe: "bg-warning/15 text-warning-text" },
 };
 
 export default function ImportProgrammationDialog({
@@ -74,19 +74,19 @@ export default function ImportProgrammationDialog({
               onClick={() => setFiltre(filtre === d ? "toutes" : d)}
               className={`rounded-lg border p-2 text-left ${filtre === d ? "ring-2 ring-primary" : ""}`}
             >
-              <span className="block text-[10px] font-semibold uppercase text-muted-foreground">
+              <span className="block text-xs font-semibold text-muted-foreground">
                 {DECISION[d].label}
               </span>
-              <span className="block text-lg font-bold">{n}</span>
-              <span className="block text-[10px] text-muted-foreground">{aide}</span>
+              <span className="block text-lg font-semibold">{n}</span>
+              <span className="block text-xs text-muted-foreground">{aide}</span>
             </button>
           ))}
-          <div className="rounded-lg border p-2 text-[10px] text-muted-foreground">
+          <div className="rounded-lg border p-2 text-xs text-muted-foreground">
             {erreursLecture.length === 0 ? (
               "Aucune anomalie de lecture."
             ) : (
               <>
-                <span className="block font-semibold text-amber-800">
+                <span className="block font-semibold text-warning-text">
                   {erreursLecture.length} anomalie(s) de lecture
                 </span>
                 {erreursLecture.slice(0, 3).map((e) => (
@@ -100,8 +100,8 @@ export default function ImportProgrammationDialog({
         </div>
 
         <div className="overflow-x-auto rounded-lg border">
-          <table className="w-full min-w-[760px] text-[11px]">
-            <thead className="bg-muted/50 text-left text-[10px] uppercase text-muted-foreground">
+          <table className="w-full min-w-[760px] text-xs">
+            <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
               <tr>
                 <th className="px-2 py-1">Ligne</th>
                 <th className="px-2 py-1">TR</th>
@@ -121,7 +121,7 @@ export default function ImportProgrammationDialog({
                     {l.categorie}
                     {l.categorie_deduite && (
                       <span
-                        className="ml-1 text-[9px] text-amber-700"
+                        className="ml-1 text-[11px] text-warning-text"
                         title="C déduite du corps d'état"
                       >
                         (déduite)
@@ -132,7 +132,7 @@ export default function ImportProgrammationDialog({
                   <td className="px-2 py-1">{l.nature_travaux}</td>
                   <td className="px-2 py-1 text-right">{l.total > 0 ? money0(l.total) : "—"}</td>
                   <td className="px-2 py-1">
-                    <Badge className={`${DECISION[l.decision].classe} text-[9px]`}>
+                    <Badge className={`${DECISION[l.decision].classe} text-[11px]`}>
                       {DECISION[l.decision].label}
                     </Badge>
                   </td>
@@ -141,7 +141,7 @@ export default function ImportProgrammationDialog({
             </tbody>
           </table>
           {visibles.length > 300 && (
-            <p className="p-2 text-[10px] text-muted-foreground">
+            <p className="p-2 text-xs text-muted-foreground">
               300 premières lignes affichées sur {visibles.length}.
             </p>
           )}

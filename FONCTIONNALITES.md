@@ -18,9 +18,9 @@
 4. [Adresses — base patrimoine](#4-adresses--base-patrimoine-adresses)
 5. [Fournisseurs — liste et fiche](#5-fournisseurs)
 6. [Dashboard annuel (travaux)](#6-dashboard-annuel-dashboard-travaux)
-7. [Suivi devis (registre opérationnel)](#7-suivi-devis-suivi)
+7. [Opérations](#7-opérations-operations)
 8. [Préparation PSP 2027-2031](#8-préparation-psp-preparation-psp)
-9. [Pilotage — Kanban devis → commande → travaux](#9-pilotage--kanban-pilotage)
+9. [Vue Kanban](#9-vue-kanban-operationsvuekanban)
 10. [Données CMD — validation des classifications](#10-données-cmd--validation-des-classifications-psp-validation)
 11. [Imports (ISIS, Suivi budgétaire annuel, Historique CMD)](#11-imports)
 12. [Moteurs métier transverses (règles de calcul)](#12-moteurs-métier-transverses)
@@ -37,27 +37,29 @@
 | --- | --- |
 | Objet | Gestion et suivi du patrimoine immobilier du Secteur 11 : patrimoine (ISIS), fournisseurs, programmation pluriannuelle des travaux (PSP), suivi budgétaire annuel, demandes de devis, pilotage des commandes |
 | Framework | TanStack Start (SSR) + TanStack Router (routage par fichiers) + TanStack Query |
-| UI | React 19, Tailwind CSS v4, shadcn/ui (Radix), Leaflet / OpenStreetMap, Recharts, Sonner (toasts) |
+| UI | React 19, Tailwind CSS v4, shadcn/ui (Radix), Leaflet / OpenStreetMap, Sonner (toasts) ; composants communs `PageHeader` et `components/commun/` |
 | Données | Supabase (Postgres + Storage), accès via **server functions** (`createServerFn`) avec la clé `service_role` |
 | Fichiers | Lecture Excel côté navigateur (`xlsx`), export Excel (programmation PSP) |
 | Géocodage | Base Adresse Nationale (api-adresse.data.gouv.fr), repli Photon/Komoot (OSM) |
 | Hébergement | Vercel (Nitro, preset `vercel`), Docker/Node conservé pour Railway (`Procfile`, `railway.json`) |
 | Langue | Interface 100 % français, formats fr-FR (€, dates) |
-| Authentification | **Aucune connexion utilisateur** (voir §14) |
+| Accès | Code partagé facultatif : variable d'environnement `SITE_ACCESS_CODE` (voir §14, SEC-01/02) |
 
 ### 1.1 Carte des routes
 
 | URL | Libellé navigation | Fichier |
 | --- | --- | --- |
 | `/` | Accueil | `src/routes/index.tsx` |
-| `/adresses` | Base de données › Adresses | `src/routes/adresses.tsx` |
-| `/fournisseurs` | Base de données › Fournisseurs | `src/routes/fournisseurs.index.tsx` |
+| `/adresses` | Référentiels › Adresses | `src/routes/adresses.tsx` |
+| `/fournisseurs` | Référentiels › Fournisseurs | `src/routes/fournisseurs.index.tsx` |
 | `/fournisseurs/$fournisseurId` | Fiche fournisseur | `src/routes/fournisseurs.$fournisseurId.tsx` |
-| `/psp-validation` | Base de données › Données CMD | `src/routes/psp-validation.tsx` |
-| `/dashboard-travaux` | Dashboard annuel | `src/routes/dashboard-travaux.tsx` |
-| `/suivi` | Suivi devis | `src/routes/suivi.tsx` |
+| `/psp-validation` | Référentiels › Historique des commandes | `src/routes/psp-validation.tsx` |
+| `/dashboard-travaux` | Budget | `src/routes/dashboard-travaux.tsx` |
+| `/operations` | Opérations (tableau, Kanban, à rapprocher) | `src/routes/operations.tsx` → `components/operations/OperationsPage.tsx` |
+| `/suivi`, `/pilotage` | Anciennes adresses, redirigées vers `/operations` | `src/routes/suivi.tsx`, `src/routes/pilotage.tsx` |
+| `/acces` | Saisie du code d'accès (si `SITE_ACCESS_CODE` est défini) | `src/lib/acces.ts` |
 | `/preparation-psp` | Préparation PSP | `src/routes/preparation-psp.tsx` |
-| `/pilotage` | Pilotage | `src/routes/pilotage.tsx` → `components/kanban/KanbanDevisDialog.tsx` |
+| `/arbitrages` | Arbitrages | `src/routes/arbitrages.tsx` → `components/arbitrages/ArbitragesPage.tsx` |
 | `/import` | Admin › Import Patrimoine (ISIS) | `src/routes/import.tsx` |
 | `/import-travaux` | Admin › Import Suivi budgétaire annuel | `src/routes/import-travaux.tsx` |
 | `/import-psp` | Admin › Import Historique CMD | `src/routes/import-psp.tsx` |
@@ -81,8 +83,8 @@
 
 | ID | Fonctionnalité | Règles / comportement | À vérifier |
 | --- | --- | --- | --- |
-| NAV-01 | Barre de navigation fixe (sticky) sur toutes les pages | Liens : Accueil · Dashboard annuel · Suivi devis · Préparation PSP · Pilotage · menu « Base de données » · menu « Admin » (à droite). Lien actif surligné. Défilement horizontal si écran étroit. | [ ] Présente sur chaque page · [ ] Lien actif correct (Accueil en correspondance exacte) · [ ] Utilisable sur mobile |
-| NAV-02 | Menu « Base de données » | Fournisseurs (filtres vides), Adresses (recherche vide), Données CMD | [ ] Chaque entrée ouvre la bonne page · [ ] Le menu se ferme au clic |
+| NAV-01 | Barre de navigation fixe sur toutes les pages | Liens : Accueil · Budget · Préparation PSP · Arbitrages · Opérations (compteur des commandes à rapprocher) · menus « Référentiels » et « Admin ». Date du dernier import et recherche globale (Ctrl+K) à droite | [ ] Lien actif surligné |
+| NAV-02 | Menu « Référentiels » | Fournisseurs (filtres vides), Adresses (recherche vide), Données CMD | [ ] Chaque entrée ouvre la bonne page · [ ] Le menu se ferme au clic |
 | NAV-03 | Menu « Admin » — section Import | Import Patrimoine (ISIS), Import Suivi budgétaire annuel, Import Historique CMD | [ ] Liens fonctionnels |
 | NAV-04 | Admin › Paramètres | Ouvre `ParametresDialog` : référentiel Chargés clientèle et Corps d'état | [ ] Dialogue s'ouvre / se ferme · [ ] Modifications persistées |
 | NAV-05 | Admin › « Historique de changements » | Pointe vers `/dashboard-travaux` (journal des versions et résolutions) | [ ] **Pas de page dédiée** : l'utilisateur trouve-t-il le journal ? |
@@ -103,7 +105,7 @@
 
 | ID | Fonctionnalité | Règles | À vérifier |
 | --- | --- | --- | --- |
-| BUG-01 | Bouton flottant « Signaler un bug » sur toutes les pages | Formulaire : page/module concerné (facultatif), description (3 à 4000 car.) | [ ] Validation de longueur · [ ] Toast « Signalement envoyé. Merci ! » |
+| BUG-01 | « Signaler un bug » dans le menu Admin | Formulaire : page/module concerné (facultatif), description (3 à 4000 car.) | [ ] Validation de longueur |
 | BUG-02 | Contexte joint automatiquement | URL, titre de page, navigateur, date, **derniers clics**, capture d'écran (`html-to-image`, délai max 8 s, exclut carte Leaflet, images externes, canvas, iframes) ; repli texte seul si capture impossible | [ ] Capture fonctionne sur chaque page · [ ] Pas de données personnelles sensibles capturées à l'insu (locataires, téléphones…) · [ ] Taille de la capture stockée |
 | BUG-03 | Tableau des signalements | Liste (date, description, page, statut Ouvert/Résolu), filtre, « Valider la résolution », Supprimer | [ ] Changement de statut persisté (`resolu_le`) · [ ] Suppression confirmée ? · [ ] Accès non restreint (cf. §14) |
 
@@ -120,14 +122,14 @@
 
 | ID | Fonctionnalité | Règles | À vérifier |
 | --- | --- | --- | --- |
-| ACC-01 | Raccourcis d'en-tête | Imports ISIS / Suivi / CMD, Données CMD, Suivi devis, Fournisseurs, Dashboard annuel | [ ] Tous les liens fonctionnent |
+| ACC-01 | Une seule action d'en-tête | « Voir toutes les adresses » ; les raccourcis en double avec le menu ont été retirés | [ ] — |
 | ACC-02 | Compteurs | Villes, Adresses (rue + ville distinctes), Lots, Logements (type de lot numérique) | [ ] Cohérence avec `/adresses` et l'import ISIS |
 | ACC-03 | Carte Leaflet niveau 1 : une bulle par **ville** | Position = barycentre des adresses localisées ; taille/couleur = nombre de lots (« Peu de lots » → « Beaucoup de lots ») ; garages comptés à part, jamais dans « lots » | [ ] Garages exclus du compte · [ ] Villes sans coordonnées non affichées |
 | ACC-04 | Carte niveau 2 : une entrée par **adresse** | Détail par tranche (lots/garages), lien vers `/adresses?rue=…&tranche=…` | [ ] Lien profond correct |
 | ACC-05 | Sélecteur « Toutes les villes » | Filtre/zoom sur une ville | [ ] Zoom adapté |
 | ACC-06 | Adresses non localisées + « Relancer le géocodage » | Liste les adresses sans coordonnées ; relance BAN → Photon ; « Toutes les adresses sont localisées ✓ » si aucune | [ ] Géocodage ne place jamais une adresse dans une autre ville (contrôle de correspondance de ville) · [ ] Limites de débit API |
 | ACC-07 | Recherches récentes | 5 dernières adresses consultées (stockage `localStorage`), lien vers `/adresses?ville=…` | [ ] Persistance par navigateur uniquement · [ ] Message si vide |
-| ACC-08 | Bouton « Afficher toutes les adresses » | Ouvre `/adresses` sans filtre | [ ] — |
+| ACC-08 | Fond de carte absent | Message après 8 s si aucune image OpenStreetMap n'arrive ; message après 15 s si aucune adresse n'est localisée | [ ] — |
 
 ---
 
@@ -179,7 +181,7 @@ Paramètres d'URL : `q`, `ville`, `tranche`, `rue`, `adresse`, `cc`, `lot` (fich
 
 ---
 
-## 6. Dashboard annuel (`/dashboard-travaux`)
+## 6. Budget (`/dashboard-travaux`)
 
 Paramètres d'URL : `commande` (fiche ouverte), `de`, `a` (bornes d'années). Requiert `EXT_SUPABASE_URL` et `EXT_SUPABASE_SERVICE_ROLE_KEY` (message explicite sinon).
 
@@ -202,7 +204,9 @@ Paramètres d'URL : `commande` (fiche ouverte), `de`, `a` (bornes d'années). Re
 
 ---
 
-## 7. Suivi devis (`/suivi`)
+## 7. Opérations (`/operations`)
+
+> Depuis le 2026-12-29, une seule page remplace « Suivi devis » et « Pilotage » : mêmes lignes et mêmes compteurs pour le tableau et le Kanban (`lib/kanban/lignes.ts`). Les tableaux des §7 et §9 décrivent les règles métier, inchangées.
 
 « Registre opérationnel annuel — données réelles du fichier annuel + commandes. »
 
@@ -231,10 +235,10 @@ Programmation pluriannuelle **2027 → 2031** (`PSP_ANNEES`). Statuts : brouillo
 | ID | Fonctionnalité | Règles | À vérifier |
 | --- | --- | --- | --- |
 | PSP-01 | Création de la préparation | « Créer la préparation 2027-2031 » → brouillon v1 (si aucune programmation) | [ ] Une seule programmation active |
-| PSP-02 | En-tête (`PspHeader`) | Source : Brouillon / Esquisse 2027 / Ancienne programmation ; actions Analyser, Simulation, Exporter ; aide « colonnes attendues » | [ ] — |
+| PSP-02 | En-tête (`PspHeader`) | Paramètres, menu « Fichier » (importer, exporter), « Ajouter une opération » | [ ] — |
 | PSP-03 | Chargement « Esquisse 2027 » (.xlsx) | Lecture locale, **non stockée** ; erreurs par ligne signalées | [ ] Fichier mal formé · [ ] Message clair des colonnes |
-| PSP-04 | KPI et enveloppes (`PspKpi`) | Budget disponible, programmé, restant/écart, nombre d'opérations, répartition par année ; « enveloppe à définir » ; « Gérer les enveloppes » | [ ] Enveloppe **mock** tant que non définie (aucune invention) · [ ] Contrôle de période (trigger) |
-| PSP-05 | Tableau des opérations (`PspTable`) | Regroupement configurable (`PspGroupingSelector`), filtres (recherche, catégorie C GT/GE/CP, tranche, CC, corps d'état, statut), filtre annuel cumulatif, réinitialisation | [ ] Filtres = visualisation seule |
+| PSP-04 | Chiffres et enveloppes (`PspKpi`) | Enveloppes, programmé, reste, nombre d'opérations, puis une ligne dépliable par année ; « Enveloppe à définir » si elle manque | [ ] — |
+| PSP-05 | Tableau des opérations (`PspTable`) | Vues par ligne, tranche ou chargé de clientèle ; TR et adresse figés ; colonnes masquables (mémorisées dans le navigateur) ; filtres et tri | [ ] Filtres = visualisation seule |
 | PSP-06 | Ajout rapide en ligne (`PspQuickAddRow`) | Recherche TR (tranches / lots / ER · locataire), périmètre adresse, corps d'état (catégorie C auto), nature, montant, devis initial ; brouillon : corps d'état, montant et année facultatifs | [ ] C toujours recalculée depuis le corps d'état |
 | PSP-07 | Formulaire complet (`PspOperationForm`) | TR, tranche, C auto, chargé d'opération fixe, périmètre patrimonial, corps d'état, nature, « Hors programmation PSP », montants 2027-2031, statut, priorité, notes (`psp_lignes.remarques`) | [ ] Totaux calculés, jamais saisis |
 | PSP-08 | Périmètre adresse (`PspAdressePanel`) | Toute la rue (tranche entière) ou numéros / lots précis, garages masqués par défaut ; cohérence vérifiée par trigger `check_psp_patrimoine_coherence` | [ ] Suppression de la sélection sans perdre la TR |
@@ -243,17 +247,24 @@ Programmation pluriannuelle **2027 → 2031** (`PSP_ANNEES`). Statuts : brouillo
 | PSP-11 | Demande de devis par ligne (`PspDemandeDevisWorkflow`) | Entreprises suggérées, recherche d'une autre, email manquant signalé, mail modifiable, Copier / `mailto:`, confirmation « Oui, marquer comme envoyée » → visible dans le Suivi | [ ] Enregistrement de la relance |
 | PSP-12 | Informations des lots pour le mail (`PspLotsDevisSection`) | Pré-rempli depuis le référentiel (locataire, téléphone, surface, pièces) + saisie : localisation précise, accès, contraintes, créneaux, observations ; choix des champs à inclure ; retrait d'un lot de la demande sans toucher au référentiel | [ ] **Données locataire transmises à un tiers** : consentement/RGPD · [ ] Jamais d'information inventée |
 | PSP-13 | Revue des reports (`PspRevueReports`) | Décision par opération : Conserver / Réévaluer / Reporter (année cible) / Annuler ; « HORS PROGRAMMATION / HORS BUDGET » ; modifications détectées par les imports (conflits) à confirmer | [ ] Certaines décisions sont **locales** (non persistées) — documenté à l'utilisateur ? · [ ] Report persisté dans `psp_reports` |
-| PSP-14 | Anciennes programmations conservées (`PspRevueAnciennes`) | Filtre année ; adresse, descriptif, corps d'état, année, montant, origine, commande, état, consultation/devis | [ ] **Texte mal encodé (mojibake)** dans tout le composant |
-| PSP-15 | Ancienne programmation (`PspAncienneProgrammation`) | Conserver / Reporter / Modifier / Supprimer | [ ] **Simulation locale uniquement, aucune écriture** — fonctionnalité incomplète |
-| PSP-16 | Analyser / Simulation | « Analyse — simulation V2 », « Simulation — avancement budgétaire » | [ ] **Moteur non connecté** (toast explicite) — fonctionnalité incomplète |
+| PSP-14 | Anciennes programmations (`PspRevueAnciennes`) | Filtre année ; adresse, descriptif, corps d'état, montant, origine, commande, état, devis | [ ] — |
 | PSP-17 | Export Excel | `programmation-psp-2027-2031.xlsx` ; contrôle des lignes incomplètes (champs manquants) : « Retourner aux lignes » ou « Exporter malgré tout » | [ ] Adresse d'export reconstruite depuis le périmètre structuré · [ ] Aucune donnée inventée |
-| PSP-18 | Paramètres PSP (`PspSettingsDialog`) | Onglets Chargés clientèle, Corps d'état, Enveloppes budgétaires | [ ] Identiques à PAR-01/02 |
+| PSP-18 | Paramètres | Une seule fenêtre `ParametresDialog` pour tout le site (chargés de clientèle, corps d'état, enveloppes, modèle de mail) | [ ] — |
 | PSP-19 | Aperçu suivi (`PspSuiviApercu`) | Relance nécessaire, programmé, commandé, engagé, payé, reste | [ ] — |
 | PSP-20 | Opérations hors PSP | Création d'opérations sans programmation de rattachement (`origine` = hors_psp), lignes « suivi » matérialisées depuis l'import annuel | [ ] Anti-doublon TR + corps d'état + nature |
 
+### 8.1 Arbitrages (`/arbitrages`)
+
+| ID | Fonctionnalité | Règles | À vérifier |
+| --- | --- | --- | --- |
+| ARB-01 | Reprise des arbitrages (.json) | Ajoute seulement ce qui manque ; une ligne déjà présente n'est jamais écrasée. Le fichier de données n'est pas dans le dépôt (public) | [ ] Relancer l'import ne perd aucune décision |
+| ARB-02 | Synthèse | Budget, programmation fournie, retenu et écart par catégorie et par année ; signale les enveloppes PSP différentes | [ ] Sécurité « à programmer » comptée dans le retenu |
+| ARB-03 | Décision par opération | Valider, ajuster, garder la fournie, retirer, hors périmètre, à clarifier ; montants retenus toujours calculés ; chaque décision est ajoutée au journal | [ ] Accès non restreint (cf. §14) |
+| ARB-04 | Écarts avec la PSP | Comparaison en lecture seule avec le brouillon (`psp_lignes`) ; aucune correspondance ambiguë retenue | [ ] Rapprochements « à vérifier » |
+
 ---
 
-## 9. Pilotage — Kanban (`/pilotage`)
+## 9. Vue Kanban (`/operations?vue=kanban`)
 
 « Kanban devis → commande → travaux ».
 
@@ -265,7 +276,7 @@ Programmation pluriannuelle **2027 → 2031** (`PSP_ANNEES`). Statuts : brouillo
 | KAN-04 | Commande passée manuelle | Table `kanban_commandes_passees`, statut « à confirmer à l'import » ; suppression de la saisie | [ ] Ne crée jamais de `travaux_commandes` |
 | KAN-05 | Confrontation à l'import | Bouton : retrouve la commande réelle pour chaque saisie → « confirmée » (+ lien `psp_command_links`) / « écart » / en attente | [ ] Toast « X confirmée(s), Y en attente » |
 | KAN-06 | Forçage d'état (validation manuelle) | `etat_pilotage` ; badge « État forcé ≠ import » ; « Garder l'état forcé » ou retirer le forçage | [ ] Conflits détectés et listés (« Examiner le 1er conflit ») |
-| KAN-07 | Déclarer terminée / clôture | Cases Facturé / PV de réception / Rapport, note, pièces jointes (bucket Storage **public** `kanban-clotures`), ouvrir / supprimer une pièce, retirer le signalement | [ ] **Pièces jointes accessibles publiquement par URL** · [ ] Types/tailles de fichiers autorisés |
+| KAN-07 | Déclarer terminée / clôture | Cases Facturé / PV de réception / Rapport, note, pièces jointes (bucket Storage **privé** `kanban-clotures`, liens signés temporaires), ouvrir / supprimer une pièce, retirer le signalement | [ ] Types/tailles de fichiers autorisés |
 | KAN-08 | Ouvrir la fiche complète | Vers la fiche opération du Suivi | [ ] — |
 | KAN-09 | Indicateurs de l'exercice | Chargement des KPI de l'exercice | [ ] — |
 
@@ -384,21 +395,21 @@ BAN (data.gouv) puis Photon ; requête assainie (début alphanumérique) ; la vi
 
 | ID | Sujet | Constat dans le code | À vérifier |
 | --- | --- | --- | --- |
-| SEC-01 | Authentification | **Aucun écran de connexion.** Le middleware `auth-attacher` n'attache un jeton que si une session existe (jamais en pratique) ; les favoris ont été déplacés en `localStorage` faute d'auth | [ ] Le site est-il exposé publiquement ? · [ ] Protection d'accès (Vercel, SSO, IP) en place ? |
-| SEC-02 | Autorisation des fonctions serveur | Toutes les server functions utilisent la clé **`service_role`** (contourne RLS) et sont appelables par quiconque atteint le site | [ ] Lecture/écriture/suppression possibles sans authentification — **risque critique** |
+| SEC-01 | Accès au site | Code partagé (`lib/acces.ts`, `start.ts`), cookie signé 30 jours. **Inactif tant que `SITE_ACCESS_CODE` n'est pas défini dans Vercel** | [ ] Variable définie en production |
+| SEC-02 | Fonctions serveur | Utilisent la clé `service_role` ; le code d'accès les protège toutes (réponse 401 sans cookie valide) dès que `SITE_ACCESS_CODE` est défini | [ ] Variable définie en production |
 | SEC-03 | Données personnelles (RGPD) | Locataires : nom, téléphone, e-mail, date d'entrée, membres du foyer, dates de naissance (import ISIS) ; transmis dans les mails aux entreprises | [ ] Base légale, minimisation, durée de conservation, registre |
-| SEC-04 | Pièces jointes de clôture | Bucket Storage **public** `kanban-clotures` (URL publique) | [ ] Factures/PV accessibles sans contrôle |
+| SEC-04 | Pièces jointes de clôture | Bucket privé, créé par le code au premier dépôt, liens signés | [ ] — |
 | SEC-05 | Captures d'écran des signalements | Peuvent contenir des données personnelles | [ ] Conservation / accès |
 | SEC-06 | Secrets | `service_role` uniquement côté serveur (`EXT_*`, `SUPABASE_SERVICE_ROLE_KEY`) ; clé publishable côté client | [ ] Aucun secret dans le bundle client · [ ] `.env` non versionné |
 | SEC-07 | Validation des entrées | Schémas `zod` sur les server functions | [ ] Couverture de toutes les fonctions |
 | SEC-08 | Appels externes | BAN, Photon, Google Fonts | [ ] Données d'adresse envoyées à des tiers (acceptable ?) |
 | QUA-01 | Encodage | **Corrigé le 2026-12-16.** Texte double-encodé (mojibake « Ã© ») dans `PspRevueAnciennes.tsx`, `PspCorrespondancesSection.tsx`, `suivi.rapprochement.ts` — visible à l'écran | [ ] Corriger en UTF-8 |
-| QUA-02 | Fonctionnalités inachevées | Analyse/Simulation PSP (simulation), Ancienne programmation (locale), certaines décisions de reports locales, enveloppes mock, liens Admin « Historique » / « Rapports » sans page dédiée | [ ] Signalées clairement à l'utilisateur ? |
-| QUA-03 | Tests | 4 fichiers de tests unitaires (`tests/adresses`, `psp-prep`, `patrimoine-home`, `suivi-rapprochement`) ; ~90 scripts de test archivés dans `scripts/archive/` | [ ] Couverture des moteurs critiques (import, états, rapprochement, stats) |
+| QUA-02 | Fonctionnalités inachevées | Retirées le 2026-12-29 : Analyser, Simulation, Ancienne programmation | [ ] — |
+| QUA-03 | Tests | 9 fichiers de tests unitaires dans `tests/` (`npm test`) ; scripts archivés dans `scripts/archive/` | [ ] Couverture des moteurs critiques |
 | QUA-04 | Taille des fichiers | Plusieurs fichiers > 1 500 lignes (`dashboard-travaux.tsx` 2 787, `prep.supabase.functions.ts` 3 372, `KanbanDevisDialog.tsx` 2 028) | [ ] Maintenabilité |
-| QUA-05 | Lint | ESLint : 0 erreur, 30 avertissements (vérifié le 2026-12-16) | [ ] — |
+| QUA-05 | Lint | ESLint : 0 erreur, 4 avertissements de rechargement à chaud, sans effet en production | [ ] — |
 | QUA-06 | Accessibilité | Composants Radix (bonne base) | [ ] Contraste, navigation clavier, libellés des cartes |
-| QUA-07 | Performance | Lecture paginée par 1000, limites `limit(5000)` sur certaines lectures | [ ] Troncature silencieuse au-delà de 5 000 lignes (`getAdressesGeo`) |
+| QUA-07 | Performance | Lectures complètes par pages parallèles (`lib/lecture.ts`) ; fonctions Vercel dans la même région que la base | [ ] — |
 | EXP-01 | Déploiement | `main` → Vercel automatiquement ; config Railway résiduelle | [ ] Un seul hébergeur de référence |
 | EXP-02 | Scripts d'exploitation | `scripts/` : backup, backfills, rapports, régénération des types, audit de schéma | [ ] Documentés, idempotents |
 
@@ -411,13 +422,17 @@ BAN (data.gouv) puis Photon ; requête assainie (début alphanumérique) ; la vi
 | 2026-12-16 | QUA-01 | Mojibake corrigé dans `PspRevueAnciennes.tsx`, `PspCorrespondancesSection.tsx` et `suivi.rapprochement.ts` (aucun « Ã » restant dans `src/`) | Majeur | Corrigé (branche `claude/great-hypatia-7yf2ym`) | Fait |
 | 2026-12-16 | SUI-* | **Bug fonctionnel lié au mojibake** : le moteur de rapprochement produisait des conflits mal encodés (« TR diffÃ©rente », « dÃ©jÃ  liÃ©e »…). `PspCorrespondanceCommandeDialog.tsx` les cherche en UTF-8 correct, donc les conflits bloquants (TR différente, corps d'état, descriptif, écart de montant > 30 %, commande déjà liée) n'étaient pas reconnus comme bloquants dans cette boîte de dialogue | Majeur | Corrigé + test de non-régression `tests/suivi-rapprochement.test.ts` | Fait |
 | 2026-12-16 | QUA-03 | Tests : 8/8 passent (`npm test`), dont le nouveau test du moteur de rapprochement | — | — | OK |
-| 2026-12-16 | QUA-05 | ESLint : 0 erreur, 30 avertissements · TypeScript `tsc --noEmit` : 0 erreur · `npm run build` : OK | Mineur | Traiter les 30 avertissements | Ouvert |
-| 2026-12-16 | SEC-02 | 126 `createServerFn` et aucun middleware d'authentification sur les fonctions de `src/lib` : toutes appelables sans être connecté, avec la clé `service_role` | Bloquant | Ajouter une authentification (Supabase Auth ou protection d'accès Vercel) et un contrôle par fonction | Ouvert |
+| 2026-12-16 | QUA-05 | ESLint : 0 erreur, 30 avertissements · TypeScript `tsc --noEmit` : 0 erreur · `npm run build` : OK | Mineur | Traiter les 30 avertissements | Fait le 2026-12-29 |
+| 2026-12-16 | SEC-02 | 126 `createServerFn` et aucun middleware d'authentification sur les fonctions de `src/lib` : toutes appelables sans être connecté, avec la clé `service_role` | Bloquant | Ajouter une authentification (Supabase Auth ou protection d'accès Vercel) et un contrôle par fonction | Code prêt, à activer (`SITE_ACCESS_CODE`) |
 | 2026-12-16 | SEC-06 | `.env` ignoré par git (seul `.env.example` versionné). Bundle client : aucune clé `service_role`, seul le **nom** de variable `EXT_SUPABASE_SERVICE_ROLE_KEY` apparaît dans un message d'erreur du dashboard | Mineur | — | OK |
-| 2026-12-16 | SEC-04 | Le bucket `kanban-clotures` est déclaré public dans `20260908_kanban_cloture.sql` | Majeur | Passer le bucket en privé et servir des URL signées (`getUrlFichierCloture`) | Ouvert |
-| 2026-12-16 | DB-* | 15 tables/vues lues par le code ne sont créées par aucune migration : `adresses_geo`, `imports`, `lots`, `occupants`, `psp_command_analysis`, `psp_command_links`, `psp_decisions`, `psp_feedback`, `psp_import_rows`, `psp_imports`, `psp_patrimoine_context`, `psp_rules`, `tranches`, `travaux`, `v_travaux_commandes_enrichies` | Majeur | Exporter le schéma de production (`supabase db dump --schema-only`) en migration de base | Ouvert |
-| 2026-12-16 | QUA-07 | `getAdressesGeo` (`lib/geo/functions.ts:12`) tronque à 5 000 lignes sans avertissement | Mineur | Paginer comme les autres lectures | Ouvert |
+| 2026-12-16 | SEC-04 | Le bucket `kanban-clotures` est déclaré public dans `20260908_kanban_cloture.sql` | Majeur | Passer le bucket en privé et servir des URL signées (`getUrlFichierCloture`) | Fait le 2026-12-29 |
+| 2026-12-16 | DB-* | 15 tables/vues lues par le code ne sont créées par aucune migration : `adresses_geo`, `imports`, `lots`, `occupants`, `psp_command_analysis`, `psp_command_links`, `psp_decisions`, `psp_feedback`, `psp_import_rows`, `psp_imports`, `psp_patrimoine_context`, `psp_rules`, `tranches`, `travaux`, `v_travaux_commandes_enrichies` | Majeur | Exporter le schéma de production (`supabase db dump --schema-only`) en migration de base | Fait le 2026-12-29 |
+| 2026-12-16 | QUA-07 | `getAdressesGeo` (`lib/geo/functions.ts:12`) tronque à 5 000 lignes sans avertissement | Mineur | Paginer comme les autres lectures | Fait le 2026-12-29 |
 | 2026-12-16 | EXP-01 | `railway.json` et `Procfile` toujours présents alors que le déploiement de référence est Vercel | Mineur | Supprimer si Railway n'est plus utilisé | Ouvert |
+| 2026-12-29 | UI/UX | Refonte de toutes les pages : en-tête, états vides, erreurs et chiffres communs ; textes sans jargon ; une action principale par page ; recherche Ctrl+K ; adaptation au téléphone | Majeur | — | Fait |
+| 2026-12-29 | SUI-*, KAN-* | Suivi et Pilotage réunis dans `/operations` ; compteurs calculés une seule fois | Majeur | — | Fait |
+| 2026-12-29 | PSP-05 | L'ordre des lignes d'une même tranche changeait après chaque enregistrement | Mineur | Tri stable par date de création | Fait |
+| 2026-12-29 | DB-* | Migrations du schéma de base écrites (`20260601000000`, `20260811000000`, `20261228`). Sur une base vierge, l'ordre alphabétique bloque trois anciens fichiers (`20260811_add_report_travaux`, `20260813_fournisseurs_activites`, `20260813_fournisseurs_favoris`) : les rejouer une seconde fois suffit | Mineur | — | Connu |
 
 ---
 

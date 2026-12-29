@@ -2,10 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { AlertTriangle, FlaskConical, Plus, Settings2 } from "lucide-react";
+import { AlertTriangle, CalendarRange, Plus } from "lucide-react";
 import { toast } from "sonner";
 
-import PspAncienneProgrammation from "@/components/preparation-psp/PspAncienneProgrammation";
 import PspGroupingSelector, {
   type ModeAffichage,
 } from "@/components/preparation-psp/PspGroupingSelector";
@@ -13,14 +12,11 @@ import ImportProgrammationDialog from "@/components/preparation-psp/ImportProgra
 import PspHeader from "@/components/preparation-psp/PspHeader";
 import PspKpi from "@/components/preparation-psp/PspKpi";
 import PspOperationDetail from "@/components/preparation-psp/PspOperationDetail";
-import PspOperationForm from "@/components/preparation-psp/PspOperationForm";
-import PspSettingsDialog, {
-  type OngletParametres,
-} from "@/components/preparation-psp/PspSettingsDialog";
-import PspSecteurBadge from "@/components/preparation-psp/PspSecteurBadge";
+import { ParametresDialog, type OngletParametres } from "@/components/ParametresDialog";
+import { EtatChargement, EtatErreur, EtatVide } from "@/components/commun/Etats";
+import { LARGEUR_PAGE } from "@/components/PageHeader";
 import type { DevisEdit } from "@/components/preparation-psp/PspDevisPanel";
-import PspRevueAnciennes from "@/components/preparation-psp/PspRevueAnciennes";
-import PspRevueReports from "@/components/preparation-psp/PspRevueReports";
+import PspRevue from "@/components/preparation-psp/PspRevue";
 import PspTable from "@/components/preparation-psp/PspTable";
 import { useEtiquettesTranches } from "@/lib/tranches/etiquettes.hooks";
 import { Button } from "@/components/ui/button";
@@ -40,7 +36,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { money0 } from "@/lib/formats";
+import { messageErreur } from "@/lib/erreurs";
 import { chargerXlsx } from "@/lib/xlsx";
 import {
   construireDonneesExportXlsx,
@@ -68,48 +64,28 @@ import {
   type ReferencePatrimoine,
 } from "@/lib/psp/prep.data";
 import { planifierImportProgrammation, type PlanImport } from "@/lib/psp/import.programmation";
-import { getPspFichiers2026, getPspReferencePatrimoine } from "@/lib/psp/prep.data.functions";
-import {
-  HISTORIQUE_MODIFICATIONS_MOCK,
-  PSP_PROGRAMMATION_2026,
-  SUIVI_2026_MOCK,
-  cleModification,
-  detecterModificationsLigne,
-  extraireConfirmationsHistorique,
-  ligneSuiviDepuisRaw,
-  type CategorieSuivi,
-  type LigneArbitrage,
-  type LigneProgrammee,
-  type LigneSuivi,
-  type ModificationSuivi,
-} from "@/lib/psp/prep.suivi";
-import { getTravauxDashboard } from "@/lib/travaux/dashboard.functions";
+import { getPspReferencePatrimoine } from "@/lib/psp/prep.data.functions";
+import type { LigneArbitrage } from "@/lib/psp/prep.suivi";
 import {
   createPspDevis,
   createPspLigne,
-  createPspOperationComplete,
   createPspProgrammation,
   deletePspDevis,
   deletePspLigne,
   getPspBrouillon,
-  getPspRevueAnciennes,
   importerProgrammationPsp,
-  savePspEnveloppes,
   updatePspDevis,
-  updatePspLigne,
   updatePspOperationComplete,
   type PspLignePersist,
   type PspPerimetrePersist,
 } from "@/lib/psp/prep.supabase.functions";
 import {
   analyserCompletudeExport,
-  calculEnveloppe,
   type EnveloppeMap,
   libelleAdressePerimetre,
   type LigneIncompleteExport,
   type LotInfo,
   type PerimetreLigne,
-  programmeParAnneeCategorie,
   extraireCodeCorpsEtat,
   categorieDepuisCorpsEtat,
 } from "@/lib/psp/prep.v7";
@@ -117,11 +93,11 @@ import {
 export const Route = createFileRoute("/preparation-psp")({
   head: () => ({
     meta: [
-      { title: "Préparation PSP — Programmation pluriannuelle des travaux" },
+      { title: "Préparation PSP · Patrimoine S11" },
       {
         name: "description",
         content:
-          "V6 : préparation de la programmation pluriannuelle des travaux (2027-2031) avec brouillon persisté dans Supabase (lignes, devis, reports, décisions, commandes).",
+          "Préparer la programmation pluriannuelle des travaux : opérations, montants par année, devis et enveloppes.",
       },
     ],
   }),
@@ -134,11 +110,8 @@ function PreparationPspPage() {
   const [selectedOpId, setSelectedOpId] = useState<string | null>(null);
   /** V7.5 §10 — focus sur la section Devis à l'ouverture de la fiche. */
   const [focusDevisId, setFocusDevisId] = useState<string | null>(null);
-  const [ancienneOuverte, setAncienneOuverte] = useState(false);
-  const [simulationOuverte, setSimulationOuverte] = useState(false);
-  const [formOuvert, setFormOuvert] = useState(false);
-  const [formMode, setFormMode] = useState<"ajout" | "modification">("ajout");
-  const [formOperation, setFormOperation] = useState<PspOperation | null>(null);
+  /** Ligne de saisie affichée en tête du tableau. */
+  const [ajoutOuvert, setAjoutOuvert] = useState(false);
 
   // ── V7.1 : filtre annuel cumulatif (répartition cliquable), enveloppes ──
   const [anneesFiltre, setAnneesFiltre] = useState<PspAnnee[]>([]);
@@ -162,9 +135,8 @@ function PreparationPspPage() {
 
   // Source des opérations : brouillon Supabase (source de vérité — V7.10 §2).
   // Aucun mock au chargement : l'état initial est VIDE, le brouillon remplit la table.
-  const [source, setSource] = useState<{ type: "mock" | "fichier"; fichier?: string }>({
-    type: "mock",
-  });
+  /** Fichier affiché sans être enregistré (null = programmation du site). */
+  const [fichierAffiche, setFichierAffiche] = useState<string | null>(null);
   const [operations, setOperations] = useState<PspOperation[]>([]);
   const [reference, setReference] = useState<ReferencePatrimoine | null>(null);
 
@@ -177,7 +149,12 @@ function PreparationPspPage() {
   } | null>(null);
   const queryClient = useQueryClient();
   const fetchBrouillon = useServerFn(getPspBrouillon);
-  const { data: brouillon, isFetching: brouillonChargement } = useQuery({
+  const {
+    data: brouillon,
+    isPending: brouillonChargement,
+    error: brouillonErreur,
+    refetch: relireBrouillon,
+  } = useQuery({
     queryKey: ["psp-brouillon-supabase"],
     queryFn: () => fetchBrouillon(),
     staleTime: 1000 * 30,
@@ -189,7 +166,7 @@ function PreparationPspPage() {
   // Au chargement : la source de vérité est le brouillon Supabase (lignes réelles).
   // Aucun brouillon → état vide explicite (pas de mock silencieux, V6.2).
   useEffect(() => {
-    if (!brouillon) return;
+    if (!brouillon || fichierAffiche) return;
     if (!brouillon.programmation) {
       setProgrammation(null);
       setOperations([]);
@@ -268,15 +245,11 @@ function PreparationPspPage() {
     }));
     // Enrichissement patrimoine réel (tranches/lots/commandes) — jamais copié en base.
     setOperations(reference ? enrichirOperationsAvecReference(ops, reference) : ops);
-  }, [brouillon, reference]);
+  }, [brouillon, reference, fichierAffiche]);
 
   // Référence réelle PAT S11 (lecture seule, ~3 requêtes, aucune écriture).
   const fetchReference = useServerFn(getPspReferencePatrimoine);
-  const {
-    data: refBrute,
-    isLoading: refChargement,
-    isError: refErreur,
-  } = useQuery({
+  const { data: refBrute, isError: refErreur } = useQuery({
     queryKey: ["psp-reference-patrimoine"],
     queryFn: () => fetchReference(),
     staleTime: 1000 * 60 * 60,
@@ -308,123 +281,16 @@ function PreparationPspPage() {
     setOperations((prev) => enrichirOperationsAvecReference(prev, ref));
   }, [refBrute]);
 
-  // ── Revue des reports : consomme les RÉSULTATS du moteur d'import annuel ──
-  // (V4 : les VRAIS fichiers 2026 sont traités par le moteur existant —
-  //  `parseTravauxWorkbook` pour le suivi, `parseProgrammationWorkbook` pour la
-  //  programmation. Repli sur les mocks si les fichiers sont absents.)
-  const fetchFichiers2026 = useServerFn(getPspFichiers2026);
-  const { data: fichiers2026 } = useQuery({
-    queryKey: ["psp-fichiers-2026"],
-    queryFn: () => fetchFichiers2026(),
-    staleTime: 1000 * 60 * 60,
-    retry: 1,
-  });
-
-  /** Lignes du suivi de l'exercice N-1 (2026), ou mock si indisponibles. */
-  const suivi = useMemo<LigneSuivi[]>(() => {
-    if (fichiers2026?.disponible) {
-      const lignes = [
-        ...fichiers2026.suivi.commandes.map((c) =>
-          ligneSuiviDepuisRaw(c as unknown as Record<string, unknown>),
-        ),
-        ...fichiers2026.suivi.erreurs.map((e) =>
-          ligneSuiviDepuisRaw(e as unknown as Record<string, unknown>),
-        ),
-      ];
-      if (lignes.length > 0) return lignes;
-    }
-    return SUIVI_2026_MOCK;
-  }, [fichiers2026]);
-
-  /** Programmation 2026 réelle (feuille « Prog 2026 »), ou mock. */
-  const programmees2026 = useMemo<LigneProgrammee[]>(() => {
-    if (fichiers2026?.disponible && fichiers2026.programmation.lignes.length > 0) {
-      return fichiers2026.programmation.lignes
-        .filter((l) => (l.programme["2026"] ?? 0) > 0)
-        .map((l) => ({
-          tranche: l.tranche,
-          categorie: (l.categorie ?? "GT") as CategorieSuivi,
-          nature_travaux: l.nature_travaux,
-          montant: l.programme["2026"] ?? 0,
-          annee: 2026,
-          ligne_budget: l.ligne_budget,
-        }));
-    }
-    return PSP_PROGRAMMATION_2026;
-  }, [fichiers2026]);
-
-  const suivi2026Disponible = fichiers2026?.disponible === true;
-
-  /** V8.9.1 — Revue des ANCIENNES PROGRAMMATIONS (lecture seule) : source de
-   *  vérité = psp_lignes.programme multi-années. Référence = 2027 (début de la
-   *  programmation officielle). Aucune écriture. */
-  const fetchRevueAnciennes = useServerFn(getPspRevueAnciennes);
-  const { data: revueAnciennes } = useQuery({
-    queryKey: ["psp-revue-anciennes", programmation?.annee_debut ?? 2027],
-    queryFn: () =>
-      fetchRevueAnciennes({ data: { anneeReference: programmation?.annee_debut ?? 2027 } }),
-    staleTime: 1000 * 60 * 5,
-    retry: 1,
-    enabled: Boolean(programmation?.annee_debut),
-  });
-
-  /** Historique des conflits/modifications produit par le moteur d'import
-   *  (lecture réelle Supabase via getTravauxDashboard ; mock en repli). */
-  const fetchDashboard = useServerFn(getTravauxDashboard);
-  const { data: dash } = useQuery({
-    queryKey: ["psp-suivi-historique"],
-    queryFn: () => fetchDashboard(),
-    staleTime: 1000 * 60 * 60,
-    retry: 1,
-  });
-
-  const historique = useMemo(() => {
-    if (dash && dash.historique.length > 0) {
-      return dash.historique
-        .filter((h) => h.operation === "conflit")
-        .map((h) => ({
-          avant: h.avant as Record<string, unknown> | null,
-          apres: h.apres as Record<string, unknown> | null,
-          resolu: h.resolu,
-          ligne: h.commande_id ?? "?",
-        }));
-    }
-    return HISTORIQUE_MODIFICATIONS_MOCK as unknown as Array<{
-      avant: Record<string, unknown> | null;
-      apres: Record<string, unknown> | null;
-      resolu: boolean;
-      ligne: string;
-    }>;
-  }, [dash]);
-
-  /** Alertes de modifications (ligne, ancienne/nouvelle valeur, type, date, source). */
-  const modifications = useMemo<ModificationSuivi[]>(() => {
-    const liste: ModificationSuivi[] = [];
-    for (const h of historique) {
-      const avant = h.avant ?? {};
-      const apres = h.apres ?? {};
-      const ligneLabel = String(avant["tranche_code"] ?? apres["tranche_code"] ?? "?");
-      for (const m of detecterModificationsLigne(avant, apres, ligneLabel)) {
-        liste.push({ ...m, date: null, source: "import suivi annuel" });
-      }
-    }
-    return liste;
-  }, [historique]);
-
-  const [confirmeesLocales, setConfirmeesLocales] = useState<Set<string>>(new Set());
-  /** Mémoire de confirmation = historique resolu=true + décisions locales. */
-  const confirmees = useMemo(() => {
-    const set = extraireConfirmationsHistorique(historique.map((h) => ({ ...h, ligne: h.ligne })));
-    confirmeesLocales.forEach((cle) => set.add(cle));
-    return set;
-  }, [historique, confirmeesLocales]);
-
   /** Décisions locales de la revue des reports (brouillon courant uniquement). */
   const [decisions, setDecisions] = useState<Map<string, string>>(new Map());
 
   const handleReporter = async (ligne: LigneArbitrage, anneeCible: number) => {
     if (figee || !programmation?.id) {
-      toast.error(figee ? "Programmation figée : report impossible." : "Brouillon non chargé.");
+      toast.error(
+        figee
+          ? "Programmation figée : report impossible."
+          : "La programmation n'est pas encore chargée.",
+      );
       return;
     }
     const remarques = `Report de ${ligne.annee_initiale} (programmation ${ligne.annee_initiale} non engagée)`;
@@ -482,11 +348,9 @@ function PreparationPspPage() {
             })),
           },
         });
-        toast.success(
-          `Opération reprogrammée en ${anneeCible} (ligne existante, années préservées).`,
-        );
+        toast.success(`Opération reprogrammée en ${anneeCible}.`);
       } catch (e) {
-        toast.error(`Report non persisté : ${(e as Error).message}`);
+        toast.error(`Report non enregistré : ${messageErreur(e).texte}`);
       }
       return;
     }
@@ -539,51 +403,31 @@ function PreparationPspPage() {
         },
       });
       setOperations((prev) => prev.map((o) => (o.id === id ? { ...o, id: creee.id } : o)));
-      toast.success(`Opération reportée en ${anneeCible} (brouillon Supabase).`);
+      toast.success(`Opération reportée en ${anneeCible}.`);
     } catch (e) {
       setOperations((prev) => supprimerOperationListe(prev, id));
-      toast.error(`Report non persisté : ${(e as Error).message}`);
+      toast.error(`Report non enregistré : ${messageErreur(e).texte}`);
     }
   };
 
   const handleAnnuler = (ligne: LigneArbitrage) => {
     setDecisions((prev) => new Map(prev).set(`${ligne.tranche}|${ligne.categorie}`, "Annulée"));
-    toast.info("Opération annulée dans le brouillon (aucune écriture).");
+    toast.info("Opération marquée annulée, pour cette session seulement.");
   };
 
   const handleConserver = (ligne: LigneArbitrage) => {
     setDecisions((prev) => new Map(prev).set(`${ligne.tranche}|${ligne.categorie}`, "Conservée"));
-    toast.info("Opération conservée (décision locale).");
+    toast.info("Opération conservée, pour cette session seulement.");
   };
 
   const handleReevaluer = (ligne: LigneArbitrage) => {
     setDecisions((prev) => new Map(prev).set(`${ligne.tranche}|${ligne.categorie}`, "À réévaluer"));
-    toast.info("Opération à réévaluer (décision locale).");
-  };
-
-  const handleConfirmerModification = (modification: ModificationSuivi) => {
-    setConfirmeesLocales((prev) => new Set(prev).add(cleModification(modification)));
-    toast.success("Modification confirmée localement — ne sera pas redemandée.");
+    toast.info("Opération à réévaluer, pour cette session seulement.");
   };
 
   const selectedOp = useMemo(
     () => operations.find((o) => o.id === selectedOpId) ?? null,
     [operations, selectedOpId],
-  );
-
-  /** V7.6 §9 — sous-secteurs présents dans le fichier patrimoine (pour la console CC). */
-  const sousSecteursConnus = useMemo(
-    () =>
-      reference
-        ? [
-            ...new Set(
-              [...reference.tranches.values()]
-                .map((t) => t.sous_secteur)
-                .filter((s): s is string => Boolean(s)),
-            ),
-          ]
-        : [],
-    [reference],
   );
 
   // ── V7 : filtre annuel CUMULATIF (visuel uniquement — ne modifie jamais la
@@ -600,49 +444,6 @@ function PreparationPspPage() {
     setAnneesFiltre((prev) => (prev.includes(a) ? prev.filter((x) => x !== a) : [...prev, a]));
   };
 
-  const saveEnveloppesFn = useServerFn(savePspEnveloppes);
-  const handleSaveEnveloppes = async (map: EnveloppeMap) => {
-    if (!programmation?.id) {
-      toast.error("Brouillon non chargé.");
-      return;
-    }
-    const rows = Object.entries(map).map(([cle, montant]) => {
-      const [annee, categorie] = cle.split("|");
-      return { annee: Number(annee), categorie: categorie as "GE" | "GT" | "CP", montant };
-    });
-    try {
-      await saveEnveloppesFn({
-        data: { programmationId: programmation.id, enveloppes: rows },
-      });
-      setEnveloppes(map);
-      // V7.9 §1 — les flux consommant psp_enveloppes sont rafraîchis (brouillon,
-      // grille Paramètres) pour rester alignés sur Supabase.
-      void queryClient.invalidateQueries({ queryKey: ["psp-brouillon-supabase"] });
-      void queryClient.invalidateQueries({ queryKey: ["psp-enveloppes"] });
-      toast.success("Enveloppes enregistrées dans Supabase.");
-    } catch (e) {
-      toast.error(`Enregistrement impossible : ${(e as Error).message}`);
-    }
-  };
-
-  const sourceLabel =
-    source.type === "fichier" && source.fichier
-      ? source.fichier
-      : brouillonChargement
-        ? "brouillon Supabase (chargement…)"
-        : aucuneProgrammation
-          ? "aucune programmation PSP"
-          : figee
-            ? `brouillon Supabase v${programmation?.version ?? "?"} — GELÉ (figée)`
-            : `brouillon Supabase v${programmation?.version ?? "?"}`;
-  const referenceResume = refBrute
-    ? `référence réelle : ${refBrute.tranches.length} tranches · ${refBrute.lots.length} lots · ${refBrute.commandes.length} commandes`
-    : refChargement
-      ? "référence réelle : chargement…"
-      : refErreur
-        ? "référence réelle indisponible — valeurs conservées sans enrichissement"
-        : null;
-
   const exporter = () => {
     const enrichies = operationsAvecAdresseExport();
     // V7.6 §2 — contrôle de complétude AVANT export : les lignes incomplètes
@@ -653,7 +454,7 @@ function PreparationPspPage() {
       return;
     }
     void telechargerXlsx(enrichies);
-    toast.success("Export Excel généré (données locales).");
+    toast.success("Export Excel généré.");
   };
 
   /** V7.3 §21 + V7.7 §2 — opérations avec adresse = périmètre réellement sélectionné. */
@@ -693,11 +494,8 @@ function PreparationPspPage() {
     const enrichies = operationsAvecAdresseExport();
     setExportIncompletes(null);
     void telechargerXlsx(enrichies);
-    toast.info("Export généré malgré les lignes incomplètes (aucune donnée inventée).");
+    toast.info("Export généré malgré les lignes incomplètes.");
   };
-
-  const analyser = () =>
-    toast.info("Analyse — simulation V2. Le moteur d'analyse sera connecté à Supabase plus tard.");
 
   const ouvrirModification = (op: PspOperation) => {
     if (figee) {
@@ -716,10 +514,8 @@ function PreparationPspPage() {
   };
 
   const createLigneFn = useServerFn(createPspLigne);
-  const updateLigneFn = useServerFn(updatePspLigne);
   const deleteLigneFn = useServerFn(deletePspLigne);
   const createProgFn = useServerFn(createPspProgrammation);
-  const createCompleteFn = useServerFn(createPspOperationComplete);
   const updateCompleteFn = useServerFn(updatePspOperationComplete);
   const createDevisFn = useServerFn(createPspDevis);
   const updateDevisFn = useServerFn(updatePspDevis);
@@ -730,9 +526,9 @@ function PreparationPspPage() {
     try {
       await createProgFn();
       await queryClient.invalidateQueries({ queryKey: ["psp-brouillon-supabase"] });
-      toast.success("Préparation PSP 2027-2031 créée (brouillon v1).");
+      toast.success("Préparation PSP 2027-2031 créée.");
     } catch (e) {
-      toast.error(`Création impossible : ${(e as Error).message}`);
+      toast.error(`Création impossible : ${messageErreur(e).texte}`);
     }
   };
 
@@ -771,7 +567,7 @@ function PreparationPspPage() {
         document_reference: (devis["document_reference"] as string | null) ?? null,
       },
     ]);
-    toast.success("Devis ajouté et persisté (psp_devis).");
+    toast.success("Devis ajouté.");
   };
 
   const handleDevisUpdate = async (id: string, d: DevisEdit) => {
@@ -816,7 +612,7 @@ function PreparationPspPage() {
         ),
       })),
     );
-    toast.success("Devis modifié et persisté.");
+    toast.success("Devis modifié.");
   };
 
   const handleDevisDelete = async (id: string) => {
@@ -825,7 +621,7 @@ function PreparationPspPage() {
     setOperations((prev) =>
       prev.map((o) => ({ ...o, devis: o.devis.filter((dv) => dv.id !== id) })),
     );
-    toast.success("Devis supprimé (psp_devis).");
+    toast.success("Devis supprimé.");
   };
 
   /** Après une saisie directe : recharger le brouillon (lignes + périmètres). */
@@ -833,54 +629,7 @@ function PreparationPspPage() {
     void queryClient.invalidateQueries({ queryKey: ["psp-brouillon-supabase"] });
   };
 
-  const handleAjouter = async (saisie: SaisieOperation) => {
-    if (figee || !programmation?.id) {
-      toast.error(figee ? "Programmation figée : ajout impossible." : "Brouillon non chargé.");
-      return;
-    }
-    const id = `loc-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
-    const sousSecteur = reference?.tranches.get(saisie.tranche)?.sous_secteur ?? null;
-    setOperations((prev) => {
-      const liste = ajouterOperationListe(prev, saisie, id);
-      const nouvelle = liste[liste.length - 1];
-      if (nouvelle) nouvelle.sous_secteur = sousSecteur;
-      return liste;
-    });
-    const programme = construireProgrammeDepuisSaisie(saisie.programme);
-    try {
-      const ligne = await createCompleteFn({
-        data: {
-          programmationId: programmation.id,
-          trancheCode: saisie.tranche,
-          categorie: saisie.categorie,
-          corpsEtatCode: extraireCodeCorpsEtat(saisie.corps_etat),
-          corpsEtat: saisie.corps_etat || null,
-          natureTravaux: saisie.nature_travaux || null,
-          programme,
-          ligneBudget: null,
-          remarques: saisie.remarques ?? null,
-          statut: saisie.statut ?? null,
-          priorite: saisie.priorite ?? null,
-          origine: "preparation",
-          perimetres: construirePerimetresDepuisSaisie(saisie.perimetres),
-          devis: undefined,
-        },
-      });
-      setOperations((prev) => prev.map((o) => (o.id === id ? { ...o, id: ligne.id } : o)));
-      toast.success(`Opération persistée dans Supabase (brouillon v${programmation.version}).`);
-    } catch (e) {
-      setOperations((prev) => supprimerOperationListe(prev, id));
-      const message = (e as Error).message;
-      toast.error(
-        message === "Failed to fetch"
-          ? "Serveur injoignable : la création n'a pas été enregistrée. Vérifiez que le serveur de dev tourne, rechargez la page puis réessayez."
-          : `Échec de la persistance : ${message}`,
-      );
-    }
-  };
-
-  const handleModifier = async (saisie: SaisieOperation, operation?: PspOperation | null) => {
-    const cible = operation ?? formOperation;
+  const handleModifier = async (saisie: SaisieOperation, cible: PspOperation | null) => {
     if (!cible) return;
     if (figee) {
       toast.error("Programmation figée : modification impossible.");
@@ -961,16 +710,9 @@ function PreparationPspPage() {
             : o,
         ),
       );
-      toast.success("Opération modifiée — totaux recalculés et persistés.");
+      toast.success("Opération modifiée.");
     } catch (e) {
-      const message = (e as Error).message;
-      // V8.16y — « Failed to fetch » = serveur injoignable (serveur de dev arrêté /
-      // rechargé en pleine requête), pas une erreur métier : message explicite.
-      toast.error(
-        message === "Failed to fetch"
-          ? "Serveur injoignable : la modification n'a pas été enregistrée. Vérifiez que le serveur de dev tourne, rechargez la page puis réessayez."
-          : `Échec de la persistance : ${message}`,
-      );
+      toast.error(`La modification n'a pas été enregistrée. ${messageErreur(e).texte}`);
     }
   };
 
@@ -984,9 +726,9 @@ function PreparationPspPage() {
     setSelectedOpId(null);
     try {
       await deleteLigneFn({ data: { id } });
-      toast.success("Opération supprimée (persistance Supabase).");
+      toast.success("Opération supprimée.");
     } catch (e) {
-      toast.error(`Échec de la suppression : ${(e as Error).message}`);
+      toast.error(`Échec de la suppression : ${messageErreur(e).texte}`);
     }
   };
 
@@ -1032,7 +774,7 @@ function PreparationPspPage() {
     if (!importEnCours) return;
     const resultat = await parseEsquisse2027Workbook(importEnCours.buffer, importEnCours.fichier);
     setOperations(enrichirOperationsAvecReference(resultat.operations, reference));
-    setSource({ type: "fichier", fichier: importEnCours.fichier });
+    setFichierAffiche(importEnCours.fichier);
     toast.success(`Fichier affiché : ${resultat.operations.length} opérations (non enregistrées).`);
     setImportEnCours(null);
   };
@@ -1062,7 +804,7 @@ function PreparationPspPage() {
         }));
       const res = await importerFn({ data: { programmationId, lignes } });
       await queryClient.invalidateQueries({ queryKey: ["psp-brouillon-supabase"] });
-      setSource({ type: "mock" });
+      setFichierAffiche(null);
       toast.success(
         `${res.crees} opération(s) enregistrée(s) dans la programmation.${
           res.ecartees.length > 0 ? ` ${res.ecartees.length} écartée(s) par le serveur.` : ""
@@ -1070,20 +812,28 @@ function PreparationPspPage() {
       );
       setImportEnCours(null);
     } catch (e) {
-      toast.error(`Import impossible : ${(e as Error).message}`);
+      toast.error(`Import impossible : ${messageErreur(e).texte}`);
     }
   };
 
   return (
     <div className="min-h-screen bg-background pb-12 text-foreground">
       <PspHeader
-        onAncienneProgrammation={() => setAncienneOuverte(true)}
-        onAnalyser={analyser}
-        onSimulation={() => setSimulationOuverte(true)}
+        onAjouter={
+          programmation && !figee && !fichierAffiche
+            ? () => {
+                if (mode === "reports") setMode("detail");
+                setAjoutOuvert((o) => !o);
+              }
+            : undefined
+        }
+        onParametres={() => {
+          setSettingsOnglet("charges");
+          setSettingsOuvert(true);
+        }}
         onExporter={exporter}
         onChargerEsquisse={handleChargerEsquisse}
-        sourceLabel={sourceLabel}
-        referenceResume={referenceResume}
+        figee={figee}
       />
       <ImportProgrammationDialog
         fichier={importEnCours?.fichier ?? ""}
@@ -1095,14 +845,46 @@ function PreparationPspPage() {
         onAfficherSeulement={afficherEsquisseSansEnregistrer}
       />
 
-      <main className="mx-auto max-w-[2200px] space-y-4 px-4 pt-4 sm:px-6">
-        {brouillonChargement ? (
-          /* V7.10 §2 — pendant le chargement : AUCUN mock, aucun tableau vide trompeur. */
-          <div className="rounded-xl border border-dashed p-10 text-center">
-            <p className="text-lg font-black">Chargement de la programmation…</p>
-          </div>
+      <main className={`${LARGEUR_PAGE.large} space-y-4 pt-4`}>
+        {brouillonErreur ? (
+          <EtatErreur
+            titre="La programmation n'a pas pu être chargée"
+            erreur={brouillonErreur}
+            surReessayer={() => void relireBrouillon()}
+          />
+        ) : brouillonChargement ? (
+          <EtatChargement libelle="Chargement de la programmation…" lignes={8} />
+        ) : aucuneProgrammation && !fichierAffiche ? (
+          <EtatVide
+            icone={CalendarRange}
+            titre="Aucune programmation pour l'instant"
+            texte="Créez la préparation 2027-2031 pour saisir vos opérations, ou importez un fichier Excel depuis le menu « Fichier »."
+            action={
+              <Button onClick={() => void handleCreerPreparation()}>
+                <Plus className="size-4" />
+                Créer la préparation 2027-2031
+              </Button>
+            }
+          />
         ) : (
           <>
+            {fichierAffiche ? (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-warning/40 bg-warning/10 px-4 py-2 text-sm">
+                <p>
+                  Vous regardez le fichier <strong>{fichierAffiche}</strong>, sans l'avoir
+                  enregistré.
+                </p>
+                <Button size="sm" variant="outline" onClick={() => setFichierAffiche(null)}>
+                  Revenir à la programmation
+                </Button>
+              </div>
+            ) : null}
+            {refErreur ? (
+              <p className="text-sm text-warning-text">
+                Les adresses et chargés de clientèle n'ont pas pu être chargés. Rechargez la page
+                pour réessayer.
+              </p>
+            ) : null}
             <PspKpi
               operations={operations}
               anneesFiltre={anneesFiltre}
@@ -1115,92 +897,44 @@ function PreparationPspPage() {
               figee={figee}
             />
 
-            {aucuneProgrammation ? (
-              <div className="rounded-xl border border-dashed p-10 text-center">
-                <p className="text-lg font-black">Aucune programmation PSP enregistrée.</p>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Créez la préparation pluriannuelle 2027-2031 (officielle, brouillon v1) pour
-                  commencer la saisie des opérations.
-                </p>
-                <Button className="mt-4" onClick={() => void handleCreerPreparation()}>
-                  <Plus className="size-4" />
-                  Créer la préparation 2027-2031
-                </Button>
-              </div>
-            ) : (
-              <>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <PspGroupingSelector mode={mode} onChange={setMode} />
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="h-8 text-[11px]"
-                      onClick={() => {
-                        setSettingsOnglet("charges");
-                        setSettingsOuvert(true);
-                      }}
-                      title="Paramètres PSP : chargés clientèle, corps d'état, enveloppes budgétaires"
-                    >
-                      <Settings2 className="size-3.5" />
-                      Paramètres PSP
-                    </Button>
-                  </div>
-                  <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
-                    Source : {sourceLabel} · {operations.length} opérations · enveloppes
-                    psp_enveloppes
-                  </p>
-                </div>
+            <PspGroupingSelector mode={mode} onChange={setMode} />
 
-                {mode === "reports" ? (
-                  <>
-                    <PspRevueAnciennes
-                      entrees={revueAnciennes ?? []}
-                      anneeReference={programmation?.annee_debut ?? 2027}
-                    />
-                    <PspRevueReports
-                      programmees={programmees2026}
-                      suivi={suivi}
-                      exercice={2027}
-                      sourceFichiers={suivi2026Disponible}
-                      modifications={modifications}
-                      confirmees={confirmees}
-                      decisions={decisions}
-                      onReporter={handleReporter}
-                      onAnnuler={handleAnnuler}
-                      onConserver={handleConserver}
-                      onReevaluer={handleReevaluer}
-                      onConfirmerModification={handleConfirmerModification}
-                    />
-                  </>
-                ) : (
-                  <PspTable
-                    mode={mode}
-                    operations={operationsFiltrees}
-                    filters={filters}
-                    onFiltersChange={setFilters}
-                    onOpenOperation={(op) => setSelectedOpId(op.id)}
-                    onModifier={ouvrirModification}
-                    onDevis={ouvrirDevis}
-                    onEditInline={(op, saisie) => void handleModifier(saisie, op)}
-                    onDelete={(id) => void handleSupprimer(id)}
-                    perimetresParLigne={perimetresParLigne}
-                    lotsParId={lotsParId}
-                    quickAdd={
-                      programmation?.id
-                        ? {
-                            programmationId: programmation.id,
-                            reference,
-                            onSaved: handleQuickSaved,
-                          }
-                        : null
-                    }
-                    figee={figee}
-                    reference={reference}
-                    etiquettesParTranche={etiquettesParTranche}
-                  />
-                )}
-              </>
+            {mode === "reports" ? (
+              <PspRevue
+                anneeReference={programmation?.annee_debut ?? 2027}
+                decisions={decisions}
+                onReporter={(l, a) => void handleReporter(l, a)}
+                onAnnuler={handleAnnuler}
+                onConserver={handleConserver}
+                onReevaluer={handleReevaluer}
+              />
+            ) : (
+              <PspTable
+                mode={mode}
+                ajoutOuvert={ajoutOuvert}
+                operations={operationsFiltrees}
+                filters={filters}
+                onFiltersChange={setFilters}
+                onOpenOperation={(op) => setSelectedOpId(op.id)}
+                onModifier={ouvrirModification}
+                onDevis={ouvrirDevis}
+                onEditInline={(op, saisie) => void handleModifier(saisie, op)}
+                onDelete={(id) => void handleSupprimer(id)}
+                perimetresParLigne={perimetresParLigne}
+                lotsParId={lotsParId}
+                quickAdd={
+                  programmation?.id && !fichierAffiche
+                    ? {
+                        programmationId: programmation.id,
+                        reference,
+                        onSaved: handleQuickSaved,
+                      }
+                    : null
+                }
+                figee={figee}
+                reference={reference}
+                etiquettesParTranche={etiquettesParTranche}
+              />
             )}
           </>
         )}
@@ -1228,19 +962,10 @@ function PreparationPspPage() {
         }}
       />
 
-      <PspSettingsDialog
+      <ParametresDialog
         open={settingsOuvert}
         onClose={() => setSettingsOuvert(false)}
         ongletInitial={settingsOnglet}
-        sousSecteursConnus={sousSecteursConnus}
-        programmationId={programmation?.id ?? null}
-        onSaveEnveloppes={handleSaveEnveloppes}
-        onChangedCC={() =>
-          void queryClient.invalidateQueries({ queryKey: ["psp-reference-patrimoine"] })
-        }
-        onChangedCorps={() =>
-          void queryClient.invalidateQueries({ queryKey: ["psp-referentiel-corps-etats"] })
-        }
       />
 
       {/* V7.6 §2 — alerte export : lignes incomplètes (champs obligatoires manquants) */}
@@ -1252,29 +977,25 @@ function PreparationPspPage() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <AlertTriangle className="size-4 text-destructive" />
-              Certaines lignes sont incomplètes et ne peuvent pas être exportées.
+              Des lignes sont incomplètes
             </DialogTitle>
             <DialogDescription>
-              Le brouillon accepte ces lignes ; l'export officiel exige les champs des colonnes
-              direction. Complétez les lignes ci-dessous ou exportez malgré tout (choix explicite).
+              L'export destiné à la direction demande ces champs. Complétez les lignes, ou exportez
+              tel quel.
             </DialogDescription>
           </DialogHeader>
           <div className="max-h-[45vh] overflow-auto rounded-lg border">
             <Table>
               <TableHeader>
                 <TableRow className="bg-muted/50">
-                  <TableHead className="w-20 text-[10px] font-black uppercase tracking-widest">
-                    TR
-                  </TableHead>
-                  <TableHead className="text-[10px] font-black uppercase tracking-widest">
-                    Champs manquants
-                  </TableHead>
+                  <TableHead className="w-20 text-xs font-semibold">TR</TableHead>
+                  <TableHead className="text-xs font-semibold">Champs manquants</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {(exportIncompletes ?? []).map((l) => (
                   <TableRow key={l.id}>
-                    <TableCell className="font-mono text-xs font-bold">{l.tranche}</TableCell>
+                    <TableCell className="font-mono text-xs font-semibold">{l.tranche}</TableCell>
                     <TableCell className="text-xs">{l.manquants.join(", ")}</TableCell>
                   </TableRow>
                 ))}
@@ -1283,187 +1004,14 @@ function PreparationPspPage() {
           </div>
           <DialogFooter>
             <Button variant="outline" size="sm" onClick={() => setExportIncompletes(null)}>
-              Retourner aux lignes à compléter
+              Compléter les lignes
             </Button>
-            <Button variant="destructive" size="sm" onClick={exporterMalgreTout}>
-              Exporter malgré les lignes incomplètes
+            <Button size="sm" onClick={exporterMalgreTout}>
+              Exporter tel quel
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
-
-      <PspOperationForm
-        open={formOuvert}
-        mode={formMode}
-        operation={formOperation}
-        reference={reference}
-        perimetresLigne={perimetresParLigne.get(formOperation?.id ?? "") ?? []}
-        onSave={formMode === "ajout" ? handleAjouter : handleModifier}
-        onClose={() => setFormOuvert(false)}
-      />
-
-      <PspAncienneProgrammation
-        open={ancienneOuverte}
-        operations={operations}
-        onClose={() => setAncienneOuverte(false)}
-      />
-
-      <SimulationDialog
-        open={simulationOuverte}
-        onClose={() => setSimulationOuverte(false)}
-        operations={operations}
-        enveloppes={enveloppes}
-      />
     </div>
-  );
-}
-
-function SimulationDialog({
-  open,
-  onClose,
-  operations,
-  enveloppes,
-}: {
-  open: boolean;
-  onClose: () => void;
-  operations: PspOperation[];
-  enveloppes: EnveloppeMap;
-}) {
-  // V7.7 §11 — la simulation utilise EXACTEMENT les mêmes fonctions que la
-  // préparation : calculEnveloppe + programmeParAnneeCategorie (aucun moteur parallèle).
-  const programmePar = programmeParAnneeCategorie(operations);
-  const totalProgramme = PSP_ANNEES.reduce(
-    (s, a) =>
-      s +
-      (programmePar[`${a}|GE`] ?? 0) +
-      (programmePar[`${a}|GT`] ?? 0) +
-      (programmePar[`${a}|CP`] ?? 0),
-    0,
-  );
-  const categories = ["GT", "GE", "CP"] as const;
-
-  return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="w-[min(94vw,640px)] sm:max-w-[640px]">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <FlaskConical className="size-4 text-muted-foreground" />
-            Simulation — avancement budgétaire
-          </DialogTitle>
-          <DialogDescription>
-            Même calcul budgétaire que la préparation PSP : pour chaque année puis par GE / GT / CP
-            — enveloppe, programmé, restant, % et dépassement éventuel.
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="max-h-[60vh] space-y-3 overflow-auto pr-1">
-          {PSP_ANNEES.map((annee) => {
-            const programme =
-              (programmePar[`${annee}|GE`] ?? 0) +
-              (programmePar[`${annee}|GT`] ?? 0) +
-              (programmePar[`${annee}|CP`] ?? 0);
-            const envAnnee = categories.reduce((s, c) => s + (enveloppes[`${annee}|${c}`] ?? 0), 0);
-            // V7.10 §3 — budget disponible = somme des enveloppes réelles de l'année.
-            // Aucun fallback mock : si rien n'est renseigné → « — » (jamais 0 €).
-            const disponible = envAnnee;
-            const restant = disponible - programme;
-            const taux = disponible > 0 ? Math.min(1, programme / disponible) : 0;
-            return (
-              <div key={annee} className="rounded-lg border bg-surface/60 p-2.5">
-                <div className="flex items-center justify-between gap-2 text-xs">
-                  <span className="font-mono font-black">{annee}</span>
-                  <span className="text-muted-foreground">
-                    Budget disponible :{" "}
-                    <span className="tabnum font-bold">
-                      {disponible > 0 ? money0(disponible) : "—"}
-                    </span>
-                  </span>
-                </div>
-                <div className="mt-1 flex items-center justify-between gap-2 text-xs">
-                  <span className="text-muted-foreground">
-                    Programmé : <span className="tabnum font-bold">{money0(programme)}</span>
-                  </span>
-                  <span className="text-muted-foreground">
-                    Restant :{" "}
-                    <span
-                      className={`tabnum font-black ${restant >= 0 ? "text-emerald-600" : "text-destructive"}`}
-                    >
-                      {disponible > 0 ? money0(restant) : "—"}
-                    </span>
-                  </span>
-                </div>
-                <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-border">
-                  <div
-                    className={`h-full rounded-full ${restant < 0 ? "bg-destructive" : "bg-primary/70"}`}
-                    style={{ width: `${Math.max(2, taux * 100)}%` }}
-                  />
-                </div>
-
-                <div className="mt-2 space-y-1.5 border-t border-dashed pt-2">
-                  {categories.map((cat) => {
-                    const enveloppe = enveloppes[`${annee}|${cat}`] ?? 0;
-                    const prog = programmePar[`${annee}|${cat}`] ?? 0;
-                    const calc = calculEnveloppe(enveloppe, prog);
-                    const pct = calc.pourcentage == null ? null : Math.min(1, calc.pourcentage);
-                    return (
-                      <div key={cat} className="text-[11px]">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="flex items-center gap-1.5">
-                            <PspSecteurBadge categorie={cat} />
-                            <span className="font-bold">{cat}</span>
-                            <span className="tabnum text-muted-foreground">
-                              Enveloppe : {money0(enveloppe)} · Programmé : {money0(prog)} · Restant
-                              :{" "}
-                              <span
-                                className={
-                                  calc.depassement
-                                    ? "font-black text-destructive"
-                                    : "font-black text-emerald-600"
-                                }
-                              >
-                                {money0(calc.restant)}
-                              </span>
-                            </span>
-                          </span>
-                          <span
-                            className={`tabnum font-black ${calc.depassement ? "text-destructive" : "text-primary"}`}
-                          >
-                            {calc.pourcentage == null
-                              ? "—"
-                              : `${Math.round(calc.pourcentage * 100)} %`}
-                          </span>
-                        </div>
-                        <div className="mt-0.5 h-1.5 overflow-hidden rounded-full bg-border">
-                          <div
-                            className={`h-full rounded-full ${calc.depassement ? "bg-destructive" : "bg-primary/70"}`}
-                            style={{ width: `${Math.max(2, (pct ?? 0) * 100)}%` }}
-                          />
-                        </div>
-                        {calc.depassement ? (
-                          <p className="mt-0.5 flex items-center gap-0.5 text-[9px] font-bold text-destructive">
-                            <AlertTriangle className="size-2.5" />
-                            Dépassement {money0(-calc.restant)} par rapport à l'enveloppe {cat}{" "}
-                            {annee}
-                          </p>
-                        ) : null}
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        <div className="flex items-center justify-between border-t pt-3">
-          <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
-            Programme total : {money0(totalProgramme)}
-          </p>
-          <Button variant="outline" size="sm" onClick={onClose}>
-            Fermer
-          </Button>
-        </div>
-      </DialogContent>
-    </Dialog>
   );
 }

@@ -113,7 +113,7 @@ export default function PspOperationDetail({
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[92vh] w-[min(94vw,840px)] gap-0 p-0 sm:max-w-[840px]">
+      <DialogContent className="max-h-[92vh] w-[min(94vw,840px)] gap-0 p-0 sm:p-0 sm:max-w-[840px]">
         <ScrollArea className="max-h-[calc(92vh-4rem)]">
           <div className="p-5">
             <DialogHeader className="space-y-2">
@@ -129,21 +129,24 @@ export default function PspOperationDetail({
             </DialogHeader>
 
             {/* V8.18 — adresse affichée : ER (lot) prioritaire + signal d'interférence. */}
-            <div className="mb-3 flex items-start justify-between gap-3 rounded-lg border border-indigo-100 bg-indigo-50/40 px-3 py-2 text-xs">
+            <div className="mb-3 flex items-start justify-between gap-3 rounded-lg border border-info/40 bg-info/10 px-3 py-2 text-xs">
               <div className="flex items-start gap-2">
-                <MapPin className="mt-0.5 size-3.5 shrink-0 text-indigo-500" />
+                <MapPin className="mt-0.5 size-3.5 shrink-0 text-info-text" />
                 <div>
-                  <p className="text-[9px] font-black uppercase tracking-widest text-indigo-500">
+                  <p className="text-[11px] font-semibold text-info-text">
                     Adresse — ER prioritaire
                   </p>
-                  <p className="mt-0.5 font-semibold text-slate-700" title={resolueAdresse.adresse}>
+                  <p
+                    className="mt-0.5 font-semibold text-foreground"
+                    title={resolueAdresse.adresse}
+                  >
                     {resolueAdresse.adresse}
                   </p>
                 </div>
               </div>
               {resolueAdresse.ambiguite ? (
                 <span title={resolueAdresse.ambiguite} className="shrink-0">
-                  <AlertTriangle className="size-4 text-amber-500" aria-label="Interférence ER" />
+                  <AlertTriangle className="size-4 text-warning" aria-label="Interférence ER" />
                 </span>
               ) : null}
             </div>
@@ -165,7 +168,7 @@ export default function PspOperationDetail({
 
             {/* Section Devis (focus via clic « Devis ») */}
             <div ref={devisRef} className="mt-4">
-              <p className="mb-1 flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+              <p className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
                 <FileText className="size-3.5" />
                 Devis
               </p>
@@ -206,11 +209,11 @@ export default function PspOperationDetail({
                     type="button"
                     className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left"
                   >
-                    <span className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+                    <span className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
                       <History className="size-3.5" />
                       Historique des modifications
                     </span>
-                    <span className="flex items-center gap-1 text-[10px] font-bold text-muted-foreground">
+                    <span className="flex items-center gap-1 text-xs font-semibold text-muted-foreground">
                       {historique.length > 0 ? `${historique.length} entrée(s)` : ""}
                       {historiqueOuvert ? (
                         <ChevronDown className="size-3.5" />
@@ -242,19 +245,19 @@ export default function PspOperationDetail({
                               <span
                                 className={
                                   operationText === "creation"
-                                    ? "rounded bg-emerald-100 px-1.5 py-0.5 text-[9px] font-black uppercase text-emerald-800"
-                                    : "rounded bg-blue-100 px-1.5 py-0.5 text-[9px] font-black uppercase text-blue-800"
+                                    ? "rounded bg-success/10 px-1.5 py-0.5 text-[11px] font-semibold text-success"
+                                    : "rounded bg-primary/10 px-1.5 py-0.5 text-[11px] font-semibold text-primary"
                                 }
                               >
                                 {operationText === "creation" ? "Création" : "Modification"}
                               </span>
-                              <span className="text-[9px] text-muted-foreground">{date}</span>
+                              <span className="text-[11px] text-muted-foreground">{date}</span>
                             </div>
                             {diffs.length > 0 ? (
                               <ul className="mt-1.5 space-y-0.5">
                                 {diffs.map((d, j) => (
-                                  <li key={j} className="text-[10px] leading-snug">
-                                    <span className="font-bold">{d.champ}</span> :{" "}
+                                  <li key={j} className="text-xs leading-snug">
+                                    <span className="font-semibold">{d.champ}</span> :{" "}
                                     <span className="text-muted-foreground line-through">
                                       {d.avant}
                                     </span>{" "}
@@ -264,7 +267,7 @@ export default function PspOperationDetail({
                                 ))}
                               </ul>
                             ) : (
-                              <p className="mt-1 text-[10px] text-muted-foreground">
+                              <p className="mt-1 text-xs text-muted-foreground">
                                 Détail non diffusable.
                               </p>
                             )}
@@ -273,7 +276,7 @@ export default function PspOperationDetail({
                       })}
                     </ol>
                   ) : (
-                    <p className="border-t px-3 py-2 text-[10px] text-muted-foreground">
+                    <p className="border-t px-3 py-2 text-xs text-muted-foreground">
                       Aucune modification enregistrée.
                     </p>
                   )}
@@ -294,15 +297,14 @@ export default function PspOperationDetail({
                   <AlertDialogHeader>
                     <AlertDialogTitle>Supprimer cette opération ?</AlertDialogTitle>
                     <AlertDialogDescription>
-                      La suppression est définitive : DELETE réel dans Supabase, périmètre
-                      patrimonial supprimé par cascade. L'historique de la ligne est également
-                      supprimé (cascade du mécanisme existant).
+                      La suppression est définitive. Les adresses rattachées et l'historique de
+                      l'opération sont supprimés aussi.
                     </AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>
                     <AlertDialogCancel>Annuler</AlertDialogCancel>
                     <AlertDialogAction
-                      className="bg-destructive text-white hover:bg-destructive/90"
+                      className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                       onClick={() => onSupprimer(operation.id)}
                     >
                       Supprimer

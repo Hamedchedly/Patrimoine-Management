@@ -46,31 +46,31 @@ export default function PspDetailFilters({
         <Input
           value={filters.q}
           onChange={(e) => onChange({ ...filters, q: e.target.value })}
-          placeholder="Rechercher : nature, adresse, ville, corps d'état…"
+          placeholder="Filtrer : travaux, adresse, ville…"
           className="h-8 pl-8 text-xs"
         />
       </div>
       <FiltreSelect
         value={filters.categorie}
-        placeholder="C — GT/GE/CP"
+        placeholder="Toutes les catégories"
         options={["GT", "GE", "CP"]}
         onValueChange={(v) => onChange({ ...filters, categorie: v === "tous" ? "" : v })}
       />
       <FiltreSelect
         value={filters.tranche}
-        placeholder="Tranche"
+        placeholder="Toutes les tranches"
         options={tranches}
         onValueChange={(v) => onChange({ ...filters, tranche: v === "tous" ? "" : v })}
       />
       <FiltreSelect
         value={filters.charge_clientele}
-        placeholder="Chargé clientèle"
+        placeholder="Tous les chargés"
         options={charges}
         onValueChange={(v) => onChange({ ...filters, charge_clientele: v === "tous" ? "" : v })}
       />
       <FiltreSelect
         value={filters.corps_etat}
-        placeholder="Corps d'état"
+        placeholder="Tous les corps d'état"
         options={corps}
         onValueChange={(v) => onChange({ ...filters, corps_etat: v === "tous" ? "" : v })}
       />
@@ -83,7 +83,7 @@ export default function PspDetailFilters({
           <SelectValue placeholder="Statut" />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value="tous">Tous — Statut</SelectItem>
+          <SelectItem value="tous">Tous les statuts</SelectItem>
           {Object.entries(STATUT_LABELS).map(([v, l]) => (
             <SelectItem key={v} value={v}>
               {l}
@@ -91,16 +91,17 @@ export default function PspDetailFilters({
           ))}
         </SelectContent>
       </Select>
-      <Button
-        variant="ghost"
-        size="sm"
-        className="h-8 text-xs text-muted-foreground"
-        disabled={!actifs}
-        onClick={() => onChange(FILTRES_VIDES)}
-      >
-        <FilterX className="size-3.5" />
-        Réinitialiser
-      </Button>
+      {actifs ? (
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-8 text-xs text-muted-foreground"
+          onClick={() => onChange(FILTRES_VIDES)}
+        >
+          <FilterX className="size-3.5" />
+          Réinitialiser
+        </Button>
+      ) : null}
     </div>
   );
 }
@@ -122,7 +123,7 @@ function FiltreSelect({
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
       <SelectContent>
-        <SelectItem value="tous">Tous — {placeholder}</SelectItem>
+        <SelectItem value="tous">{placeholder}</SelectItem>
         {options.map((o) => (
           <SelectItem key={o} value={o}>
             {o}

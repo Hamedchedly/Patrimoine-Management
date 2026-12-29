@@ -11,11 +11,13 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdressesRouteImport } from './routes/adresses'
+import { Route as ArbitragesRouteImport } from './routes/arbitrages'
 import { Route as DashboardTravauxRouteImport } from './routes/dashboard-travaux'
 import { Route as FournisseursRouteImport } from './routes/fournisseurs'
 import { Route as ImportRouteImport } from './routes/import'
 import { Route as ImportPspRouteImport } from './routes/import-psp'
 import { Route as ImportTravauxRouteImport } from './routes/import-travaux'
+import { Route as OperationsRouteImport } from './routes/operations'
 import { Route as PilotageRouteImport } from './routes/pilotage'
 import { Route as PreparationPspRouteImport } from './routes/preparation-psp'
 import { Route as PspValidationRouteImport } from './routes/psp-validation'
@@ -31,6 +33,11 @@ const IndexRoute = IndexRouteImport.update({
 const AdressesRoute = AdressesRouteImport.update({
   id: '/adresses',
   path: '/adresses',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ArbitragesRoute = ArbitragesRouteImport.update({
+  id: '/arbitrages',
+  path: '/arbitrages',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DashboardTravauxRoute = DashboardTravauxRouteImport.update({
@@ -56,6 +63,11 @@ const ImportPspRoute = ImportPspRouteImport.update({
 const ImportTravauxRoute = ImportTravauxRouteImport.update({
   id: '/import-travaux',
   path: '/import-travaux',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OperationsRoute = OperationsRouteImport.update({
+  id: '/operations',
+  path: '/operations',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PilotageRoute = PilotageRouteImport.update({
@@ -93,11 +105,13 @@ const FournisseursFournisseurIdRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/adresses': typeof AdressesRoute
+  '/arbitrages': typeof ArbitragesRoute
   '/dashboard-travaux': typeof DashboardTravauxRoute
   '/fournisseurs': typeof FournisseursRouteWithChildren
   '/import': typeof ImportRoute
   '/import-psp': typeof ImportPspRoute
   '/import-travaux': typeof ImportTravauxRoute
+  '/operations': typeof OperationsRoute
   '/pilotage': typeof PilotageRoute
   '/preparation-psp': typeof PreparationPspRoute
   '/psp-validation': typeof PspValidationRoute
@@ -108,10 +122,12 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/adresses': typeof AdressesRoute
+  '/arbitrages': typeof ArbitragesRoute
   '/dashboard-travaux': typeof DashboardTravauxRoute
   '/import': typeof ImportRoute
   '/import-psp': typeof ImportPspRoute
   '/import-travaux': typeof ImportTravauxRoute
+  '/operations': typeof OperationsRoute
   '/pilotage': typeof PilotageRoute
   '/preparation-psp': typeof PreparationPspRoute
   '/psp-validation': typeof PspValidationRoute
@@ -123,11 +139,13 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/adresses': typeof AdressesRoute
+  '/arbitrages': typeof ArbitragesRoute
   '/dashboard-travaux': typeof DashboardTravauxRoute
   '/fournisseurs': typeof FournisseursRouteWithChildren
   '/import': typeof ImportRoute
   '/import-psp': typeof ImportPspRoute
   '/import-travaux': typeof ImportTravauxRoute
+  '/operations': typeof OperationsRoute
   '/pilotage': typeof PilotageRoute
   '/preparation-psp': typeof PreparationPspRoute
   '/psp-validation': typeof PspValidationRoute
@@ -140,11 +158,13 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/adresses'
+    | '/arbitrages'
     | '/dashboard-travaux'
     | '/fournisseurs'
     | '/import'
     | '/import-psp'
     | '/import-travaux'
+    | '/operations'
     | '/pilotage'
     | '/preparation-psp'
     | '/psp-validation'
@@ -155,10 +175,12 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/adresses'
+    | '/arbitrages'
     | '/dashboard-travaux'
     | '/import'
     | '/import-psp'
     | '/import-travaux'
+    | '/operations'
     | '/pilotage'
     | '/preparation-psp'
     | '/psp-validation'
@@ -169,11 +191,13 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/adresses'
+    | '/arbitrages'
     | '/dashboard-travaux'
     | '/fournisseurs'
     | '/import'
     | '/import-psp'
     | '/import-travaux'
+    | '/operations'
     | '/pilotage'
     | '/preparation-psp'
     | '/psp-validation'
@@ -185,11 +209,13 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AdressesRoute: typeof AdressesRoute
+  ArbitragesRoute: typeof ArbitragesRoute
   DashboardTravauxRoute: typeof DashboardTravauxRoute
   FournisseursRoute: typeof FournisseursRouteWithChildren
   ImportRoute: typeof ImportRoute
   ImportPspRoute: typeof ImportPspRoute
   ImportTravauxRoute: typeof ImportTravauxRoute
+  OperationsRoute: typeof OperationsRoute
   PilotageRoute: typeof PilotageRoute
   PreparationPspRoute: typeof PreparationPspRoute
   PspValidationRoute: typeof PspValidationRoute
@@ -210,6 +236,13 @@ declare module '@tanstack/react-router' {
       path: '/adresses'
       fullPath: '/adresses'
       preLoaderRoute: typeof AdressesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/arbitrages': {
+      id: '/arbitrages'
+      path: '/arbitrages'
+      fullPath: '/arbitrages'
+      preLoaderRoute: typeof ArbitragesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/dashboard-travaux': {
@@ -245,6 +278,13 @@ declare module '@tanstack/react-router' {
       path: '/import-travaux'
       fullPath: '/import-travaux'
       preLoaderRoute: typeof ImportTravauxRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/operations': {
+      id: '/operations'
+      path: '/operations'
+      fullPath: '/operations'
+      preLoaderRoute: typeof OperationsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/pilotage': {
@@ -309,11 +349,13 @@ const FournisseursRouteWithChildren = FournisseursRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdressesRoute: AdressesRoute,
+  ArbitragesRoute: ArbitragesRoute,
   DashboardTravauxRoute: DashboardTravauxRoute,
   FournisseursRoute: FournisseursRouteWithChildren,
   ImportRoute: ImportRoute,
   ImportPspRoute: ImportPspRoute,
   ImportTravauxRoute: ImportTravauxRoute,
+  OperationsRoute: OperationsRoute,
   PilotageRoute: PilotageRoute,
   PreparationPspRoute: PreparationPspRoute,
   PspValidationRoute: PspValidationRoute,

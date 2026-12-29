@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -190,164 +190,162 @@ function ImportTravauxPage() {
   };
 
   return (
-    <main className="mx-auto max-w-3xl space-y-6 p-4 sm:p-8">
+    <div className="min-h-screen bg-background">
       <PageHeader
-        title="Import Suivi budgétaire annuel"
-        subtitle="Importation du suivi budgétaire et financier de l'exercice. Les commandes sont rapprochées par numéro, les changements sont historisés et les absentes archivées."
-      >
-        <Button asChild variant="outline">
-          <Link to="/">Accueil</Link>
-        </Button>
-      </PageHeader>
-      <div className="rounded-xl border border-dashed bg-surface p-8 text-center space-y-6">
-        <div className="mx-auto max-w-xs text-left space-y-2">
-          <Label htmlFor="annee-exercice" className="flex items-center gap-2">
-            <Calendar className="size-4" /> Année de l'exercice
-          </Label>
-          <Select value={anneeExercice} onValueChange={setAnneeExercice} disabled={busy}>
-            <SelectTrigger id="annee-exercice">
-              <SelectValue placeholder="Sélectionner l'année" />
-            </SelectTrigger>
-            <SelectContent>
-              {Array.from({ length: 10 }, (_, i) => exerciceCourant() - 5 + i).map((year) => (
-                <SelectItem key={year} value={year.toString()}>
-                  {year}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
-        <div className="pt-4 border-t border-dashed">
-          <FileSpreadsheet className="mx-auto size-8 text-muted-foreground" />
-          <p className="mt-3 text-sm text-muted-foreground">
-            Export Excel des commandes de travaux (.xlsx ou .xls)
-          </p>
-          <input
-            ref={inputRef}
-            type="file"
-            accept=".xlsx,.xls"
-            className="hidden"
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              if (file) void handleFile(file);
-            }}
-          />
-          <Button className="mt-4" disabled={busy} onClick={() => inputRef.current?.click()}>
-            <Upload className="size-4" /> Choisir le fichier
-          </Button>
-        </div>
-      </div>
-      {busy || message ? (
-        <div className="space-y-2">
-          <Progress value={progress} />
-          <p className="text-sm text-muted-foreground">{message}</p>
-        </div>
-      ) : null}
-      {error ? (
-        <p className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
-          {error}
-        </p>
-      ) : null}
-      {preview ? (
-        <section className="space-y-2 rounded-xl border bg-surface p-4 text-sm">
-          <h2 className="font-semibold">Résumé de lecture</h2>
-          <ul className="space-y-1 text-muted-foreground">
-            <li>
-              {preview.commandes.length} commandes reconnues sur {preview.lignes} lignes
-            </li>
-            <li>
-              {preview.doublons} doublon(s) interne(s), dont {preview.conflits.length} conflit(s)
-            </li>
-            <li>{preview.sansCommande.length} ligne(s) sans n° de commande</li>
-            <li>{preview.erreurs.length} ligne(s) invalide(s)</li>
-          </ul>
-          {preview.conflits.length || preview.erreurs.length ? (
-            <p className="text-warning-foreground">
-              Les lignes valides sont importées ; les anomalies restent comptabilisées dans le
-              rapport.
-            </p>
-          ) : null}
-        </section>
-      ) : null}
-      {report ? (
-        <section className="space-y-2 rounded-xl border bg-surface p-4 text-sm">
-          <h2 className="font-semibold">Rapport d’import</h2>
-          {report.ccChanges.length ? (
-            <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-800">
-              <p className="text-xs font-bold uppercase tracking-widest">
-                Chargé clientèle modifié ({report.ccChanges.length} sous-secteur(s))
-              </p>
-              <ul className="mt-1 space-y-0.5 text-xs">
-                {report.ccChanges.map((c) => (
-                  <li key={c.sousSecteur}>
-                    Sous-secteur {c.sousSecteur} : {c.ancien || "—"} → {c.nouveau}
-                  </li>
+        title="Importer le suivi budgétaire"
+        subtitle="Déposez l'export Excel de l'année. Les commandes sont retrouvées par leur numéro, chaque changement est gardé en historique et les commandes absentes sont archivées."
+      />
+      <main className="mx-auto w-full max-w-3xl space-y-6 px-4 py-6 sm:px-6">
+        <div className="rounded-xl border border-dashed bg-card p-8 text-center space-y-6">
+          <div className="mx-auto max-w-xs text-left space-y-2">
+            <Label htmlFor="annee-exercice" className="flex items-center gap-2">
+              <Calendar className="size-4" /> Année de l'exercice
+            </Label>
+            <Select value={anneeExercice} onValueChange={setAnneeExercice} disabled={busy}>
+              <SelectTrigger id="annee-exercice">
+                <SelectValue placeholder="Sélectionner l'année" />
+              </SelectTrigger>
+              <SelectContent>
+                {Array.from({ length: 10 }, (_, i) => exerciceCourant() - 5 + i).map((year) => (
+                  <SelectItem key={year} value={year.toString()}>
+                    {year}
+                  </SelectItem>
                 ))}
-              </ul>
-            </div>
-          ) : null}
-          <div className="grid gap-2 sm:grid-cols-2">
-            <ReportCounter
-              label="créée(s)"
-              count={report.creees}
-              onClick={() => setDetailsType("creee")}
-            />
-            <ReportCounter
-              label="inchangée(s)"
-              count={report.inchangees}
-              onClick={() => setDetailsType("inchangee")}
-            />
-            <ReportCounter
-              label="conflit(s) à valider"
-              count={report.conflits}
-              onClick={() => setDetailsType("conflit")}
-            />
-            <ReportCounter
-              label="report(s) d'exercice"
-              count={report.reports}
-              onClick={() => setDetailsType("report")}
-            />
-            <ReportCounter
-              label="archivée(s)"
-              count={report.archivees}
-              onClick={() => setDetailsType("archivee")}
-            />
-            <ReportCounter
-              label="doublon(s)"
-              count={report.doublons}
-              onClick={() => setDetailsType("doublon")}
-            />
-            <ReportCounter
-              label="rattachement(s) non résolu(s)"
-              count={report.ignorees}
-              onClick={() => setDetailsType("ignoree")}
-            />
-            <ReportCounter
-              label="sans n° de commande"
-              count={report.sansCommande}
-              onClick={() => setDetailsType("sans_commande")}
-            />
-            <ReportCounter
-              label="erreur(s)"
-              count={report.erreurs}
-              onClick={() => setDetailsType("erreur")}
-            />
+              </SelectContent>
+            </Select>
           </div>
-        </section>
-      ) : null}
-      {detailsType && lastImportId ? (
-        <ImportDetailsDialog
-          importId={lastImportId}
-          type={detailsType}
-          onClose={() => setDetailsType(null)}
-          // V8.16t — après résolution groupée, le compteur « conflits à valider » baisse.
-          onConflitsResolus={(nb) =>
-            setReport((r) => (r ? { ...r, conflits: Math.max(0, r.conflits - nb) } : r))
-          }
-        />
-      ) : null}
-    </main>
+
+          <div className="pt-4 border-t border-dashed">
+            <FileSpreadsheet className="mx-auto size-8 text-muted-foreground" />
+            <p className="mt-3 text-sm text-muted-foreground">
+              Export Excel des commandes de travaux (.xlsx ou .xls)
+            </p>
+            <input
+              ref={inputRef}
+              type="file"
+              accept=".xlsx,.xls"
+              className="hidden"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (file) void handleFile(file);
+              }}
+            />
+            <Button className="mt-4" disabled={busy} onClick={() => inputRef.current?.click()}>
+              <Upload className="size-4" /> Choisir le fichier
+            </Button>
+          </div>
+        </div>
+        {busy || message ? (
+          <div className="space-y-2">
+            <Progress value={progress} />
+            <p className="text-sm text-muted-foreground">{message}</p>
+          </div>
+        ) : null}
+        {error ? (
+          <p className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
+            {error}
+          </p>
+        ) : null}
+        {preview ? (
+          <section className="space-y-2 rounded-xl border bg-card p-4 text-sm">
+            <h2 className="font-semibold">Résumé de lecture</h2>
+            <ul className="space-y-1 text-muted-foreground">
+              <li>
+                {preview.commandes.length} commandes reconnues sur {preview.lignes} lignes
+              </li>
+              <li>
+                {preview.doublons} doublon(s) interne(s), dont {preview.conflits.length} conflit(s)
+              </li>
+              <li>{preview.sansCommande.length} ligne(s) sans n° de commande</li>
+              <li>{preview.erreurs.length} ligne(s) invalide(s)</li>
+            </ul>
+            {preview.conflits.length || preview.erreurs.length ? (
+              <p className="text-warning-foreground">
+                Les lignes valides sont importées ; les anomalies restent comptabilisées dans le
+                rapport.
+              </p>
+            ) : null}
+          </section>
+        ) : null}
+        {report ? (
+          <section className="space-y-2 rounded-xl border bg-card p-4 text-sm">
+            <h2 className="font-semibold">Rapport d’import</h2>
+            {report.ccChanges.length ? (
+              <div className="rounded-lg border border-warning/40 bg-warning/15 p-3 text-warning-text">
+                <p className="text-xs font-semibold">
+                  Chargé clientèle modifié ({report.ccChanges.length} sous-secteur(s))
+                </p>
+                <ul className="mt-1 space-y-0.5 text-xs">
+                  {report.ccChanges.map((c) => (
+                    <li key={c.sousSecteur}>
+                      Sous-secteur {c.sousSecteur} : {c.ancien || "—"} → {c.nouveau}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+            <div className="grid gap-2 sm:grid-cols-2">
+              <ReportCounter
+                label="créée(s)"
+                count={report.creees}
+                onClick={() => setDetailsType("creee")}
+              />
+              <ReportCounter
+                label="inchangée(s)"
+                count={report.inchangees}
+                onClick={() => setDetailsType("inchangee")}
+              />
+              <ReportCounter
+                label="conflit(s) à valider"
+                count={report.conflits}
+                onClick={() => setDetailsType("conflit")}
+              />
+              <ReportCounter
+                label="report(s) d'exercice"
+                count={report.reports}
+                onClick={() => setDetailsType("report")}
+              />
+              <ReportCounter
+                label="archivée(s)"
+                count={report.archivees}
+                onClick={() => setDetailsType("archivee")}
+              />
+              <ReportCounter
+                label="doublon(s)"
+                count={report.doublons}
+                onClick={() => setDetailsType("doublon")}
+              />
+              <ReportCounter
+                label="rattachement(s) non résolu(s)"
+                count={report.ignorees}
+                onClick={() => setDetailsType("ignoree")}
+              />
+              <ReportCounter
+                label="sans n° de commande"
+                count={report.sansCommande}
+                onClick={() => setDetailsType("sans_commande")}
+              />
+              <ReportCounter
+                label="erreur(s)"
+                count={report.erreurs}
+                onClick={() => setDetailsType("erreur")}
+              />
+            </div>
+          </section>
+        ) : null}
+        {detailsType && lastImportId ? (
+          <ImportDetailsDialog
+            importId={lastImportId}
+            type={detailsType}
+            onClose={() => setDetailsType(null)}
+            // V8.16t — après résolution groupée, le compteur « conflits à valider » baisse.
+            onConflitsResolus={(nb) =>
+              setReport((r) => (r ? { ...r, conflits: Math.max(0, r.conflits - nb) } : r))
+            }
+          />
+        ) : null}
+      </main>
+    </div>
   );
 }
 type ImportDetailsType =
@@ -423,9 +421,11 @@ function ConflitDiff({ detail }: { detail: Record<string, unknown> }) {
     <ul className="space-y-0.5 text-xs">
       {changed.slice(0, 6).map((key) => (
         <li key={key}>
-          <span className="font-semibold text-slate-600">{key} :</span>{" "}
-          <span className="text-red-500 line-through decoration-red-300">{txt(avant[key])}</span> →{" "}
-          <span className="font-semibold text-green-600">{txt(apres[key])}</span>
+          <span className="font-semibold text-muted-foreground">{key} :</span>{" "}
+          <span className="text-destructive line-through decoration-destructive/40">
+            {txt(avant[key])}
+          </span>{" "}
+          → <span className="font-semibold text-success">{txt(apres[key])}</span>
         </li>
       ))}
       {changed.length > 6 ? (
@@ -557,7 +557,7 @@ function ImportDetailsDialog({
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-4xl max-h-[85vh] overflow-hidden rounded-3xl">
+      <DialogContent className="max-w-4xl max-h-[85vh] overflow-hidden rounded-xl">
         <DialogHeader>
           <DialogTitle>{DETAILS_LABELS[type]}</DialogTitle>
           <DialogDescription>
@@ -572,7 +572,7 @@ function ImportDetailsDialog({
               className={`rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
                 filtreCategorie === null
                   ? "border-primary bg-primary text-primary-foreground"
-                  : "border-slate-200 text-slate-600 hover:bg-slate-50"
+                  : "border-border text-muted-foreground hover:bg-muted/40"
               }`}
             >
               Tous ({rows.length})
@@ -583,7 +583,7 @@ function ImportDetailsDialog({
                 className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-1 text-xs font-semibold transition-colors ${
                   filtreCategorie === c
                     ? "border-primary bg-primary text-primary-foreground"
-                    : "border-slate-200 text-slate-600"
+                    : "border-border text-muted-foreground"
                 }`}
               >
                 <button
@@ -597,7 +597,7 @@ function ImportDetailsDialog({
                   type="button"
                   disabled={resolvant}
                   onClick={() => validerCategorie(c)}
-                  className="ml-1 rounded-full bg-green-600 px-2 py-0.5 text-[10px] font-black uppercase tracking-wide text-white hover:bg-green-700 disabled:opacity-50"
+                  className="ml-1 rounded-full bg-success px-2 py-0.5 text-xs font-semibold text-success-foreground hover:bg-success/90 disabled:opacity-50"
                   title={`Valider les ${n} conflit(s) de cette catégorie (nouvelle version appliquée)`}
                 >
                   Valider
@@ -672,7 +672,7 @@ function ImportDetailsDialog({
                           {champsDe(row).map((c) => (
                             <span
                               key={c}
-                              className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-600"
+                              className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground"
                             >
                               {c}
                             </span>
@@ -747,21 +747,14 @@ function ImportDetailsDialog({
         </div>
         <DialogFooter className="flex-col gap-2 sm:flex-row">
           {estConflit ? (
-            <Button
-              onClick={validerSelection}
-              disabled={resolvant || lignesAffichees.length === 0}
-              className="bg-green-700 font-black text-[10px] rounded-2xl uppercase tracking-widest h-12 hover:bg-green-800"
-            >
+            <Button onClick={validerSelection} disabled={resolvant || lignesAffichees.length === 0}>
               {nbCoches > 0 && nbCoches === lignesAffichees.length
                 ? `Valider tout (${lignesAffichees.length})`
                 : `Valider la sélection (${nbCoches})`}
             </Button>
           ) : null}
-          <Button
-            onClick={onClose}
-            className="w-full bg-slate-900 font-black text-[10px] rounded-2xl uppercase tracking-widest h-12"
-          >
-            FERMER
+          <Button variant="outline" onClick={onClose}>
+            Fermer
           </Button>
         </DialogFooter>
       </DialogContent>

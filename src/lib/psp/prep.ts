@@ -1391,64 +1391,6 @@ export const PSP_OPERATIONS: PspOperation[] = [
   ),
 ];
 
-/** Ancienne programmation (mock) : lignes visibles dans la modal « Ancienne programmation ». */
-export const ANCIENNE_PROGRAMMATION: AncienneProgrammationItem[] = [
-  {
-    id: "anc-001",
-    nature_travaux: "Réfection toiture",
-    adresse: "3 RUE DE PARIS",
-    ville: "COUPVRAY",
-    tranche: "1976",
-    annee: 2026,
-    montant: 35000,
-  },
-  {
-    id: "anc-002",
-    nature_travaux: "Remplacement ascenseur",
-    adresse: "10 CORNILLES",
-    ville: "CHESSY",
-    tranche: "2086",
-    annee: 2026,
-    montant: 215000,
-  },
-  {
-    id: "anc-003",
-    nature_travaux: "Reprise étanchéité toiture-terrasse",
-    adresse: "2 IMPASSE CALVILLE",
-    ville: "VILLENEUVE SAINT DENIS",
-    tranche: "2100",
-    annee: 2026,
-    montant: 120000,
-  },
-  {
-    id: "anc-004",
-    nature_travaux: "Remplacement chaudières",
-    adresse: "3H PL THOMAS LE PILLEUR",
-    ville: "SERRIS",
-    tranche: "2178",
-    annee: 2026,
-    montant: 95000,
-  },
-  {
-    id: "anc-005",
-    nature_travaux: "Ravalement façades",
-    adresse: "10 BIS RUE D'ORSOY",
-    ville: "VARREDDES",
-    tranche: "2217",
-    annee: 2026,
-    montant: 148000,
-  },
-  {
-    id: "anc-006",
-    nature_travaux: "Remplacement menuiseries",
-    adresse: "14 RUE DE LA LIBERTE",
-    ville: "OTHIS",
-    tranche: "3329",
-    annee: 2026,
-    montant: 78000,
-  },
-];
-
 // ── Mutations LOCALES (aucune écriture Supabase) ────────────────────────────
 
 /** Saisie d'une opération (formulaire ajout / modification). */
@@ -1636,69 +1578,6 @@ export const extraireCorpsEtat = (
     };
   }
   return { corps_etat_code: "", corps_etat: texte || "—" };
-};
-
-// ── Comparaison ancienne programmation vs préparation actuelle ──────────────
-
-export type StatutComparaison = "inchangee" | "modifiee" | "deplacee" | "supprimee" | "nouvelle";
-
-export type LigneComparaison = {
-  item: AncienneProgrammationItem;
-  statut: StatutComparaison;
-  montantActuel: number | null;
-  anneeActuelle: number | null;
-};
-
-/** Normalisation de rapprochement (majuscules, sans accents ni ponctuation). */
-const normaliserRapprochement = (v: string): string =>
-  v
-    .toUpperCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^A-Z0-9]+/g, " ")
-    .trim();
-
-/**
- * Compare l'ancienne programmation à la préparation actuelle (mode lecture).
- * Statuts : inchangée / modifiée / déplacée / supprimée / nouvelle.
- * Rapprochement : même TR + nature normalisée (jamais l'adresse Excel).
- */
-export const comparerProgrammation = (
-  ancienne: AncienneProgrammationItem[],
-  actuelle: PspOperation[],
-): { lignes: LigneComparaison[]; nouvelles: PspOperation[] } => {
-  const actuelleParCle = new Map<string, PspOperation[]>();
-  for (const op of actuelle) {
-    const cle = `${op.tranche}|${normaliserRapprochement(op.nature_travaux)}`;
-    const liste = actuelleParCle.get(cle) ?? [];
-    liste.push(op);
-    actuelleParCle.set(cle, liste);
-  }
-
-  const lignes: LigneComparaison[] = ancienne.map((item) => {
-    const cle = `${item.tranche}|${normaliserRapprochement(item.nature_travaux)}`;
-    const candidats = actuelleParCle.get(cle) ?? [];
-    const op = candidats[0] as PspOperation | undefined;
-    if (!op) {
-      return { item, statut: "supprimee", montantActuel: null, anneeActuelle: null };
-    }
-    const total = totalOperation(op);
-    const memeMontant = Math.round(total) === Math.round(item.montant);
-    const memeAnnee = op.annee === item.annee;
-    const statut: StatutComparaison =
-      memeMontant && memeAnnee ? "inchangee" : memeAnnee ? "modifiee" : "deplacee";
-    return { item, statut, montantActuel: total, anneeActuelle: op.annee };
-  });
-
-  const cleAncienne = new Set(
-    ancienne.map((i) => `${i.tranche}|${normaliserRapprochement(i.nature_travaux)}`),
-  );
-  const nouvelles = actuelle.filter((op) => {
-    const cle = `${op.tranche}|${normaliserRapprochement(op.nature_travaux)}`;
-    return !cleAncienne.has(cle);
-  });
-
-  return { lignes, nouvelles };
 };
 
 // ── V8.9 — CONSERVATION DES ANNÉES DE PROGRAMMATION (cycle de vie) ───────────

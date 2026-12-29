@@ -233,7 +233,7 @@ export default function DevisGroupesParLotDialog({
         {etape === "entreprises" && (
           <div className="space-y-3">
             {isLoading && (
-              <p className="text-[11px] text-muted-foreground">Recherche des entreprises…</p>
+              <p className="text-xs text-muted-foreground">Recherche des entreprises…</p>
             )}
             {groupes.map((g) => (
               <CarteLot
@@ -264,20 +264,22 @@ export default function DevisGroupesParLotDialog({
               return (
                 <div key={g.cle} className="space-y-2 rounded-lg border p-3">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-[12px] font-bold">
+                    <span className="text-xs font-semibold">
                       {g.corps_etat ?? "Sans corps d'état"}
                     </span>
-                    <Badge variant="secondary" className="text-[9px]">
+                    <Badge variant="secondary" className="text-[11px]">
                       {g.operations.length} opération(s) · {g.entreprises.length} entreprise(s)
                     </Badge>
                     {mailsOuverts[g.cle] && (
-                      <Badge className="bg-emerald-600 text-[9px] text-white">Mail ouvert</Badge>
+                      <Badge className="bg-success text-[11px] text-success-foreground">
+                        Mail ouvert
+                      </Badge>
                     )}
                   </div>
-                  <p className="text-[10px] text-muted-foreground">
+                  <p className="text-xs text-muted-foreground">
                     Copie cachée : {emails.length > 0 ? emails.join(", ") : "aucun e-mail"}
                     {sansEmail.length > 0 && (
-                      <span className="ml-1 font-semibold text-amber-700">
+                      <span className="ml-1 font-semibold text-warning-text">
                         · sans e-mail : {sansEmail.map((e) => e.nom).join(", ")}
                       </span>
                     )}
@@ -287,7 +289,7 @@ export default function DevisGroupesParLotDialog({
                     onChange={(e) =>
                       setTextes((p) => ({ ...p, [g.cle]: { ...t, sujet: e.target.value } }))
                     }
-                    className="h-8 text-[11px]"
+                    className="h-8 text-xs"
                   />
                   <Textarea
                     value={t.corps}
@@ -295,7 +297,7 @@ export default function DevisGroupesParLotDialog({
                       setTextes((p) => ({ ...p, [g.cle]: { ...t, corps: e.target.value } }))
                     }
                     rows={6}
-                    className="text-[11px]"
+                    className="text-xs"
                   />
                   <div className="flex flex-wrap gap-2">
                     <a
@@ -309,8 +311,8 @@ export default function DevisGroupesParLotDialog({
                       }}
                       className={
                         emails.length === 0
-                          ? "inline-flex h-7 cursor-not-allowed items-center gap-1 rounded-md bg-muted px-3 text-[10px] font-medium text-muted-foreground"
-                          : "inline-flex h-7 items-center gap-1 rounded-md bg-primary px-3 text-[10px] font-medium text-primary-foreground hover:bg-primary/90"
+                          ? "inline-flex h-7 cursor-not-allowed items-center gap-1 rounded-md bg-muted px-3 text-xs font-medium text-muted-foreground"
+                          : "inline-flex h-7 items-center gap-1 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground hover:bg-primary/90"
                       }
                     >
                       <Mail className="size-3" /> Ouvrir le mail
@@ -318,7 +320,7 @@ export default function DevisGroupesParLotDialog({
                     <Button
                       variant="outline"
                       size="sm"
-                      className="h-7 text-[10px]"
+                      className="h-7 text-xs"
                       onClick={() => {
                         void navigator.clipboard?.writeText(
                           `À (copie cachée) : ${emails.join(", ")}\n${t.sujet}\n\n${t.corps}`,
@@ -333,10 +335,10 @@ export default function DevisGroupesParLotDialog({
                 </div>
               );
             })}
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               L'application ne peut pas vérifier l'envoi. « Confirmer les envois » enregistre{" "}
-              {nbDemandes} demande(s) (statut « Demande envoyée », date du jour), visibles dans le
-              Suivi et le Pilotage.
+              {nbDemandes} demande(s) (statut « Demande envoyée », date du jour), visibles dans la
+              page Opérations.
             </p>
           </div>
         )}
@@ -346,7 +348,7 @@ export default function DevisGroupesParLotDialog({
             <Button
               variant="outline"
               size="sm"
-              className="h-7 text-[10px]"
+              className="h-7 text-xs"
               onClick={() => setEtape("entreprises")}
             >
               Retour
@@ -355,7 +357,7 @@ export default function DevisGroupesParLotDialog({
           {etape === "entreprises" && (
             <Button
               size="sm"
-              className="h-7 text-[10px]"
+              className="h-7 text-xs"
               disabled={groupesAEnvoyer.length === 0}
               onClick={() => setEtape("envoi")}
             >
@@ -365,7 +367,7 @@ export default function DevisGroupesParLotDialog({
           {etape === "envoi" && (
             <Button
               size="sm"
-              className="h-7 text-[10px]"
+              className="h-7 text-xs"
               disabled={enCours || nbDemandes === 0}
               onClick={() => void enregistrer()}
             >
@@ -410,17 +412,17 @@ function CarteLot({
         className="flex w-full flex-wrap items-center gap-2 text-left"
       >
         {ouvert ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />}
-        <span className="text-[12px] font-bold">{groupe.corps_etat ?? "Sans corps d'état"}</span>
-        <Badge variant="secondary" className="text-[9px]">
+        <span className="text-xs font-semibold">{groupe.corps_etat ?? "Sans corps d'état"}</span>
+        <Badge variant="secondary" className="text-[11px]">
           {groupe.operations.length} opération(s)
         </Badge>
-        <span className="ml-auto text-[10px] text-muted-foreground">
+        <span className="ml-auto text-xs text-muted-foreground">
           {choisies.length} entreprise(s) retenue(s)
         </span>
       </button>
 
       {ouvert && (
-        <ul className="space-y-0.5 border-l-2 pl-3 text-[10px] text-muted-foreground">
+        <ul className="space-y-0.5 border-l-2 pl-3 text-xs text-muted-foreground">
           {groupe.operations.map((o) => (
             <li key={o.key}>
               TR {o.tranche} ·{" "}
@@ -440,7 +442,7 @@ function CarteLot({
                 <button
                   type="button"
                   onClick={() => onBasculer(destinataireDepuis(p))}
-                  className="flex w-full items-start gap-1.5 rounded border px-2 py-1 text-left text-[11px] hover:bg-muted"
+                  className="flex w-full items-start gap-1.5 rounded border px-2 py-1 text-left text-xs hover:bg-muted"
                 >
                   {coche ? (
                     <CheckSquare className="mt-0.5 size-3.5 shrink-0 text-primary" />
@@ -451,14 +453,14 @@ function CarteLot({
                     <span className="block font-semibold">
                       {libelleEntrepriseAvecNumero(p.nom, p.numero)}
                     </span>
-                    <span className="block text-[9px] text-muted-foreground">
+                    <span className="block text-[11px] text-muted-foreground">
                       {p.commandes_corps_etat > 0
                         ? `${p.commandes_corps_etat} commande(s) sur ce lot`
                         : "Activité compatible"}
                       {p.email ? ` · ${p.email}` : ""}
                     </span>
                     {!p.email && (
-                      <span className="block text-[9px] font-semibold text-amber-700">
+                      <span className="block text-[11px] font-semibold text-warning-text">
                         E-mail non renseigné
                       </span>
                     )}
@@ -469,7 +471,7 @@ function CarteLot({
           })}
         </ul>
       ) : (
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           Aucune entreprise connue pour ce lot : ajoutez-en une ci-dessous.
         </p>
       )}
@@ -477,7 +479,7 @@ function CarteLot({
       {ajoutees.length > 0 && (
         <div className="flex flex-wrap gap-1">
           {ajoutees.map((d) => (
-            <Badge key={d.cle} variant="secondary" className="gap-1 pr-1 text-[9px]">
+            <Badge key={d.cle} variant="secondary" className="gap-1 pr-1 text-[11px]">
               {d.nom}
               {d.email ? ` · ${d.email}` : " · e-mail ?"}
               <button
@@ -505,7 +507,7 @@ function CarteLot({
           type="button"
           size="sm"
           variant="outline"
-          className="h-7 text-[10px]"
+          className="h-7 text-xs"
           disabled={!recherche?.nom}
           onClick={() => {
             if (!recherche?.nom) return;
@@ -525,13 +527,13 @@ function CarteLot({
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           placeholder="ou un e-mail…"
-          className="h-7 w-48 text-[11px]"
+          className="h-7 w-48 text-xs"
         />
         <Button
           type="button"
           size="sm"
           variant="outline"
-          className="h-7 text-[10px]"
+          className="h-7 text-xs"
           disabled={!EMAIL_RE.test(email.trim())}
           onClick={() => {
             const e = email.trim();

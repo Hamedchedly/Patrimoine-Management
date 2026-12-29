@@ -1,12 +1,28 @@
 import { lazy, Suspense, useState, type ReactNode } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ChevronDown, Menu, Search, X } from "lucide-react";
+import {
+  Bug,
+  Building2,
+  CalendarRange,
+  ChevronDown,
+  ClipboardList,
+  Database,
+  LayoutDashboard,
+  ListChecks,
+  Mail,
+  Menu,
+  Search,
+  Settings,
+  Truck,
+  Wallet,
+  type LucideIcon,
+} from "lucide-react";
 
 import { signalerBug } from "@/components/bugs/BugReportWidget";
 import { RechercheGlobale } from "@/components/RechercheGlobale";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import * as Tiroir from "@radix-ui/react-dialog";
 import { construireSearchAdresses } from "@/lib/adresses";
 import { LABELS, ROUTES } from "@/lib/navigation";
 import { getEtatSite } from "@/lib/site.functions";
@@ -22,75 +38,115 @@ const BugReportsDashboard = lazy(() =>
 const ModeleMailEditor = lazy(() => import("@/components/preparation-psp/ModeleMailEditor"));
 
 type Panneau = "parametres" | "mails" | "signalements" | null;
-type Lien = { to: string; label: string; search?: unknown; exact?: boolean };
+type Lien = { to: string; label: string; search?: unknown; exact?: boolean; icone?: LucideIcon };
+type Groupe = { label: string; icone: LucideIcon; liens: Lien[] };
 
-const PRINCIPAUX: Lien[] = [
-  { to: ROUTES.accueil, label: LABELS.accueil, exact: true },
-  { to: ROUTES.dashboard, label: LABELS.dashboard },
-  { to: ROUTES.preparation, label: LABELS.preparation },
-  { to: ROUTES.arbitrages, label: LABELS.arbitrages },
-  { to: ROUTES.operations, label: LABELS.operations },
+const PROGRAMMATION: Groupe = {
+  label: "Programmation",
+  icone: CalendarRange,
+  liens: [
+    { to: ROUTES.preparation, label: LABELS.preparation },
+    { to: ROUTES.arbitrages, label: LABELS.arbitrages },
+  ],
+};
+const DONNEES: Groupe = {
+  label: "Imports et données",
+  icone: Database,
+  liens: [
+    { to: ROUTES.donnees, label: LABELS.donnees },
+    { to: ROUTES.importSuivi, label: LABELS.importSuivi },
+    { to: ROUTES.importPatrimoine, label: LABELS.importPatrimoine },
+    { to: ROUTES.importCmd, label: LABELS.importCmd },
+  ],
+};
+const MENU: Array<Lien | Groupe> = [
+  { to: ROUTES.accueil, label: LABELS.accueil, exact: true, icone: LayoutDashboard },
+  {
+    to: ROUTES.adresses,
+    label: LABELS.adresses,
+    search: construireSearchAdresses({}),
+    icone: Building2,
+  },
+  PROGRAMMATION,
+  { to: ROUTES.operations, label: LABELS.operations, icone: ClipboardList },
+  { to: ROUTES.dashboard, label: LABELS.dashboard, icone: Wallet },
+  { to: ROUTES.fournisseurs, label: LABELS.fournisseurs, icone: Truck },
+  DONNEES,
 ];
-const REFERENTIELS: Lien[] = [
-  { to: ROUTES.adresses, label: LABELS.adresses, search: construireSearchAdresses({}) },
-  { to: ROUTES.fournisseurs, label: LABELS.fournisseurs },
-  { to: ROUTES.donnees, label: LABELS.donnees },
-];
-const IMPORTS: Lien[] = [
-  { to: ROUTES.importSuivi, label: LABELS.importSuivi },
-  { to: ROUTES.importPatrimoine, label: LABELS.importPatrimoine },
-  { to: ROUTES.importCmd, label: LABELS.importCmd },
-];
+
+/** Page courante : « Programmation / Arbitrages » pour le fil d'Ariane. */
+const filDAriane = (chemin: string): string[] => {
+  for (const e of MENU) {
+    if ("liens" in e) {
+      const l = e.liens.find((x) => chemin.startsWith(x.to));
+      if (l) return [e.label, l.label];
+    } else if (e.exact ? chemin === e.to : chemin.startsWith(e.to)) return [e.label];
+  }
+  return [];
+};
 
 const CLASSE_LIEN =
-  "flex h-9 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground";
-const CLASSE_ACTIF = "bg-primary/10 text-primary hover:bg-primary/10 hover:text-primary";
-const CLASSE_ITEM =
-  "flex w-full cursor-pointer items-center rounded-md px-3 py-2 text-left text-sm transition-colors hover:bg-muted";
+  "flex h-9 w-full cursor-pointer items-center gap-3 rounded-md px-3 text-left text-sm text-sidebar-foreground/75 transition-colors hover:bg-white/5 hover:text-sidebar-foreground";
+const CLASSE_ACTIF =
+  "bg-white/10 font-medium text-sidebar-foreground shadow-[inset_2px_0_0_var(--sidebar-accent)]";
 
-function MenuDeroulant({
-  label,
-  align = "start",
-  children,
+function Liens({
+  liens,
+  compteur,
+  decale,
 }: {
-  label: string;
-  align?: "start" | "end";
-  children: ReactNode;
+  liens: Lien[];
+  compteur?: ReactNode;
+  decale?: boolean;
 }) {
-  const [ouvert, setOuvert] = useState(false);
   return (
-    <Popover open={ouvert} onOpenChange={setOuvert}>
-      <PopoverTrigger asChild>
-        <button type="button" className={CLASSE_LIEN}>
-          {label}
-          <ChevronDown className="size-3.5" aria-hidden />
-        </button>
-      </PopoverTrigger>
-      <PopoverContent align={align} className="w-72 p-1.5" onClick={() => setOuvert(false)}>
-        {children}
-      </PopoverContent>
-    </Popover>
+    <>
+      {liens.map((l) => (
+        <Link
+          key={l.to}
+          to={l.to as never}
+          search={(l.search ?? {}) as never}
+          className={cn(CLASSE_LIEN, decale && "pl-10")}
+          activeProps={{
+            className: cn(CLASSE_LIEN, decale && "pl-10", CLASSE_ACTIF),
+            "aria-current": "page",
+          }}
+          activeOptions={{ exact: l.exact ?? false, includeSearch: false }}
+        >
+          {l.icone ? <l.icone className="size-4 shrink-0" aria-hidden /> : null}
+          <span className="min-w-0 flex-1 truncate">{l.label}</span>
+          {l.to === ROUTES.operations ? compteur : null}
+        </Link>
+      ))}
+    </>
   );
 }
 
-const ItemsLiens = ({ liens }: { liens: Lien[] }) => (
-  <>
-    {liens.map((l) => (
-      <Link
-        key={l.to}
-        to={l.to as never}
-        search={(l.search ?? {}) as never}
-        className={CLASSE_ITEM}
-        activeProps={{ className: cn(CLASSE_ITEM, "bg-primary/10 font-medium text-primary") }}
-        activeOptions={{ exact: l.exact ?? false, includeSearch: false }}
+function GroupeMenu({ groupe, chemin }: { groupe: Groupe; chemin: string }) {
+  const actif = groupe.liens.some((l) => chemin.startsWith(l.to));
+  const [ouvert, setOuvert] = useState(false);
+  const deplie = ouvert || actif;
+  return (
+    <div>
+      <button
+        type="button"
+        className={CLASSE_LIEN}
+        aria-expanded={deplie}
+        onClick={() => setOuvert(!deplie)}
       >
-        {l.label}
-      </Link>
-    ))}
-  </>
-);
+        <groupe.icone className="size-4 shrink-0" aria-hidden />
+        <span className="min-w-0 flex-1 truncate">{groupe.label}</span>
+        <ChevronDown
+          className={cn("size-3.5 transition-transform", deplie && "rotate-180")}
+          aria-hidden
+        />
+      </button>
+      {deplie ? <Liens liens={groupe.liens} decale /> : null}
+    </div>
+  );
+}
 
-/** Barre de navigation globale : cinq écrans de travail, référentiels, administration. */
+/** Menu latéral permanent et barre supérieure (fil d'Ariane, recherche). */
 export default function AppNavigation() {
   const [panneau, setPanneau] = useState<Panneau>(null);
   const [recherche, setRecherche] = useState(false);
@@ -105,121 +161,119 @@ export default function AppNavigation() {
   const dateImport = etat?.dernierImport ? new Date(etat.dernierImport) : null;
   const anciennete = dateImport ? (Date.now() - dateImport.getTime()) / 86_400_000 : 0;
 
-  const actionsAdmin = (
-    <>
-      <div className="my-1 border-t" />
-      <button type="button" className={CLASSE_ITEM} onClick={() => setPanneau("parametres")}>
-        Paramètres
-      </button>
-      <button type="button" className={CLASSE_ITEM} onClick={() => setPanneau("mails")}>
-        Modèles de mail
-      </button>
-      <div className="my-1 border-t" />
-      <button type="button" className={CLASSE_ITEM} onClick={signalerBug}>
-        Signaler un problème sur cette page
-      </button>
-      <button type="button" className={CLASSE_ITEM} onClick={() => setPanneau("signalements")}>
-        Voir les signalements
-      </button>
-    </>
-  );
+  const chemin = useRouterState({ select: (r) => r.location.pathname });
+  const fil = filDAriane(chemin);
 
   const compteur = etat?.aRapprocher ? (
     <span
-      className="tabnum rounded-full bg-warning/20 px-1.5 text-xs font-medium text-warning-text"
+      className="tabnum rounded-full bg-warning px-1.5 text-xs font-medium text-warning-foreground"
       title={`${etat.aRapprocher} commandes ${etat.exercice} à rapprocher d'une opération`}
     >
       {etat.aRapprocher}
     </span>
   ) : null;
 
+  const menu = (
+    <div className="flex h-full flex-col gap-1 overflow-y-auto p-3">
+      <Link to="/" className="mb-3 px-3 py-1 text-base font-semibold text-sidebar-foreground">
+        Patrimoine <span className="text-sidebar-accent">S11</span>
+      </Link>
+      {MENU.map((e) =>
+        "liens" in e ? (
+          <GroupeMenu key={e.label} groupe={e} chemin={chemin} />
+        ) : (
+          <Liens key={e.to} liens={[e]} compteur={compteur} />
+        ),
+      )}
+      <div className="mt-auto border-t border-white/10 pt-2">
+        <button type="button" className={CLASSE_LIEN} onClick={() => setPanneau("parametres")}>
+          <Settings className="size-4" aria-hidden /> Paramètres
+        </button>
+        <button type="button" className={CLASSE_LIEN} onClick={() => setPanneau("mails")}>
+          <Mail className="size-4" aria-hidden /> Modèles de mail
+        </button>
+        <button type="button" className={CLASSE_LIEN} onClick={signalerBug}>
+          <Bug className="size-4" aria-hidden /> Signaler un problème
+        </button>
+        <button type="button" className={CLASSE_LIEN} onClick={() => setPanneau("signalements")}>
+          <ListChecks className="size-4" aria-hidden /> Signalements
+        </button>
+      </div>
+    </div>
+  );
+
   return (
-    <nav aria-label="Navigation principale" className="sticky top-0 z-40 border-b bg-card">
+    <>
       <a
         href="#contenu"
         className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded-md focus:bg-primary focus:px-3 focus:py-2 focus:text-sm focus:text-primary-foreground"
       >
         Aller au contenu
       </a>
-      <div className="mx-auto flex h-14 max-w-[1900px] items-center gap-1 px-4 sm:px-6">
-        <Link to="/" className="mr-3 shrink-0 text-sm font-semibold">
-          Patrimoine <span className="text-primary">S11</span>
-        </Link>
-
-        <div className="hidden items-center gap-0.5 lg:flex">
-          {PRINCIPAUX.map((l) => (
-            <Link
-              key={l.to}
-              to={l.to as never}
-              className={CLASSE_LIEN}
-              activeOptions={{ exact: l.exact ?? false, includeSearch: false }}
-              activeProps={{ className: cn(CLASSE_LIEN, CLASSE_ACTIF), "aria-current": "page" }}
-            >
-              {l.label}
-              {l.to === ROUTES.operations ? compteur : null}
-            </Link>
-          ))}
-          <MenuDeroulant label="Référentiels">
-            <ItemsLiens liens={REFERENTIELS} />
-          </MenuDeroulant>
-        </div>
-
-        <div className="ml-auto flex items-center gap-1">
-          {dateImport ? (
-            <Link
-              to={ROUTES.importSuivi}
-              className={cn(
-                "hidden shrink-0 rounded-md px-2 py-1 text-xs hover:bg-muted xl:block",
-                anciennete > 31 ? "text-warning-text" : "text-muted-foreground",
-              )}
-              title="Date du dernier import du suivi annuel. Cliquez pour importer un fichier plus récent."
-            >
-              Données du {dateImport.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}
-            </Link>
-          ) : null}
-          <button
-            type="button"
-            onClick={() => setRecherche(true)}
-            className="flex h-9 cursor-pointer items-center gap-2 rounded-md border bg-background px-3 text-sm text-muted-foreground transition-colors hover:text-foreground"
+      <nav
+        aria-label="Navigation principale"
+        className="fixed inset-y-0 left-0 z-40 hidden w-60 bg-sidebar lg:block"
+      >
+        {menu}
+      </nav>
+      <Tiroir.Root open={menuMobile} onOpenChange={setMenuMobile}>
+        <Tiroir.Portal>
+          <Tiroir.Overlay className="fixed inset-0 z-40 bg-black/50 lg:hidden" />
+          <Tiroir.Content
+            className="fixed inset-y-0 left-0 z-50 w-64 max-w-[85vw] bg-sidebar lg:hidden"
+            onClick={(e) => {
+              if ((e.target as HTMLElement).closest("a")) setMenuMobile(false);
+            }}
           >
-            <Search className="size-4" aria-hidden />
-            <span className="hidden sm:inline">Rechercher</span>
-            <kbd className="hidden rounded border bg-card px-1 font-sans text-xs xl:inline">
-              Ctrl K
-            </kbd>
-            <span className="sr-only sm:hidden">Rechercher</span>
-          </button>
-          <div className="hidden lg:block">
-            <MenuDeroulant label="Admin" align="end">
-              <ItemsLiens liens={IMPORTS} />
-              {actionsAdmin}
-            </MenuDeroulant>
-          </div>
-          <button
-            type="button"
-            className={cn(CLASSE_LIEN, "lg:hidden")}
-            aria-expanded={menuMobile}
-            onClick={() => setMenuMobile((o) => !o)}
-          >
-            {menuMobile ? <X className="size-5" /> : <Menu className="size-5" />}
-            <span className="sr-only">Menu</span>
-          </button>
-        </div>
-      </div>
+            <Tiroir.Title className="sr-only">Menu</Tiroir.Title>
+            <Tiroir.Description className="sr-only">Navigation principale</Tiroir.Description>
+            {menu}
+          </Tiroir.Content>
+        </Tiroir.Portal>
+      </Tiroir.Root>
 
-      {menuMobile ? (
-        <div
-          className="absolute inset-x-0 top-14 max-h-[calc(100dvh-3.5rem)] overflow-y-auto border-b bg-card p-3 lg:hidden"
-          onClick={() => setMenuMobile(false)}
+      <div className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-card px-4 sm:px-6 lg:ml-60">
+        <button
+          type="button"
+          className="cursor-pointer rounded-md p-2 hover:bg-muted lg:hidden"
+          onClick={() => setMenuMobile(true)}
         >
-          <ItemsLiens liens={PRINCIPAUX} />
-          <p className="px-3 pb-1 pt-3 text-xs text-muted-foreground">Référentiels</p>
-          <ItemsLiens liens={REFERENTIELS} />
-          <p className="px-3 pb-1 pt-3 text-xs text-muted-foreground">Admin</p>
-          <ItemsLiens liens={IMPORTS} />
-          {actionsAdmin}
-        </div>
-      ) : null}
+          <Menu className="size-5" />
+          <span className="sr-only">Menu</span>
+        </button>
+        <p className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
+          {fil.map((f, i) => (
+            <span key={f} className={cn(i === fil.length - 1 && "font-medium text-foreground")}>
+              {i ? " / " : ""}
+              {f}
+            </span>
+          ))}
+        </p>
+        {dateImport ? (
+          <Link
+            to={ROUTES.importSuivi}
+            className={cn(
+              "hidden shrink-0 rounded-md px-2 py-1 text-xs hover:bg-muted md:block",
+              anciennete > 31 ? "text-warning-text" : "text-muted-foreground",
+            )}
+            title="Date du dernier import du suivi annuel. Cliquez pour importer un fichier plus récent."
+          >
+            Données du {dateImport.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}
+          </Link>
+        ) : null}
+        <button
+          type="button"
+          onClick={() => setRecherche(true)}
+          className="flex h-9 cursor-pointer items-center gap-2 rounded-md border bg-background px-3 text-sm text-muted-foreground transition-colors hover:text-foreground sm:w-64"
+        >
+          <Search className="size-4" aria-hidden />
+          <span className="hidden flex-1 text-left sm:inline">Rechercher</span>
+          <kbd className="hidden rounded border bg-card px-1 font-sans text-xs sm:inline">
+            Ctrl K
+          </kbd>
+          <span className="sr-only sm:hidden">Rechercher</span>
+        </button>
+      </div>
 
       <RechercheGlobale ouvert={recherche} surOuvert={setRecherche} />
       <Suspense fallback={null}>
@@ -231,6 +285,6 @@ export default function AppNavigation() {
           <BugReportsDashboard open onOpenChange={(o) => !o && setPanneau(null)} />
         ) : null}
       </Suspense>
-    </nav>
+    </>
   );
 }

@@ -32,8 +32,6 @@ import {
   RefreshCw,
   ChevronDown,
   Download,
-  List,
-  Map as MapIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 import PageHeader, { LARGEUR_PAGE } from "@/components/PageHeader";
@@ -128,7 +126,7 @@ export const Route = createFileRoute("/dashboard-travaux")({
 type Commande = CommandeTravauxEnrichie;
 
 const SECTEURS = ["GT", "GE", "CP"] as const;
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 10;
 // Valeurs vides stables : évitent de recalculer tout l'écran pendant le chargement.
 const VIDE: Pick<
   TravauxDashboardData,
@@ -460,8 +458,6 @@ function DashboardTravauxPage() {
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [detail, setDetail] = useState<DetailOuvert | null>(null);
-  const [carteOuverte, setCarteOuverte] = useState(false);
-  const [commandesOuvertes, setCommandesOuvertes] = useState(false);
 
   // États Filtres En-tête Tableau
   const [tableFilters, setTableFilters] = useState<
@@ -814,67 +810,51 @@ function DashboardTravauxPage() {
     ],
   );
 
-  const filtered = useMemo(() => {
-    let result = visibleCommandes.filter(filtreJournalBase);
-
-    Object.entries(tableFilters).forEach(([key, filter]) => {
-      if (filter?.min !== undefined)
-        result = result.filter(
-          (r) => (Number((r as unknown as Record<string, unknown>)[key]) || 0) >= (filter.min ?? 0),
-        );
-      if (filter?.max !== undefined)
-        result = result.filter(
-          (r) => (Number((r as unknown as Record<string, unknown>)[key]) || 0) <= (filter.max ?? 0),
-        );
-      if (filter?.selected && filter.selected.length > 0)
-        result = result.filter((r) =>
-          filter.selected!.includes(String((r as unknown as Record<string, unknown>)[key])),
-        );
-      if (filter?.search !== undefined && filter.search !== "")
-        result = result.filter((r) =>
-          text((r as unknown as Record<string, unknown>)[key])
-            .toLowerCase()
-            .includes(filter.search!.toLowerCase()),
-        );
-    });
-
-    if (sortConfig) {
-      result.sort((a, b) => {
-        if (sortConfig.key === "city") {
-          const va = villeDeCommande(a, tranchesDetails, villesGeo ?? []) ?? "";
-          const vb = villeDeCommande(b, tranchesDetails, villesGeo ?? []) ?? "";
-          return sortConfig.direction === "asc" ? va.localeCompare(vb) : vb.localeCompare(va);
-        }
-        const va = (a as unknown as Record<string, unknown>)[sortConfig.key];
-        const vb = (b as unknown as Record<string, unknown>)[sortConfig.key];
-        if (typeof va === "number" && typeof vb === "number")
-          return sortConfig.direction === "asc" ? va - vb : vb - va;
-        return sortConfig.direction === "asc"
-          ? text(va).localeCompare(text(vb))
-          : text(vb).localeCompare(text(va));
-      });
-    }
-    return result;
-  }, [visibleCommandes, filtreJournalBase, tableFilters, sortConfig, tranchesDetails, villesGeo]);
-
-  // Lignes sans commande de la période, soumises aux mêmes filtres que les commandes : les
-  // chiffres, les tuiles et la liste portent toujours sur les mêmes lignes.
-  const suiviAnnee = useMemo(
-    () => lignesSansCommande.filter((l) => l.annee_exercice != null && filtreJournalBase(l)),
-    [lignesSansCommande, filtreJournalBase],
+  /** Filtres communs aux commandes et aux lignes sans commande : montant engagé et anomalies.
+   * Les chiffres, les tuiles, la carte et la liste portent toujours sur les mêmes lignes. */
+  const filtreComplement = useCallback(
+    (row: CommandeTravauxEnrichie): boolean => {
+      const engage = Number(row.engage) || 0;
+      const { min, max } = tableFilters["engage"] ?? {};
+      if (min !== undefined && engage < min) return false;
+      if (max !== undefined && engage > max) return false;
+      return !actFilter || getAlertesCommande(row).length > 0 || historyMap.has(row.id);
+    },
+    [tableFilters, actFilter, historyMap],
   );
 
-  // Journal : filtre « ACT. » (anomalies de données OU conflit/doublon) — en surcouche des
-  // filtres existants (année, état, secteur, ville, archivage…). Les statistiques globales
-  // (KPI, donut, carte) restent sur `filtered`, seules les lignes du journal sont filtrées.
+  const filtered = useMemo(
+    () => visibleCommandes.filter((r) => filtreJournalBase(r) && filtreComplement(r)),
+    [visibleCommandes, filtreJournalBase, filtreComplement],
+  );
+
+  const suiviAnnee = useMemo(
+    () =>
+      lignesSansCommande.filter(
+        (l) => l.annee_exercice != null && filtreJournalBase(l) && filtreComplement(l),
+      ),
+    [lignesSansCommande, filtreJournalBase, filtreComplement],
+  );
+
   const filteredJournal = useMemo(() => {
-    const base = actFilter
-      ? filtered.filter((row) => getAlertesCommande(row).length > 0 || historyMap.has(row.id))
-      : filtered;
-    // V8.12/V8.16 — lignes annuelles SANS commande ajoutées au tableau. V8.16x :
-    // elles sont soumises aux MÊMES filtres d'en-tête que les commandes.
-    return actFilter ? base : [...base, ...suiviAnnee];
-  }, [filtered, actFilter, historyMap, suiviAnnee]);
+    const result = [...filtered, ...suiviAnnee];
+    if (!sortConfig) return result;
+    const { key, direction } = sortConfig;
+    const sens = direction === "asc" ? 1 : -1;
+    const valeur = (r: CommandeTravauxEnrichie): unknown =>
+      key === "city"
+        ? (villeDeCommande(r, tranchesDetails, villesGeo ?? []) ?? "")
+        : (r as unknown as Record<string, unknown>)[key];
+    return result.sort((a, b) => {
+      const va = valeur(a);
+      const vb = valeur(b);
+      if (typeof va === "number" && typeof vb === "number") return (va - vb) * sens;
+      return text(va).localeCompare(text(vb)) * sens;
+    });
+  }, [filtered, suiviAnnee, sortConfig, tranchesDetails, villesGeo]);
+
+  // Un changement de filtre ramène la liste à sa première page.
+  useEffect(() => setPage(1), [filtreJournalBase, filtreComplement]);
 
   // V8.16 — alerte lignes budgétaires incohérentes (même LB, budgets différents) sur
   // l'EXERCICE (commandes de l'année + lignes suivi de l'année ; indépendant des filtres
@@ -1175,18 +1155,23 @@ function DashboardTravauxPage() {
                 Réinitialiser
               </Button>
             ) : null}
+            <div className="relative min-w-52 max-w-md flex-1">
+              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Commande, adresse, travaux, entreprise…"
+                aria-label="Filtrer le budget"
+                className="h-9 bg-card pl-9"
+              />
+            </div>
+            <Bascule actif={actFilter} onClick={() => setActFilter((v) => !v)}>
+              Anomalies seulement
+            </Bascule>
             <Button
               variant="outline"
               size="sm"
               className="ml-auto h-9"
-              onClick={() => setCommandesOuvertes(true)}
-            >
-              <List className="size-4" /> Toutes les lignes ({filteredJournal.length})
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-9"
               disabled={lignesBudget.length === 0}
               title="Facturé, reste à facturer, et totaux par entreprise, corps d'état, nature et tranche"
               onClick={() => void exporter()}
@@ -1289,33 +1274,46 @@ function DashboardTravauxPage() {
               />
             </div>
 
-            <section className="rounded-xl border bg-card p-4">
-              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-                <h2 className="text-sm font-semibold">Nature du budget</h2>
-                <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                  <Legende couleur="var(--success)">Facturé</Legende>
-                  <Legende couleur="var(--primary)">Engagé non facturé</Legende>
-                  <Legende couleur="var(--border)">Reste du budget</Legende>
+            <div className="grid gap-3 xl:grid-cols-[3fr_2fr]">
+              <section
+                aria-label="Montant engagé par ville"
+                className="flex flex-col overflow-hidden rounded-xl border bg-card"
+              >
+                <h2 className="border-b px-4 py-3 text-sm font-semibold">
+                  Montant engagé par ville
+                </h2>
+                {/* isolate : les calques de Leaflet restent sous la barre et le menu. */}
+                <div className="relative isolate min-h-80 flex-1">
+                  <div className="absolute inset-0">
+                    <ClientOnlyMap dataVilles={dataVilles} missing={villesNonLocalisees} />
+                  </div>
+                </div>
+              </section>
+              <section className="rounded-xl border bg-card p-4">
+                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+                  <h2 className="text-sm font-semibold">Nature du budget</h2>
+                  <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                    <Legende couleur="var(--success)">Facturé</Legende>
+                    <Legende couleur="var(--primary)">Engagé non facturé</Legende>
+                    <Legende couleur="var(--border)">Reste du budget</Legende>
+                  </ul>
+                </div>
+                <ul className="mt-2 space-y-1">
+                  {statsAnm.cat.map((c) => (
+                    <li key={c.code}>
+                      <LigneCategorie
+                        cat={c}
+                        surClic={() => setDetail({ axe: "nature", groupe: c.code })}
+                      />
+                    </li>
+                  ))}
                 </ul>
-              </div>
-              <ul className="mt-2 grid gap-x-6 gap-y-1 lg:grid-cols-3">
-                {statsAnm.cat.map((c) => (
-                  <li key={c.code}>
-                    <LigneCategorie
-                      cat={c}
-                      surClic={() => setDetail({ axe: "nature", groupe: c.code })}
-                    />
-                  </li>
-                ))}
-              </ul>
-            </section>
+              </section>
+            </div>
 
             <section aria-label="Répartition">
               <div className="mb-2 flex items-center justify-between gap-2">
                 <h2 className="text-sm font-semibold">Répartition</h2>
-                <Button variant="ghost" size="sm" onClick={() => setCarteOuverte(true)}>
-                  <MapIcon className="size-4" /> Voir la carte
-                </Button>
               </div>
               <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                 {AXES.filter((a) => a.cle !== "nature").map((a) => (
@@ -1329,244 +1327,220 @@ function DashboardTravauxPage() {
               </div>
             </section>
 
-            <Dialog
-              open={commandesOuvertes}
-              onOpenChange={(o) => {
-                setCommandesOuvertes(o);
-                // La recherche ne vaut que pour cette liste, pas pour les chiffres de la page.
-                setSearch("");
-                setActFilter(false);
-                setPage(1);
-              }}
+            <section
+              aria-label="Commandes et lignes programmées"
+              className="overflow-hidden rounded-xl border bg-card"
             >
-              <DialogContent className="flex max-h-[92dvh] w-[min(97vw,1320px)] max-w-none flex-col">
-                <DialogHeader>
-                  <DialogTitle>Commandes et lignes programmées, {periode}</DialogTitle>
-                  <DialogDescription>
-                    {filteredJournal.length} lignes. Choisissez un numéro pour ouvrir la commande.
-                  </DialogDescription>
-                </DialogHeader>
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="relative min-w-52 flex-1">
-                    <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                    <Input
-                      value={search}
-                      onChange={(e) => {
-                        setSearch(e.target.value);
-                        setPage(1);
-                      }}
-                      placeholder="Filtrer : commande, adresse, travaux, entreprise…"
-                      aria-label="Filtrer les commandes"
-                      className="pl-9"
-                    />
-                  </div>
-                  <Bascule actif={actFilter} onClick={() => setActFilter((v) => !v)}>
-                    Anomalies seulement
-                  </Bascule>
-                </div>
-                {filteredJournal.length === 0 ? (
-                  <EtatVide
-                    className="m-4"
-                    titre={actFilter ? "Aucune anomalie" : "Aucune commande avec ces filtres"}
-                    texte={
-                      actFilter
-                        ? "Toutes les commandes affichées sont cohérentes."
-                        : "Élargissez la période ou retirez un filtre."
-                    }
-                    action={
-                      <Button variant="outline" size="sm" onClick={reset}>
-                        Réinitialiser les filtres
-                      </Button>
-                    }
-                  />
-                ) : (
-                  <div className="min-h-0 flex-1 overflow-auto rounded-lg border">
-                    <table className="w-full min-w-[1000px] text-left text-sm">
-                      <thead className="sticky top-0 z-10 border-b bg-muted text-xs text-muted-foreground">
-                        <tr className="[&>th]:px-3 [&>th]:py-2 [&>th]:font-medium">
-                          <EnteteTri cle="numero_commande" tri={sortConfig} surTri={toggleSort}>
-                            Commande
-                          </EnteteTri>
-                          <EnteteTri cle="tranche_code" tri={sortConfig} surTri={toggleSort}>
-                            Tranche
-                          </EnteteTri>
-                          <EnteteTri cle="city" tri={sortConfig} surTri={toggleSort}>
-                            Adresse
-                          </EnteteTri>
-                          <EnteteTri cle="descriptif" tri={sortConfig} surTri={toggleSort}>
-                            Travaux
-                          </EnteteTri>
-                          <th>Catégorie</th>
-                          <EnteteTri cle="fournisseur" tri={sortConfig} surTri={toggleSort}>
-                            Entreprise
-                          </EnteteTri>
-                          <EnteteTri cle="engage" tri={sortConfig} surTri={toggleSort} droite>
-                            Engagé
-                          </EnteteTri>
-                          <EnteteTri cle="paye" tri={sortConfig} surTri={toggleSort} droite>
-                            Payé
-                          </EnteteTri>
-                          <th>État</th>
-                          <th>
-                            <span className="sr-only">Anomalies</span>
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y">
-                        {filteredJournal
-                          .slice((pageAffichee - 1) * PAGE_SIZE, pageAffichee * PAGE_SIZE)
-                          .map((row) => {
-                            const modif = historyMap.get(row.id);
-                            const alertes = getAlertesCommande(row);
-                            const etiquette = etiquettesParTranche[row.tranche_code ?? ""];
-                            return (
-                              <tr
-                                key={row.id}
-                                className="align-top hover:bg-accent/50 [&>td]:px-3 [&>td]:py-2"
-                              >
-                                <td className="tabnum whitespace-nowrap">
-                                  {row.sans_commande ? (
-                                    <span className="text-muted-foreground">Sans commande</span>
-                                  ) : (
+              <header className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
+                <h2 className="text-sm font-semibold">
+                  Commandes et lignes programmées, {periode}
+                </h2>
+                <span className="tabnum text-xs text-muted-foreground">
+                  {filteredJournal.length} lignes
+                </span>
+              </header>
+              {filteredJournal.length === 0 ? (
+                <EtatVide
+                  className="m-4"
+                  titre={actFilter ? "Aucune anomalie" : "Aucune commande avec ces filtres"}
+                  texte={
+                    actFilter
+                      ? "Toutes les commandes affichées sont cohérentes."
+                      : "Élargissez la période ou retirez un filtre."
+                  }
+                  action={
+                    <Button variant="outline" size="sm" onClick={reset}>
+                      Réinitialiser les filtres
+                    </Button>
+                  }
+                />
+              ) : (
+                <div className="relative overflow-x-auto">
+                  <table className="w-full min-w-[1000px] text-left text-sm">
+                    <thead className="border-b bg-muted text-xs text-muted-foreground">
+                      <tr className="[&>th]:px-3 [&>th]:py-2 [&>th]:font-medium">
+                        <EnteteTri cle="numero_commande" tri={sortConfig} surTri={toggleSort}>
+                          Commande
+                        </EnteteTri>
+                        <EnteteTri cle="tranche_code" tri={sortConfig} surTri={toggleSort}>
+                          Tranche
+                        </EnteteTri>
+                        <EnteteTri cle="city" tri={sortConfig} surTri={toggleSort}>
+                          Adresse
+                        </EnteteTri>
+                        <EnteteTri cle="descriptif" tri={sortConfig} surTri={toggleSort}>
+                          Travaux
+                        </EnteteTri>
+                        <th>Catégorie</th>
+                        <EnteteTri cle="fournisseur" tri={sortConfig} surTri={toggleSort}>
+                          Entreprise
+                        </EnteteTri>
+                        <EnteteTri cle="engage" tri={sortConfig} surTri={toggleSort} droite>
+                          Engagé
+                        </EnteteTri>
+                        <EnteteTri cle="paye" tri={sortConfig} surTri={toggleSort} droite>
+                          Payé
+                        </EnteteTri>
+                        <th>État</th>
+                        <th>
+                          <span className="sr-only">Anomalies</span>
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y">
+                      {filteredJournal
+                        .slice((pageAffichee - 1) * PAGE_SIZE, pageAffichee * PAGE_SIZE)
+                        .map((row) => {
+                          const modif = historyMap.get(row.id);
+                          const alertes = getAlertesCommande(row);
+                          const etiquette = etiquettesParTranche[row.tranche_code ?? ""];
+                          return (
+                            <tr
+                              key={row.id}
+                              className="align-top hover:bg-accent/50 [&>td]:px-3 [&>td]:py-2"
+                            >
+                              <td className="tabnum whitespace-nowrap">
+                                {row.sans_commande ? (
+                                  <span className="text-muted-foreground">Sans commande</span>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setSelectedDetail(row as CommandeTravauxEnrichie);
+                                      // Fiche pilotée par l'URL : le retour navigateur la ferme.
+                                      if (row.numero_commande)
+                                        navigate({
+                                          search: (prev) => ({
+                                            ...prev,
+                                            commande: row.numero_commande,
+                                          }),
+                                        });
+                                    }}
+                                    className="cursor-pointer font-medium text-primary hover:underline"
+                                  >
+                                    {row.numero_commande}
+                                  </button>
+                                )}
+                                <span className="block text-xs text-muted-foreground">
+                                  {yearOf(row)}
+                                </span>
+                              </td>
+                              <td>
+                                <Link
+                                  to="/adresses"
+                                  search={construireSearchAdresses({ tranche: row.tranche_code })}
+                                  className="tabnum font-medium hover:underline"
+                                >
+                                  {row.tranche_code || "—"}
+                                </Link>
+                                {etiquette ? (
+                                  <span className="mt-0.5 block">
+                                    <EtiquetteTranche etiquette={etiquette} />
+                                  </span>
+                                ) : null}
+                              </td>
+                              <td>
+                                {adresseRuesParTranche[row.tranche_code ?? ""] ||
+                                  row.adresse ||
+                                  "—"}
+                                <span className="block text-xs text-muted-foreground">
+                                  {villeDeCommande(row, tranchesDetails, villesGeo ?? []) ?? ""}
+                                </span>
+                              </td>
+                              <td className="max-w-80">
+                                <span className="line-clamp-2">{row.descriptif || "—"}</span>
+                              </td>
+                              <td>
+                                <CategorieBadge code={secteurDe(row)} />
+                                {!cleBudget(row) ? (
+                                  <span className="mt-0.5 block text-xs text-muted-foreground">
+                                    Hors programme
+                                  </span>
+                                ) : null}
+                              </td>
+                              <td className="max-w-48 truncate">
+                                {row.fournisseur || row.numero_fournisseur || "—"}
+                              </td>
+                              <td className="tabnum whitespace-nowrap text-right font-medium">
+                                {money0(row.engage)}
+                              </td>
+                              <td className="tabnum whitespace-nowrap text-right text-muted-foreground">
+                                {money0(row.paye)}
+                              </td>
+                              <td className="whitespace-nowrap">
+                                {row.etat_travaux || row.etat_commande || "—"}
+                              </td>
+                              <td>
+                                <div className="flex justify-end gap-1">
+                                  {alertes.length > 0 ? (
+                                    <Popover>
+                                      <PopoverTrigger asChild>
+                                        <button
+                                          type="button"
+                                          className="cursor-pointer text-destructive"
+                                          aria-label="Voir les anomalies de cette commande"
+                                        >
+                                          <AlertCircle className="size-4" />
+                                        </button>
+                                      </PopoverTrigger>
+                                      <PopoverContent className="w-80 p-3 text-sm" align="end">
+                                        <p className="font-semibold">À vérifier</p>
+                                        <ul className="mt-1 list-disc space-y-1 pl-4">
+                                          {alertes.map((alerte) => (
+                                            <li key={alerte}>{alerte}</li>
+                                          ))}
+                                        </ul>
+                                      </PopoverContent>
+                                    </Popover>
+                                  ) : null}
+                                  {modif ? (
                                     <button
                                       type="button"
                                       onClick={() => {
-                                        setSelectedDetail(row as CommandeTravauxEnrichie);
-                                        // Fiche pilotée par l'URL : le retour navigateur la ferme.
-                                        if (row.numero_commande)
-                                          navigate({
-                                            search: (prev) => ({
-                                              ...prev,
-                                              commande: row.numero_commande,
-                                            }),
-                                          });
+                                        setSelectedModif(modif);
+                                        setVersionChoice("B");
                                       }}
-                                      className="cursor-pointer font-medium text-primary hover:underline"
+                                      className="cursor-pointer text-warning-text"
+                                      aria-label="Deux versions de cette commande : choisir"
                                     >
-                                      {row.numero_commande}
+                                      <AlertTriangle className="size-4" />
                                     </button>
-                                  )}
-                                  <span className="block text-xs text-muted-foreground">
-                                    {yearOf(row)}
-                                  </span>
-                                </td>
-                                <td>
-                                  <Link
-                                    to="/adresses"
-                                    search={construireSearchAdresses({ tranche: row.tranche_code })}
-                                    className="tabnum font-medium hover:underline"
-                                  >
-                                    {row.tranche_code || "—"}
-                                  </Link>
-                                  {etiquette ? (
-                                    <span className="mt-0.5 block">
-                                      <EtiquetteTranche etiquette={etiquette} />
-                                    </span>
                                   ) : null}
-                                </td>
-                                <td>
-                                  {adresseRuesParTranche[row.tranche_code ?? ""] ||
-                                    row.adresse ||
-                                    "—"}
-                                  <span className="block text-xs text-muted-foreground">
-                                    {villeDeCommande(row, tranchesDetails, villesGeo ?? []) ?? ""}
-                                  </span>
-                                </td>
-                                <td className="max-w-80">
-                                  <span className="line-clamp-2">{row.descriptif || "—"}</span>
-                                </td>
-                                <td>
-                                  <CategorieBadge code={secteurDe(row)} />
-                                  {!cleBudget(row) ? (
-                                    <span className="mt-0.5 block text-xs text-muted-foreground">
-                                      Hors programme
-                                    </span>
-                                  ) : null}
-                                </td>
-                                <td className="max-w-48 truncate">
-                                  {row.fournisseur || row.numero_fournisseur || "—"}
-                                </td>
-                                <td className="tabnum whitespace-nowrap text-right font-medium">
-                                  {money0(row.engage)}
-                                </td>
-                                <td className="tabnum whitespace-nowrap text-right text-muted-foreground">
-                                  {money0(row.paye)}
-                                </td>
-                                <td className="whitespace-nowrap">
-                                  {row.etat_travaux || row.etat_commande || "—"}
-                                </td>
-                                <td>
-                                  <div className="flex justify-end gap-1">
-                                    {alertes.length > 0 ? (
-                                      <Popover>
-                                        <PopoverTrigger asChild>
-                                          <button
-                                            type="button"
-                                            className="cursor-pointer text-destructive"
-                                            aria-label="Voir les anomalies de cette commande"
-                                          >
-                                            <AlertCircle className="size-4" />
-                                          </button>
-                                        </PopoverTrigger>
-                                        <PopoverContent className="w-80 p-3 text-sm" align="end">
-                                          <p className="font-semibold">À vérifier</p>
-                                          <ul className="mt-1 list-disc space-y-1 pl-4">
-                                            {alertes.map((alerte) => (
-                                              <li key={alerte}>{alerte}</li>
-                                            ))}
-                                          </ul>
-                                        </PopoverContent>
-                                      </Popover>
-                                    ) : null}
-                                    {modif ? (
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          setSelectedModif(modif);
-                                          setVersionChoice("B");
-                                        }}
-                                        className="cursor-pointer text-warning-text"
-                                        aria-label="Deux versions de cette commande : choisir"
-                                      >
-                                        <AlertTriangle className="size-4" />
-                                      </button>
-                                    ) : null}
-                                  </div>
-                                </td>
-                              </tr>
-                            );
-                          })}
-                      </tbody>
-                    </table>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              {nbPages > 1 ? (
+                <div className="flex items-center justify-between gap-2 border-t px-4 py-2">
+                  <span className="tabnum text-xs text-muted-foreground">
+                    Page {pageAffichee} sur {nbPages}
+                  </span>
+                  <div className="flex gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={pageAffichee === 1}
+                      onClick={() => setPage(pageAffichee - 1)}
+                    >
+                      Précédent
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={pageAffichee >= nbPages}
+                      onClick={() => setPage(pageAffichee + 1)}
+                    >
+                      Suivant
+                    </Button>
                   </div>
-                )}
-                {nbPages > 1 ? (
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="tabnum text-xs text-muted-foreground">
-                      Page {pageAffichee} sur {nbPages}
-                    </span>
-                    <div className="flex gap-2">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={pageAffichee === 1}
-                        onClick={() => setPage(pageAffichee - 1)}
-                      >
-                        Précédent
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={pageAffichee >= nbPages}
-                        onClick={() => setPage(pageAffichee + 1)}
-                      >
-                        Suivant
-                      </Button>
-                    </div>
-                  </div>
-                ) : null}
-              </DialogContent>
-            </Dialog>
+                </div>
+              ) : null}
+            </section>
           </>
         )}
       </main>
@@ -1580,19 +1554,6 @@ function DashboardTravauxPage() {
           void navigate({ search: (prev) => ({ ...prev, commande: numero }) })
         }
       />
-      <Dialog open={carteOuverte} onOpenChange={setCarteOuverte}>
-        <DialogContent className="w-[min(96vw,1080px)] max-w-none">
-          <DialogHeader>
-            <DialogTitle>Montant engagé par ville</DialogTitle>
-            <DialogDescription>{periode}</DialogDescription>
-          </DialogHeader>
-          <div className="relative h-[65dvh] overflow-hidden rounded-lg border">
-            <div className="absolute inset-0">
-              <ClientOnlyMap dataVilles={dataVilles} missing={villesNonLocalisees} />
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
 
       <CommandeFicheDialog
         open={!!selectedDetail}

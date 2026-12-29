@@ -1,7 +1,8 @@
+import ZoneImport from "@/components/imports/ZoneImport";
 import { createFileRoute } from "@tanstack/react-router";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { FileSpreadsheet, Upload } from "lucide-react";
+import { FileSpreadsheet } from "lucide-react";
 
 import PageHeader from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -38,7 +39,6 @@ type Report = {
 };
 
 function ImportPage() {
-  const inputRef = useRef<HTMLInputElement>(null);
   const runBatch = useServerFn(importIsisBatch);
   const runFinalize = useServerFn(finalizeIsisImport);
 
@@ -99,23 +99,12 @@ function ImportPage() {
         subtitle="Déposez l'export ISIS complet. Les lots connus sont mis à jour, les nouveaux sont ajoutés. Ceux qui ont disparu sont marqués « sortis », leur historique est gardé."
       />
       <main className="mx-auto w-full max-w-3xl space-y-6 px-4 py-6 sm:px-6">
-        <div className="rounded-xl border border-dashed bg-card p-8 text-center">
-          <FileSpreadsheet className="mx-auto size-8 text-muted-foreground" />
-          <p className="mt-3 text-sm text-muted-foreground">Fichier .xlsx exporté depuis ISIS</p>
-          <input
-            ref={inputRef}
-            type="file"
-            accept=".xlsx,.xls"
-            className="hidden"
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) void handleFile(f);
-            }}
-          />
-          <Button className="mt-4" disabled={busy} onClick={() => inputRef.current?.click()}>
-            <Upload className="size-4" /> Choisir le fichier
-          </Button>
-        </div>
+        <ZoneImport
+          aide="Fichier .xlsx exporté depuis ISIS"
+          etapes={["Choisir l'export ISIS", "Lecture et mise à jour des lots", "Lire le rapport"]}
+          occupe={busy}
+          surFichier={(f) => void handleFile(f)}
+        />
 
         {busy || message ? (
           <div className="space-y-2">

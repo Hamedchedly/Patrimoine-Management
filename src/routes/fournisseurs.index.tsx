@@ -50,10 +50,16 @@ import {
 import { useFavorisLocal } from "@/lib/fournisseurs/favoris.hooks";
 import { libelleEntreprise, premierePropositionCorpsEtat } from "@/lib/fournisseurs";
 import { ORDRE_NIVEAU, PROFIL_BADGE, trierLignes } from "@/lib/fournisseurs/analyse";
-import { money2, pct } from "@/lib/formats";
+import { money0, money2, pct } from "@/lib/formats";
 import { formatDateCommandeFr } from "@/lib/psp/validation";
+import { CarteChiffre } from "@/components/commun/Indicateurs";
 import EvoCell from "@/components/EvoCell";
 import Labeled from "@/components/Labeled";
+
+const montantMoyen = (lignes: LigneFournisseurListe[]) => {
+  const n = lignes.reduce((t, l) => t + l.commandes_annee, 0);
+  return n ? money0(lignes.reduce((t, l) => t + l.montant_annee, 0) / n) : "—";
+};
 
 /** Search de la liste Fournisseurs (filtres + tri persistés dans l'URL, P0-2). */
 export type ListeFournisseursSearch = {
@@ -282,6 +288,7 @@ function FournisseursPage() {
     disponibles: favorisDisponibles,
   } = useFavorisLocal();
 
+  const [plusDeFiltres, setPlusDeFiltres] = useState(false);
   const filtresActifs = Boolean(
     query || corpsEtats.length || famille || anneeDe || anneeFin || profil || activite,
   );
@@ -450,8 +457,36 @@ function FournisseursPage() {
               />
             ) : null}
 
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              <CarteChiffre label="Entreprises" valeur={triees.length} />
+              <CarteChiffre
+                label="Commandes"
+                valeur={triees.reduce((n, l) => n + l.commandes_annee, 0)}
+                note={`Du ${plageEffective.de} au ${plageEffective.fin}`}
+              />
+              <CarteChiffre
+                label="Montant commandé"
+                valeur={money0(triees.reduce((n, l) => n + l.montant_annee, 0))}
+              />
+              <CarteChiffre label="Montant moyen par commande" valeur={montantMoyen(triees)} />
+            </div>
+
+            <Button
+              variant="outline"
+              size="sm"
+              className="sm:hidden"
+              aria-expanded={plusDeFiltres}
+              onClick={() => setPlusDeFiltres((v) => !v)}
+            >
+              {plusDeFiltres ? "Moins de filtres" : "Plus de filtres"}
+            </Button>
             <Card>
-              <CardContent className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
+              <CardContent
+                className={cn(
+                  "grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4",
+                  !plusDeFiltres && "max-sm:[&>*:nth-child(n+3)]:hidden",
+                )}
+              >
                 <div className="space-y-1">
                   <Label>Nom entreprise ou identifiant</Label>
                   <div className="relative">

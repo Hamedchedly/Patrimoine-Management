@@ -1,9 +1,10 @@
+import ZoneImport from "@/components/imports/ZoneImport";
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { money0 } from "@/lib/formats";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ChevronRight, FileSpreadsheet, Upload, Calendar } from "lucide-react";
+import { ChevronRight, Calendar } from "lucide-react";
 import { toast } from "sonner";
 import PageHeader from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -82,7 +83,6 @@ type Report = {
 };
 
 function ImportTravauxPage() {
-  const inputRef = useRef<HTMLInputElement>(null);
   const queryClient = useQueryClient();
   const createImport = useServerFn(createTravauxImport);
   const runBatch = useServerFn(importTravauxBatch);
@@ -197,7 +197,12 @@ function ImportTravauxPage() {
         subtitle="Déposez l'export Excel de l'année. Les commandes sont retrouvées par leur numéro, chaque changement est gardé en historique et les commandes absentes sont archivées."
       />
       <main className="mx-auto w-full max-w-3xl space-y-6 px-4 py-6 sm:px-6">
-        <div className="rounded-xl border border-dashed bg-card p-8 text-center space-y-6">
+        <ZoneImport
+          aide="Export Excel des commandes de travaux (.xlsx ou .xls)"
+          etapes={["Choisir l'année et le fichier", "Vérifier les changements", "Valider l'import"]}
+          occupe={busy}
+          surFichier={(f) => void handleFile(f)}
+        >
           <div className="mx-auto max-w-xs text-left space-y-2">
             <Label htmlFor="annee-exercice" className="flex items-center gap-2">
               <Calendar className="size-4" /> Année de l'exercice
@@ -215,27 +220,7 @@ function ImportTravauxPage() {
               </SelectContent>
             </Select>
           </div>
-
-          <div className="pt-4 border-t border-dashed">
-            <FileSpreadsheet className="mx-auto size-8 text-muted-foreground" />
-            <p className="mt-3 text-sm text-muted-foreground">
-              Export Excel des commandes de travaux (.xlsx ou .xls)
-            </p>
-            <input
-              ref={inputRef}
-              type="file"
-              accept=".xlsx,.xls"
-              className="hidden"
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                if (file) void handleFile(file);
-              }}
-            />
-            <Button className="mt-4" disabled={busy} onClick={() => inputRef.current?.click()}>
-              <Upload className="size-4" /> Choisir le fichier
-            </Button>
-          </div>
-        </div>
+        </ZoneImport>
         {busy || message ? (
           <div className="space-y-2">
             <Progress value={progress} />

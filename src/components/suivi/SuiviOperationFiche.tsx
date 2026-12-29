@@ -27,6 +27,7 @@ import {
   Workflow,
 } from "lucide-react";
 
+import { ONGLET, ONGLETS, PANNEAU_LATERAL } from "@/components/commun/panneau";
 import AvantTravaux from "@/components/operations/AvantTravaux";
 import PspDemandeDevisWorkflow from "@/components/preparation-psp/PspDemandeDevisWorkflow";
 import PspCorrespondancesSection from "@/components/suivi/PspCorrespondancesSection";
@@ -42,7 +43,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   Select,
   SelectContent,
@@ -50,9 +50,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Separator } from "@/components/ui/separator";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { money0 } from "@/lib/formats";
+import { cn } from "@/lib/utils";
 import {
   enregistrerRelanceDevis,
   ETAT_PILOTAGE_LABELS,
@@ -156,408 +157,455 @@ export default function SuiviOperationFiche({
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[92vh] w-[min(94vw,960px)] gap-0 p-0 sm:p-0 sm:max-w-[960px]">
-        <ScrollArea className="max-h-[calc(92vh-4rem)]">
-          <div className="p-5">
-            <DialogHeader className="space-y-2">
-              <DialogTitle className="flex items-center gap-2 text-base">
-                <Workflow className="size-4 text-primary" />
-                Suivi opération — TR {operation.identite.tranche}
-                <Badge variant="outline">{operation.identite.categorie}</Badge>
-                <Badge variant={horsPsp ? "secondary" : "outline"} className="text-xs">
-                  {horsPsp ? "Hors programmation PSP" : `PSP : ${p.statut_psp_label}`}
-                </Badge>
-                <Badge variant="outline" className="text-xs">
-                  Opération : {ex.statut_label}
-                </Badge>
-              </DialogTitle>
-              <DialogDescription>
-                {p.nature ?? "Sans nature"} · {p.corps_etat ?? "Corps d'état non renseigné"} · CC{" "}
-                {p.cc ?? "—"} · Priorité {p.priorite ?? "normale"}
-              </DialogDescription>
-            </DialogHeader>
-            {/* V8.2.1 §5 — chaîne d avancement (états RÉELS) */}
-            <div className="mt-3 rounded-lg border bg-muted/30 p-2">
-              <p className="mb-1 text-xs font-semibold text-muted-foreground">Avancement</p>
-              <ol className="space-y-0.5">
-                {etapesAvancement(operation).map((etape) => (
-                  <li key={etape.code} className="flex items-center gap-2 text-xs">
-                    <span className={etape.atteint ? "text-success" : "text-muted-foreground"}>
-                      {etape.atteint ? "●" : "○"}
-                    </span>
-                    <span className={etape.atteint ? "font-semibold" : "text-muted-foreground"}>
-                      {etape.label}
-                    </span>
-                    <span className="text-[11px] text-muted-foreground">↓</span>
-                  </li>
-                ))}
-              </ol>
-            </div>{" "}
-            {/* V8.2.2 — IDENTITÉ (patrimoine) */}
-            <Section title="Identité" icon={MapPin}>
-              <div className="grid grid-cols-2 gap-1.5 text-xs sm:grid-cols-4">
-                <Cell label="TR" value={operation.identite.tranche} />
-                <Cell
-                  label="Origine"
-                  value={operation.identite.origine === "hors_psp" ? "Hors PSP" : "PSP"}
-                />
-                <Cell label="Sous-secteur" value={p.sous_secteur ?? "—"} />
-                <Cell label="CC" value={p.cc ?? "—"} />
-                <Cell label="Adresse" value={p.adresse ?? "—"} />
-                <Cell label="Corps d&#39;état" value={p.corps_etat ?? "—"} />
-                <Cell label="Nature" value={p.nature ?? "—"} />
-                <Cell
-                  label="Périmètre"
-                  value={p.perimetre.length > 0 ? `${p.perimetre.length} élément(s)` : "—"}
-                />
+      <DialogContent className={cn(PANNEAU_LATERAL, "max-w-3xl")}>
+        <div className="border-b bg-muted/40 p-5">
+          <DialogHeader className="space-y-1 pr-8 text-left">
+            <DialogTitle className="text-base leading-snug">
+              {p.nature ?? p.corps_etat ?? "Opération"} · TR {operation.identite.tranche}
+            </DialogTitle>
+            <DialogDescription>
+              {p.adresse ?? "Adresse non renseignée"} ·{" "}
+              {p.corps_etat ?? "Corps d'état non renseigné"} · CC {p.cc ?? "—"} · Priorité{" "}
+              {p.priorite ?? "normale"}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            <Badge variant="outline">{operation.identite.categorie}</Badge>
+            <Badge variant={horsPsp ? "secondary" : "outline"}>
+              {horsPsp ? "Hors programmation PSP" : `PSP : ${p.statut_psp_label}`}
+            </Badge>
+            <Badge variant="outline">Opération : {ex.statut_label}</Badge>
+          </div>
+          <dl className="mt-3 grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border sm:grid-cols-4">
+            {[
+              ["Estimé", horsPsp ? 0 : p.montant_total],
+              ["Engagé", cmd.engage],
+              ["Facturé", cmd.paye],
+              ["Reste à facturer", cmd.engage > 0 ? totaliser(cmd.liees).reste : 0],
+            ].map(([libelle, montant]) => (
+              <div key={libelle} className="bg-card px-3 py-2">
+                <dt className="text-xs text-muted-foreground">{libelle}</dt>
+                <dd className="tabnum text-sm font-semibold">
+                  {Number(montant) > 0 ? money0(Number(montant)) : "—"}
+                </dd>
               </div>
-            </Section>
-            {/* ── PROGRAMMATION ── */}
-            <Section title="Programmation" icon={Wallet}>
-              {horsPsp ? (
-                <p className="rounded border border-dashed px-2 py-1.5 text-xs text-muted-foreground">
-                  Hors programmation PSP — aucune année ni ligne budgétaire (les montants de
-                  programmation sont « — »).
-                </p>
-              ) : (
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  <div className="rounded border border-dashed p-2 text-xs">
-                    <p className="text-muted-foreground">Répartition par année</p>
-                    <ul className="mt-1 grid grid-cols-2 gap-x-3 gap-y-0.5">
-                      {p.annees.map((a) => (
-                        <li key={a.annee} className="flex justify-between gap-2">
-                          <span className="font-semibold">{a.annee}</span>
-                          <span>{a.montant > 0 ? money0(a.montant) : "—"}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                  <div className="grid grid-cols-2 gap-1.5 text-xs">
-                    <Cell
-                      label="Budget estimatif"
-                      value={p.montant_total > 0 ? money0(p.montant_total) : "—"}
-                    />
-                    <Cell
-                      label="Reste estimatif"
-                      value={p.montant_total > 0 ? money0(p.montant_total - cmd.engage) : "—"}
-                      strong
-                    />
-                  </div>
-                  <p className="text-[11px] text-muted-foreground">
-                    Source : programmation (estimation) — jamais un montant de commande.
-                  </p>
-                </div>
-              )}
-              {/* Commandes / engagement — données RÉELLES (travaux_commandes liées). */}
-              <div className="mt-2 grid grid-cols-2 gap-1.5 text-xs sm:grid-cols-4">
-                <Cell
-                  label="Commandé"
-                  value={cmd.budget_commande > 0 ? money0(cmd.budget_commande) : "—"}
+            ))}
+          </dl>
+          {/* V8.2.1 §5 — chaîne d avancement (états RÉELS) */}
+          <ol aria-label="Avancement" className="mt-3 flex gap-1">
+            {etapesAvancement(operation).map((etape) => (
+              <li key={etape.code} className="min-w-0 flex-1" title={etape.label}>
+                <span
+                  className={cn(
+                    "block h-1.5 rounded-full",
+                    etape.atteint ? "bg-success" : "bg-border",
+                  )}
                 />
-                <Cell label="Engagé" value={cmd.engage > 0 ? money0(cmd.engage) : "—"} />
-                <Cell label="Facturé" value={cmd.paye > 0 ? money0(cmd.paye) : "—"} />
-                <Cell
-                  label="Reste à facturer"
-                  value={cmd.engage > 0 ? money0(totaliser(cmd.liees).reste) : "—"}
-                  strong
-                />
-              </div>
-              <p className="mt-1 text-[11px] text-muted-foreground">
-                Source : commandes importées liées (travaux_commandes) — lecture seule.
-              </p>
-            </Section>
-            {/* ── CONSULTATION ── */}
-            <Section title="Consultation" icon={Building2}>
-              <div className="mb-2 flex flex-wrap items-center gap-1.5 text-xs">
-                <Badge variant="outline">Statut : {c.statut_label}</Badge>
-                <span className="text-muted-foreground">
-                  {c.nb_entreprises_consultees} entreprise(s) · {c.nb_demandes} demande(s) ·{" "}
-                  {c.nb_devis_recus} devis reçu(s)
+                <span
+                  className={cn(
+                    "mt-1 hidden truncate text-[11px] sm:block",
+                    etape.atteint ? "font-medium" : "text-muted-foreground",
+                  )}
+                >
+                  {etape.label}
                 </span>
-                {c.relance_necessaire && (
-                  <Badge className="bg-warning/15 text-warning-text">Relance nécessaire</Badge>
+                <span className="sr-only">
+                  {etape.label} : {etape.atteint ? "fait" : "à faire"}
+                </span>
+              </li>
+            ))}
+          </ol>
+        </div>
+        <Tabs defaultValue="apercu" className="flex min-h-0 flex-1 flex-col">
+          <TabsList className={ONGLETS}>
+            <TabsTrigger value="apercu" className={ONGLET}>
+              Aperçu
+            </TabsTrigger>
+            <TabsTrigger value="devis" className={ONGLET}>
+              Devis
+            </TabsTrigger>
+            <TabsTrigger value="travaux" className={ONGLET}>
+              Travaux et commandes
+            </TabsTrigger>
+            <TabsTrigger value="suivi" className={ONGLET}>
+              Suivi et historique
+            </TabsTrigger>
+          </TabsList>
+          <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-6">
+            <TabsContent value="apercu">
+              {/* V8.2.2 — IDENTITÉ (patrimoine) */}
+              <Section title="Identité" icon={MapPin}>
+                <div className="grid grid-cols-2 gap-1.5 text-xs sm:grid-cols-4">
+                  <Cell label="TR" value={operation.identite.tranche} />
+                  <Cell
+                    label="Origine"
+                    value={operation.identite.origine === "hors_psp" ? "Hors PSP" : "PSP"}
+                  />
+                  <Cell label="Sous-secteur" value={p.sous_secteur ?? "—"} />
+                  <Cell label="CC" value={p.cc ?? "—"} />
+                  <Cell label="Adresse" value={p.adresse ?? "—"} />
+                  <Cell label="Corps d&#39;état" value={p.corps_etat ?? "—"} />
+                  <Cell label="Nature" value={p.nature ?? "—"} />
+                  <Cell
+                    label="Périmètre"
+                    value={p.perimetre.length > 0 ? `${p.perimetre.length} élément(s)` : "—"}
+                  />
+                </div>
+              </Section>
+              {/* ── PROGRAMMATION ── */}
+              <Section title="Programmation" icon={Wallet}>
+                {horsPsp ? (
+                  <p className="rounded border border-dashed px-2 py-1.5 text-xs text-muted-foreground">
+                    Hors programmation PSP — aucune année ni ligne budgétaire (les montants de
+                    programmation sont « — »).
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <div className="rounded border border-dashed p-2 text-xs">
+                      <p className="text-muted-foreground">Répartition par année</p>
+                      <ul className="mt-1 grid grid-cols-2 gap-x-3 gap-y-0.5">
+                        {p.annees.map((a) => (
+                          <li key={a.annee} className="flex justify-between gap-2">
+                            <span className="font-semibold">{a.annee}</span>
+                            <span>{a.montant > 0 ? money0(a.montant) : "—"}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                    <div className="grid grid-cols-2 gap-1.5 text-xs">
+                      <Cell
+                        label="Budget estimatif"
+                        value={p.montant_total > 0 ? money0(p.montant_total) : "—"}
+                      />
+                      <Cell
+                        label="Reste estimatif"
+                        value={p.montant_total > 0 ? money0(p.montant_total - cmd.engage) : "—"}
+                        strong
+                      />
+                    </div>
+                    <p className="text-[11px] text-muted-foreground">
+                      Source : programmation (estimation) — jamais un montant de commande.
+                    </p>
+                  </div>
                 )}
-              </div>
-              {c.entreprises.length === 0 ? (
-                <p className="text-xs text-muted-foreground">Aucune donnée disponible.</p>
-              ) : (
-                <ul className="space-y-1">
-                  {c.entreprises.map((e) => {
-                    const chrono = chronologieConsultationEntreprise(e.devis);
-                    return (
-                      <li
-                        key={e.fournisseur_id ?? e.entreprise}
-                        className="rounded border border-dashed px-2 py-1 text-xs"
-                      >
-                        <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
-                          <span className="font-semibold">
-                            {/* V8.8.2 §1 — entreprise sans nom → « Fournisseur n°… »
+                {/* Commandes / engagement — données RÉELLES (travaux_commandes liées). */}
+                <div className="mt-2 grid grid-cols-2 gap-1.5 text-xs sm:grid-cols-4">
+                  <Cell
+                    label="Commandé"
+                    value={cmd.budget_commande > 0 ? money0(cmd.budget_commande) : "—"}
+                  />
+                  <Cell label="Engagé" value={cmd.engage > 0 ? money0(cmd.engage) : "—"} />
+                  <Cell label="Facturé" value={cmd.paye > 0 ? money0(cmd.paye) : "—"} />
+                  <Cell
+                    label="Reste à facturer"
+                    value={cmd.engage > 0 ? money0(totaliser(cmd.liees).reste) : "—"}
+                    strong
+                  />
+                </div>
+                <p className="mt-1 text-[11px] text-muted-foreground">
+                  Source : commandes importées liées (travaux_commandes) — lecture seule.
+                </p>
+              </Section>
+            </TabsContent>
+            <TabsContent value="devis">
+              {/* ── CONSULTATION ── */}
+              <Section title="Consultation" icon={Building2}>
+                <div className="mb-2 flex flex-wrap items-center gap-1.5 text-xs">
+                  <Badge variant="outline">Statut : {c.statut_label}</Badge>
+                  <span className="text-muted-foreground">
+                    {c.nb_entreprises_consultees} entreprise(s) · {c.nb_demandes} demande(s) ·{" "}
+                    {c.nb_devis_recus} devis reçu(s)
+                  </span>
+                  {c.relance_necessaire && (
+                    <Badge className="bg-warning/15 text-warning-text">Relance nécessaire</Badge>
+                  )}
+                </div>
+                {c.entreprises.length === 0 ? (
+                  <p className="text-xs text-muted-foreground">Aucune donnée disponible.</p>
+                ) : (
+                  <ul className="space-y-1">
+                    {c.entreprises.map((e) => {
+                      const chrono = chronologieConsultationEntreprise(e.devis);
+                      return (
+                        <li
+                          key={e.fournisseur_id ?? e.entreprise}
+                          className="rounded border border-dashed px-2 py-1 text-xs"
+                        >
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
+                            <span className="font-semibold">
+                              {/* V8.8.2 §1 — entreprise sans nom → « Fournisseur n°… »
                                 ou « Entreprise non renseignée » (aucune valeur vide). */}
-                            {libelleEntreprise(e.entreprise)}
-                          </span>
-                          <span className="text-muted-foreground">
-                            Demande le {fmtDate(e.date_demande)}
-                          </span>
-                          {e.devis[0]?.derniere_relance_at && (
-                            <span className="text-muted-foreground">
-                              Dernière relance le {fmtDate(e.devis[0].derniere_relance_at)}
+                              {libelleEntreprise(e.entreprise)}
                             </span>
-                          )}
-                          {e.date_devis && (
                             <span className="text-muted-foreground">
-                              Devis reçu le {fmtDate(e.date_devis)}
+                              Demande le {fmtDate(e.date_demande)}
                             </span>
+                            {e.devis[0]?.derniere_relance_at && (
+                              <span className="text-muted-foreground">
+                                Dernière relance le {fmtDate(e.devis[0].derniere_relance_at)}
+                              </span>
+                            )}
+                            {e.date_devis && (
+                              <span className="text-muted-foreground">
+                                Devis reçu le {fmtDate(e.date_devis)}
+                              </span>
+                            )}
+                            <span>
+                              {e.statut_consultation === "devis_retenu"
+                                ? "Devis retenu"
+                                : e.statut_devis}
+                            </span>
+                            <span className="font-semibold">
+                              {e.montant == null ? "—" : money0(e.montant)}
+                            </span>
+                            {e.relance_necessaire ? (
+                              <>
+                                <Badge className="bg-warning/15 text-warning-text text-[11px]">
+                                  Relance nécessaire
+                                </Badge>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  className="h-6 text-[11px]"
+                                  onClick={() => setRelance(e)}
+                                >
+                                  <Mail className="size-3" /> Préparer une relance
+                                </Button>
+                              </>
+                            ) : null}
+                          </div>
+                          {/* V8.4 §11 — chronologie de consultation (dérivée de psp_devis) */}
+                          {chrono.length > 0 && (
+                            <ul className="mt-1 space-y-0.5 border-t border-dashed pt-1 text-xs text-muted-foreground">
+                              {chrono.map((ev) => (
+                                <li
+                                  key={`${ev.type}-${ev.date ?? ev.libelle}`}
+                                  className="flex gap-2"
+                                >
+                                  <span>{fmtDate(ev.date)}</span>
+                                  <span>→ {ev.libelle}</span>
+                                </li>
+                              ))}
+                            </ul>
                           )}
-                          <span>
-                            {e.statut_consultation === "devis_retenu"
-                              ? "Devis retenu"
-                              : e.statut_devis}
-                          </span>
-                          <span className="font-semibold">
-                            {e.montant == null ? "—" : money0(e.montant)}
-                          </span>
-                          {e.relance_necessaire ? (
-                            <>
-                              <Badge className="bg-warning/15 text-warning-text text-[11px]">
-                                Relance nécessaire
-                              </Badge>
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                className="h-6 text-[11px]"
-                                onClick={() => setRelance(e)}
-                              >
-                                <Mail className="size-3" /> Préparer une relance
-                              </Button>
-                            </>
-                          ) : null}
-                        </div>
-                        {/* V8.4 §11 — chronologie de consultation (dérivée de psp_devis) */}
-                        {chrono.length > 0 && (
-                          <ul className="mt-1 space-y-0.5 border-t border-dashed pt-1 text-xs text-muted-foreground">
-                            {chrono.map((ev) => (
-                              <li
-                                key={`${ev.type}-${ev.date ?? ev.libelle}`}
-                                className="flex gap-2"
-                              >
-                                <span>{fmtDate(ev.date)}</span>
-                                <span>→ {ev.libelle}</span>
-                              </li>
-                            ))}
-                          </ul>
-                        )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+
+                {/* V8.3 — workflow consultation (suggestions expliquées + sélection
+                  multi-entreprises + éditeur de mail + mailto: + enregistrement). */}
+                <div className="mt-2">
+                  <PspDemandeDevisWorkflow
+                    operation={{
+                      id: operation.identite.id,
+                      tranche: operation.identite.tranche,
+                      nature_travaux: p.nature,
+                      corps_etat: p.corps_etat,
+                      adresse: p.adresse,
+                      ville: villeDepuisAdresse(p.adresse),
+                      // V8.16z — lots du périmètre (adresse/périmètre) de la ligne
+                      lots: (operation.programmation.perimetre ?? [])
+                        .filter((x) => x.niveau === "lot")
+                        .map((x) => ({ lot_id: x.lot_id, niveau: x.niveau })),
+                    }}
+                    figee={false}
+                    onEnvoye={refresh}
+                  />
+                </div>
+              </Section>
+              {/* ── DEVIS ── */}
+              <Section title="Devis" icon={FileText}>
+                <div className="mb-2 flex flex-wrap gap-1.5 text-xs">
+                  <Badge variant="outline">{comparatif.nb_devises} devis reçu(s)</Badge>
+                  <Badge variant="outline">
+                    Min {comparatif.min == null ? "—" : money0(comparatif.min)}
+                  </Badge>
+                  <Badge variant="outline">
+                    Moy {comparatif.moyenne == null ? "—" : money0(comparatif.moyenne)}
+                  </Badge>
+                  <Badge variant="outline">
+                    Max {comparatif.max == null ? "—" : money0(comparatif.max)}
+                  </Badge>
+                  {comparatif.nb_sans_montant > 0 && (
+                    <Badge variant="outline" className="text-muted-foreground">
+                      {comparatif.nb_sans_montant} demande(s) sans montant (normal)
+                    </Badge>
+                  )}
+                </div>
+                {comparatif.retenu ? (
+                  <div className="rounded border border-success/40 bg-success/10 px-2 py-1 text-xs text-success">
+                    Devis retenu — {comparatif.retenu.entreprise} ·{" "}
+                    {fmtDate(comparatif.retenu.date_devis)} ·{" "}
+                    {comparatif.retenu.montant == null ? "—" : money0(comparatif.retenu.montant)}
+                  </div>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    Aucun devis retenu (la décision reste à l'utilisateur).
+                  </p>
+                )}
+              </Section>
+            </TabsContent>
+            <TabsContent value="travaux">
+              {/* ── COMMANDES (données importées) ── */}
+              <Section title="Avant travaux" icon={ClipboardCheck}>
+                <AvantTravaux pspLigneId={operation.identite.id} />
+              </Section>
+              <Section title="Commandes" icon={GitBranch}>
+                {cmd.liees.length === 0 ? (
+                  <p className="text-xs text-muted-foreground">
+                    Aucune donnée disponible — opération sans commande (situation normale).
+                  </p>
+                ) : (
+                  <ul className="space-y-1">
+                    {cmd.liees.map((l) => (
+                      <li
+                        key={l.lien_id}
+                        className="grid grid-cols-2 gap-x-3 gap-y-0.5 rounded border border-dashed px-2 py-1 text-xs sm:grid-cols-4"
+                      >
+                        <span className="font-semibold">{l.numero_commande ?? "—"}</span>
+                        <span>
+                          {/* V8.8.2 §1 — entreprise sans nom → « Fournisseur n°… ». */}
+                          {libelleEntreprise(l.entreprise, l.numero_fournisseur)}
+                        </span>
+                        <span>{l.budget == null ? "—" : money0(l.budget)}</span>
+                        <span>
+                          Engagé {l.engage == null ? "—" : money0(l.engage)} · Payé{" "}
+                          {l.paye == null ? "—" : money0(l.paye)}
+                        </span>
+                        <span className="text-muted-foreground">
+                          État cmd : {l.etat_commande ?? "—"}
+                        </span>
+                        <span className="text-muted-foreground">
+                          État trav. : {l.etat_travaux ?? "—"}
+                        </span>
+                        <Badge variant="outline" className="text-[11px]">
+                          {l.statut_rapprochement_label}
+                        </Badge>
+                        <span className="text-muted-foreground">{fmtDate(l.date_import)}</span>
                       </li>
+                    ))}
+                  </ul>
+                )}
+              </Section>
+              {/* ── TRAVAUX / EXÉCUTION ── */}
+              <Section title="Travaux" icon={MapPin}>
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <Badge>{ex.statut_label}</Badge>
+                  <span className="text-muted-foreground">
+                    Démarrage : {fmtDate(ex.date_demarrage)} · Fin : {fmtDate(ex.date_fin)}
+                  </span>
+                  <span className="text-muted-foreground">
+                    Dernier état travaux : {ex.etat_travaux ?? "—"}
+                  </span>
+                </div>
+              </Section>
+            </TabsContent>
+            <TabsContent value="suivi">
+              {/* V8.6.1.1 §3 — ÉTAT RÉEL / SYSTÈME vs ÉTAT DE PILOTAGE (manuel). */}
+              <Section title="État de suivi" icon={FileSearch}>
+                <div className="space-y-1.5 rounded border border-dashed px-2 py-1.5 text-xs">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <span className="text-xs font-semibold text-muted-foreground">
+                      État réel / système
+                    </span>
+                    <Badge className="text-xs">{ETAT_SUIVI_LABEL[etatReel]}</Badge>
+                    <span className="text-xs text-muted-foreground">
+                      (dérivé automatiquement des commandes importées : payé / engagé)
+                    </span>
+                  </div>
+                  {cmd.liees.map((l) => {
+                    const e = deriverEtatSuiviAnnuel({
+                      numeroCommande: l.numero_commande ?? null,
+                      engage: l.engage,
+                      paye: l.paye,
+                    });
+                    return (
+                      <p key={l.lien_id} className="text-xs text-muted-foreground">
+                        {l.numero_commande ?? "—"} : Commandé {money0(l.budget)} · Engagé{" "}
+                        {l.engage == null ? "—" : money0(l.engage)} · Payé{" "}
+                        {l.paye == null ? "—" : money0(l.paye)} →{" "}
+                        <span className="font-semibold">{ETAT_SUIVI_LABEL[e]}</span>
+                      </p>
                     );
                   })}
-                </ul>
-              )}
-
-              {/* V8.3 — workflow consultation (suggestions expliquées + sélection
-                  multi-entreprises + éditeur de mail + mailto: + enregistrement). */}
-              <div className="mt-2">
-                <PspDemandeDevisWorkflow
-                  operation={{
-                    id: operation.identite.id,
-                    tranche: operation.identite.tranche,
-                    nature_travaux: p.nature,
-                    corps_etat: p.corps_etat,
-                    adresse: p.adresse,
-                    ville: villeDepuisAdresse(p.adresse),
-                    // V8.16z — lots du périmètre (adresse/périmètre) de la ligne
-                    lots: (operation.programmation.perimetre ?? [])
-                      .filter((x) => x.niveau === "lot")
-                      .map((x) => ({ lot_id: x.lot_id, niveau: x.niveau })),
-                  }}
-                  figee={false}
-                  onEnvoye={refresh}
-                />
-              </div>
-            </Section>
-            {/* ── DEVIS ── */}
-            <Section title="Devis" icon={FileText}>
-              <div className="mb-2 flex flex-wrap gap-1.5 text-xs">
-                <Badge variant="outline">{comparatif.nb_devises} devis reçu(s)</Badge>
-                <Badge variant="outline">
-                  Min {comparatif.min == null ? "—" : money0(comparatif.min)}
-                </Badge>
-                <Badge variant="outline">
-                  Moy {comparatif.moyenne == null ? "—" : money0(comparatif.moyenne)}
-                </Badge>
-                <Badge variant="outline">
-                  Max {comparatif.max == null ? "—" : money0(comparatif.max)}
-                </Badge>
-                {comparatif.nb_sans_montant > 0 && (
-                  <Badge variant="outline" className="text-muted-foreground">
-                    {comparatif.nb_sans_montant} demande(s) sans montant (normal)
-                  </Badge>
-                )}
-              </div>
-              {comparatif.retenu ? (
-                <div className="rounded border border-success/40 bg-success/10 px-2 py-1 text-xs text-success">
-                  Devis retenu — {comparatif.retenu.entreprise} ·{" "}
-                  {fmtDate(comparatif.retenu.date_devis)} ·{" "}
-                  {comparatif.retenu.montant == null ? "—" : money0(comparatif.retenu.montant)}
-                </div>
-              ) : (
-                <p className="text-xs text-muted-foreground">
-                  Aucun devis retenu (la décision reste à l'utilisateur).
-                </p>
-              )}
-            </Section>
-            {/* ── COMMANDES (données importées) ── */}
-            <Section title="Avant travaux" icon={ClipboardCheck}>
-              <AvantTravaux pspLigneId={operation.identite.id} />
-            </Section>
-            <Section title="Commandes" icon={GitBranch}>
-              {cmd.liees.length === 0 ? (
-                <p className="text-xs text-muted-foreground">
-                  Aucune donnée disponible — opération sans commande (situation normale).
-                </p>
-              ) : (
-                <ul className="space-y-1">
-                  {cmd.liees.map((l) => (
-                    <li
-                      key={l.lien_id}
-                      className="grid grid-cols-2 gap-x-3 gap-y-0.5 rounded border border-dashed px-2 py-1 text-xs sm:grid-cols-4"
-                    >
-                      <span className="font-semibold">{l.numero_commande ?? "—"}</span>
-                      <span>
-                        {/* V8.8.2 §1 — entreprise sans nom → « Fournisseur n°… ». */}
-                        {libelleEntreprise(l.entreprise, l.numero_fournisseur)}
-                      </span>
-                      <span>{l.budget == null ? "—" : money0(l.budget)}</span>
-                      <span>
-                        Engagé {l.engage == null ? "—" : money0(l.engage)} · Payé{" "}
-                        {l.paye == null ? "—" : money0(l.paye)}
-                      </span>
-                      <span className="text-muted-foreground">
-                        État cmd : {l.etat_commande ?? "—"}
-                      </span>
-                      <span className="text-muted-foreground">
-                        État trav. : {l.etat_travaux ?? "—"}
-                      </span>
-                      <Badge variant="outline" className="text-[11px]">
-                        {l.statut_rapprochement_label}
-                      </Badge>
-                      <span className="text-muted-foreground">{fmtDate(l.date_import)}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Section>
-            {/* ── TRAVAUX / EXÉCUTION ── */}
-            <Section title="Travaux" icon={MapPin}>
-              <div className="flex flex-wrap items-center gap-2 text-xs">
-                <Badge>{ex.statut_label}</Badge>
-                <span className="text-muted-foreground">
-                  Démarrage : {fmtDate(ex.date_demarrage)} · Fin : {fmtDate(ex.date_fin)}
-                </span>
-                <span className="text-muted-foreground">
-                  Dernier état travaux : {ex.etat_travaux ?? "—"}
-                </span>
-              </div>
-            </Section>
-            {/* V8.6.1.1 §3 — ÉTAT RÉEL / SYSTÈME vs ÉTAT DE PILOTAGE (manuel). */}
-            <Section title="État de suivi" icon={FileSearch}>
-              <div className="space-y-1.5 rounded border border-dashed px-2 py-1.5 text-xs">
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <span className="text-xs font-semibold text-muted-foreground">
-                    État réel / système
-                  </span>
-                  <Badge className="text-xs">{ETAT_SUIVI_LABEL[etatReel]}</Badge>
-                  <span className="text-xs text-muted-foreground">
-                    (dérivé automatiquement des commandes importées : payé / engagé)
-                  </span>
-                </div>
-                {cmd.liees.map((l) => {
-                  const e = deriverEtatSuiviAnnuel({
-                    numeroCommande: l.numero_commande ?? null,
-                    engage: l.engage,
-                    paye: l.paye,
-                  });
-                  return (
-                    <p key={l.lien_id} className="text-xs text-muted-foreground">
-                      {l.numero_commande ?? "—"} : Commandé {money0(l.budget)} · Engagé{" "}
-                      {l.engage == null ? "—" : money0(l.engage)} · Payé{" "}
-                      {l.paye == null ? "—" : money0(l.paye)} →{" "}
-                      <span className="font-semibold">{ETAT_SUIVI_LABEL[e]}</span>
-                    </p>
-                  );
-                })}
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-dashed pt-1">
-                  <span className="text-xs font-semibold text-muted-foreground">État importé</span>
-                  <span className="text-xs">
-                    {cmd.liees[0]?.etat_commande ?? "—"} · {ex.etat_travaux ?? "—"}
-                  </span>
-                  <span className="text-xs font-semibold text-muted-foreground">Consultation</span>
-                  <span className="text-xs">{c.statut_label}</span>
-                </div>
-                {/* V8.8 §9 — ÉTAT DE PILOTAGE MANUEL (distinct de l'état réel dérivé
-                    et de l'état importé ; historisé dans psp_ligne_historique). */}
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-dashed pt-1">
-                  <span className="text-xs font-semibold text-muted-foreground">
-                    Statut de pilotage (manuel)
-                  </span>
-                  <Select
-                    value={pilotage ?? "aucun"}
-                    onValueChange={(v) => void changerPilotage(v === "aucun" ? null : v)}
-                  >
-                    <SelectTrigger className="h-7 w-[180px] text-xs">
-                      <SelectValue placeholder="—" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="aucun">—</SelectItem>
-                      {Object.entries(ETAT_PILOTAGE_LABELS).map(([v, l]) => (
-                        <SelectItem key={v} value={v}>
-                          {l}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  {pilotage && (
-                    <span className="text-xs text-muted-foreground">
-                      {ETAT_PILOTAGE_LABELS[pilotage] ?? pilotage}
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-dashed pt-1">
+                    <span className="text-xs font-semibold text-muted-foreground">
+                      État importé
                     </span>
-                  )}
-                  <span className="text-xs text-muted-foreground">
-                    (ne remplace pas l'état réel dérivé ni l'état importé)
-                  </span>
+                    <span className="text-xs">
+                      {cmd.liees[0]?.etat_commande ?? "—"} · {ex.etat_travaux ?? "—"}
+                    </span>
+                    <span className="text-xs font-semibold text-muted-foreground">
+                      Consultation
+                    </span>
+                    <span className="text-xs">{c.statut_label}</span>
+                  </div>
+                  {/* V8.8 §9 — ÉTAT DE PILOTAGE MANUEL (distinct de l'état réel dérivé
+                    et de l'état importé ; historisé dans psp_ligne_historique). */}
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-dashed pt-1">
+                    <span className="text-xs font-semibold text-muted-foreground">
+                      Statut de pilotage (manuel)
+                    </span>
+                    <Select
+                      value={pilotage ?? "aucun"}
+                      onValueChange={(v) => void changerPilotage(v === "aucun" ? null : v)}
+                    >
+                      <SelectTrigger className="h-7 w-[180px] text-xs">
+                        <SelectValue placeholder="—" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="aucun">—</SelectItem>
+                        {Object.entries(ETAT_PILOTAGE_LABELS).map(([v, l]) => (
+                          <SelectItem key={v} value={v}>
+                            {l}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    {pilotage && (
+                      <span className="text-xs text-muted-foreground">
+                        {ETAT_PILOTAGE_LABELS[pilotage] ?? pilotage}
+                      </span>
+                    )}
+                    <span className="text-xs text-muted-foreground">
+                      (ne remplace pas l'état réel dérivé ni l'état importé)
+                    </span>
+                  </div>
                 </div>
-              </div>
-            </Section>
-            {/* V8.5.2 — REVUE DES CORRESPONDANCES COMMANDES (lecture seule) */}
-            <Section title="Correspondances commandes" icon={FileSearch}>
-              <PspCorrespondancesSection pspLigneId={operation.identite.id} onRattache={refresh} />
-              {/* V8.5.4 — RECHERCHE MANUELLE D'UNE COMMANDE */}
-              <div className="mt-2 flex justify-end">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="text-xs"
-                  onClick={() => setRechercheCommandeOuverte(true)}
-                >
-                  Rechercher une commande
-                </Button>
-              </div>
-            </Section>
-            <PspRechercheCommandeDialog
-              pspLigneId={operation.identite.id}
-              open={rechercheCommandeOuverte}
-              onClose={() => setRechercheCommandeOuverte(false)}
-              onRattache={refresh}
-            />
-            {/* V8.6 §12 — HISTORIQUE de l'opération (psp_ligne_historique, table EXISTANTE). */}
-            <Section title="Historique" icon={History}>
-              <HistoriqueSection pspLigneId={operation.identite.id} />
-            </Section>
-            <Separator className="my-4" />
-            <div className="flex justify-end">
-              <Button variant="outline" size="sm" onClick={onClose}>
-                Fermer
-              </Button>
-            </div>
+              </Section>
+              {/* V8.5.2 — REVUE DES CORRESPONDANCES COMMANDES (lecture seule) */}
+              <Section title="Correspondances commandes" icon={FileSearch}>
+                <PspCorrespondancesSection
+                  pspLigneId={operation.identite.id}
+                  onRattache={refresh}
+                />
+                {/* V8.5.4 — RECHERCHE MANUELLE D'UNE COMMANDE */}
+                <div className="mt-2 flex justify-end">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="text-xs"
+                    onClick={() => setRechercheCommandeOuverte(true)}
+                  >
+                    Rechercher une commande
+                  </Button>
+                </div>
+              </Section>
+              <PspRechercheCommandeDialog
+                pspLigneId={operation.identite.id}
+                open={rechercheCommandeOuverte}
+                onClose={() => setRechercheCommandeOuverte(false)}
+                onRattache={refresh}
+              />
+              {/* V8.6 §12 — HISTORIQUE de l'opération (psp_ligne_historique, table EXISTANTE). */}
+              <Section title="Historique" icon={History}>
+                <HistoriqueSection pspLigneId={operation.identite.id} />
+              </Section>
+            </TabsContent>
           </div>
-        </ScrollArea>
+        </Tabs>
         {relance && (
           <RelanceDialog
             entreprise={relance}

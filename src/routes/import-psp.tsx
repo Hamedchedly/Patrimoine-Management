@@ -1,5 +1,6 @@
+import ZoneImport from "@/components/imports/ZoneImport";
 import { createFileRoute } from "@tanstack/react-router";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { money0 } from "@/lib/formats";
 import { exerciceCourant } from "@/lib/dates";
 import { useServerFn } from "@tanstack/react-start";
@@ -9,7 +10,6 @@ import {
   ChevronRight,
   Eraser,
   Eye,
-  FileSpreadsheet,
   ListFilter,
   Upload,
   XCircle,
@@ -81,7 +81,6 @@ type Report = {
 };
 
 function ImportPspPage() {
-  const inputRef = useRef<HTMLInputElement>(null);
   const createImport = useServerFn(createPspImport);
   const runBatch = useServerFn(importPspBatch);
   const finalize = useServerFn(finalizePspImport);
@@ -208,25 +207,12 @@ function ImportPspPage() {
       />
       <main className="mx-auto w-full max-w-5xl space-y-6 px-4 py-6 sm:px-6">
         {!parsed ? (
-          <div className="rounded-xl border border-dashed bg-card p-8 text-center">
-            <FileSpreadsheet className="mx-auto size-8 text-muted-foreground" />
-            <p className="mt-3 text-sm text-muted-foreground">
-              Déposez un fichier Excel (.xlsx ou .xls) d'export des commandes de travaux.
-            </p>
-            <input
-              ref={inputRef}
-              type="file"
-              accept=".xlsx,.xls"
-              className="hidden"
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                if (file) void handleFile(file);
-              }}
-            />
-            <Button className="mt-4" disabled={busy} onClick={() => inputRef.current?.click()}>
-              <Upload className="size-4" /> Déposer un fichier Excel
-            </Button>
-          </div>
+          <ZoneImport
+            aide="Export Excel des commandes de travaux (.xlsx ou .xls)"
+            etapes={["Choisir le fichier", "Vérifier l'aperçu", "Enregistrer"]}
+            occupe={busy}
+            surFichier={(f) => void handleFile(f)}
+          />
         ) : null}
 
         {busy || message ? (

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -13,6 +13,7 @@ import {
   ListChecks,
   Mail,
   Menu,
+  Plus,
   Search,
   Settings,
   Truck,
@@ -22,6 +23,8 @@ import {
 
 import { signalerBug } from "@/components/bugs/BugReportWidget";
 import { RechercheGlobale } from "@/components/RechercheGlobale";
+import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import * as Tiroir from "@radix-ui/react-dialog";
 import { construireSearchAdresses } from "@/lib/adresses";
 import { LABELS, ROUTES } from "@/lib/navigation";
@@ -35,7 +38,15 @@ const ParametresDialog = lazy(() =>
 const BugReportsDashboard = lazy(() =>
   import("@/components/bugs/BugReportsDashboard").then((m) => ({ default: m.BugReportsDashboard })),
 );
+const Cloche = lazy(() => import("@/components/pilotage/Cloche"));
 const ModeleMailEditor = lazy(() => import("@/components/preparation-psp/ModeleMailEditor"));
+
+const CREATIONS = [
+  { label: "Nouvelle demande de travaux", to: ROUTES.operations, search: { creer: true } },
+  { label: "Demander des devis", to: ROUTES.operations, search: { vue: "preparer" } },
+  { label: "Préparer la programmation PSP", to: ROUTES.preparation, search: {} },
+  { label: "Importer le suivi annuel", to: ROUTES.importSuivi, search: {} },
+];
 
 type Panneau = "parametres" | "mails" | "signalements" | null;
 type Lien = { to: string; label: string; search?: unknown; exact?: boolean; icone?: LucideIcon };
@@ -78,7 +89,10 @@ const MENU: Array<Lien | Groupe> = [
 const filDAriane = (chemin: string): string[] => {
   for (const e of MENU) {
     if ("liens" in e) {
-      const l = e.liens.find((x) => chemin.startsWith(x.to));
+      // Le chemin le plus long d'abord : « /import » est aussi le début de « /import-psp ».
+      const l = [...e.liens]
+        .sort((a, b) => b.to.length - a.to.length)
+        .find((x) => chemin.startsWith(x.to));
       if (l) return [e.label, l.label];
     } else if (e.exact ? chemin === e.to : chemin.startsWith(e.to)) return [e.label];
   }
@@ -150,7 +164,14 @@ function GroupeMenu({ groupe, chemin }: { groupe: Groupe; chemin: string }) {
 export default function AppNavigation() {
   const [panneau, setPanneau] = useState<Panneau>(null);
   const [recherche, setRecherche] = useState(false);
+  const [creer, setCreer] = useState(false);
   const [menuMobile, setMenuMobile] = useState(false);
+  // La cloche lit toutes les opérations : elle attend que la page soit servie.
+  const [clochePrete, setClochePrete] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setClochePrete(true), 2500);
+    return () => clearTimeout(t);
+  }, []);
   const fetchEtat = useServerFn(getEtatSite);
   const { data: etat } = useQuery({
     queryKey: ["etat-site"],
@@ -261,6 +282,33 @@ export default function AppNavigation() {
             Données du {dateImport.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}
           </Link>
         ) : null}
+        {clochePrete ? (
+          <Suspense fallback={null}>
+            <Cloche />
+          </Suspense>
+        ) : null}
+        <Popover open={creer} onOpenChange={setCreer}>
+          <PopoverTrigger asChild>
+            <Button size="sm" className="h-9 shrink-0">
+              <Plus className="size-4" />
+              <span className="hidden sm:inline">Créer</span>
+              <span className="sr-only sm:hidden">Créer</span>
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent align="end" className="w-60 p-1">
+            {CREATIONS.map((c) => (
+              <Link
+                key={c.label}
+                to={c.to}
+                search={c.search as never}
+                onClick={() => setCreer(false)}
+                className="block rounded-md px-3 py-2 text-sm hover:bg-muted"
+              >
+                {c.label}
+              </Link>
+            ))}
+          </PopoverContent>
+        </Popover>
         <button
           type="button"
           onClick={() => setRecherche(true)}

@@ -8,6 +8,7 @@ import PageHeader, { LARGEUR_PAGE } from "@/components/PageHeader";
 import { EtatErreur } from "@/components/commun/Etats";
 import { CarteChiffre } from "@/components/commun/Indicateurs";
 import ASemaine from "@/components/pilotage/ASemaine";
+import VueDEnsemble from "@/components/pilotage/VueDEnsemble";
 import { PatrimoineHomeMap } from "@/components/map/PatrimoineHomeMap";
 import { Button } from "@/components/ui/button";
 import { loadRecents, rueDe, type LotItem, type RecentAdresse } from "@/lib/adresses";
@@ -44,6 +45,7 @@ function Index() {
     queryFn: () => fetchPatrimoine(),
   });
 
+  const [exercice, setExercice] = useState<number | undefined>(undefined);
   const [recents, setRecents] = useState<RecentAdresse[]>([]);
   useEffect(() => setRecents(loadRecents()), []);
 
@@ -75,7 +77,8 @@ function Index() {
       </PageHeader>
 
       <main className={cn(LARGEUR_PAGE.normale, "space-y-5 py-6")}>
-        <ASemaine />
+        <ASemaine choix={exercice} setChoix={setExercice} />
+        <VueDEnsemble choix={exercice} />
         {error ? (
           <EtatErreur
             titre="Impossible de charger le patrimoine"

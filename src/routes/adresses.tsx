@@ -1,3 +1,4 @@
+import { PANNEAU_LATERAL } from "@/components/commun/panneau";
 import { useEffect, useMemo, useState } from "react";
 import { money2 } from "@/lib/formats";
 import { useQuery } from "@tanstack/react-query";
@@ -32,7 +33,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import {
   Select,
   SelectContent,
@@ -993,10 +993,10 @@ function FicheLogement({
 
   return (
     <Dialog open={!!lot} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-hidden flex flex-col p-0 sm:p-0">
+      <DialogContent className={cn(PANNEAU_LATERAL, "max-w-2xl")}>
         {lot && (
           <>
-            <div className="p-6 pb-0">
+            <div className="border-b bg-muted/40 p-5 sm:p-6">
               <DialogHeader>
                 <DialogTitle className="flex items-center gap-2">
                   <Building2 className="size-4 text-primary" /> Fiche logement
@@ -1031,8 +1031,10 @@ function FicheLogement({
                   </p>
                 )}
               </div>
+            </div>
 
-              <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
+            <div className="min-h-0 flex-1 overflow-y-auto">
+              <dl className="grid grid-cols-2 gap-3 p-6 text-sm sm:grid-cols-3">
                 <Info label="Adresse" value={lot.adresse} />
                 <Info label="Ville" value={`${lot.code_postal ?? ""} ${lot.ville ?? ""}`.trim()} />
                 <Info label="Bâtiment" value={lot.batiment} />
@@ -1044,10 +1046,7 @@ function FicheLogement({
                 />
                 <Info label="DPE" value={lot.dpe} />
               </dl>
-            </div>
-
-            <div className="flex-1 overflow-hidden mt-6">
-              <Tabs defaultValue="lot" className="h-full flex flex-col">
+              <Tabs defaultValue="lot">
                 <div className="px-6 border-b">
                   <TabsList className="bg-transparent h-auto p-0 gap-6">
                     <TabsTrigger
@@ -1064,32 +1063,29 @@ function FicheLogement({
                     </TabsTrigger>
                   </TabsList>
                 </div>
-                <ScrollArea className="h-[400px]">
-                  <div className="p-6">
-                    <TabsContent value="lot" className="m-0">
-                      <TravauxList
-                        scope={{
-                          niveau: "lot",
-                          label: `Lot ${lot.code_patrimoine}`,
-                          lotCode: lot.code_patrimoine,
-                          trancheCode: lot.tranche_code,
-                        }}
-                        onOpenCommande={onOpenCommande}
-                      />
-                    </TabsContent>
-                    <TabsContent value="tranche" className="m-0">
-                      <TravauxList
-                        scope={{
-                          niveau: "tranche",
-                          label: `Tranche ${lot.tranche_code}`,
-                          trancheCode: lot.tranche_code,
-                        }}
-                        onOpenCommande={onOpenCommande}
-                      />
-                    </TabsContent>
-                  </div>
-                  <ScrollBar />
-                </ScrollArea>
+                <div className="p-6">
+                  <TabsContent value="lot" className="m-0">
+                    <TravauxList
+                      scope={{
+                        niveau: "lot",
+                        label: `Lot ${lot.code_patrimoine}`,
+                        lotCode: lot.code_patrimoine,
+                        trancheCode: lot.tranche_code,
+                      }}
+                      onOpenCommande={onOpenCommande}
+                    />
+                  </TabsContent>
+                  <TabsContent value="tranche" className="m-0">
+                    <TravauxList
+                      scope={{
+                        niveau: "tranche",
+                        label: `Tranche ${lot.tranche_code}`,
+                        trancheCode: lot.tranche_code,
+                      }}
+                      onOpenCommande={onOpenCommande}
+                    />
+                  </TabsContent>
+                </div>
               </Tabs>
             </div>
           </>

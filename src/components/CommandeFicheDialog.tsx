@@ -320,7 +320,7 @@ export default function CommandeFicheDialog({
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="flex max-h-[90vh] max-w-5xl flex-col gap-0 overflow-hidden rounded-xl p-0 sm:p-0">
+      <DialogContent className="left-auto right-0 top-0 flex h-dvh max-h-dvh w-full max-w-3xl translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none p-0 sm:p-0 data-[state=open]:zoom-in-100 data-[state=open]:slide-in-from-right data-[state=closed]:zoom-out-100 data-[state=closed]:slide-out-to-right">
         <div className="border-b bg-muted/40 p-5 sm:p-6">
           <DialogHeader className="mb-4">
             <DialogTitle className="text-xl">Commande {commande?.numero_commande}</DialogTitle>
@@ -341,7 +341,7 @@ export default function CommandeFicheDialog({
             )}
           </div>
           <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="grid flex-1 grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+            <div className="grid min-w-full flex-1 grid-cols-2 gap-4 sm:grid-cols-3">
               <div className="space-y-1">
                 <p className="text-[11px] font-semibold text-muted-foreground">Budget</p>
                 {isEditing ? (

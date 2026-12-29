@@ -7,6 +7,7 @@ import { ChevronRight, ListTree, MapPin } from "lucide-react";
 import PageHeader, { LARGEUR_PAGE } from "@/components/PageHeader";
 import { EtatErreur } from "@/components/commun/Etats";
 import { CarteChiffre } from "@/components/commun/Indicateurs";
+import ASemaine from "@/components/pilotage/ASemaine";
 import { PatrimoineHomeMap } from "@/components/map/PatrimoineHomeMap";
 import { Button } from "@/components/ui/button";
 import { loadRecents, rueDe, type LotItem, type RecentAdresse } from "@/lib/adresses";
@@ -63,8 +64,8 @@ function Index() {
   return (
     <div className="min-h-screen bg-background">
       <PageHeader
-        title="Patrimoine"
-        subtitle="Cliquez sur une ville pour voir ses adresses, ou cherchez directement avec Ctrl+K."
+        title="Accueil"
+        subtitle="Ce qui vous attend, puis votre patrimoine. Ctrl+K pour chercher."
       >
         <Button asChild>
           <Link to="/adresses">
@@ -74,6 +75,7 @@ function Index() {
       </PageHeader>
 
       <main className={cn(LARGEUR_PAGE.normale, "space-y-5 py-6")}>
+        <ASemaine />
         {error ? (
           <EtatErreur
             titre="Impossible de charger le patrimoine"

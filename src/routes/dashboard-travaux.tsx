@@ -89,6 +89,7 @@ import { getPspDecision, savePspDecision } from "@/lib/psp/validation.functions"
 import { getFournisseursPourCommandes } from "@/lib/fournisseurs/functions";
 import { money0 } from "@/lib/formats";
 import { construireSearchAdresses } from "@/lib/adresses";
+import { VuesEnregistrees } from "@/components/commun/VuesEnregistrees";
 import CommandeFicheDialog, {
   type DecideState,
   type FicheFournisseurInfo,
@@ -1168,6 +1169,39 @@ function DashboardTravauxPage() {
             <Bascule actif={actFilter} onClick={() => setActFilter((v) => !v)}>
               Anomalies seulement
             </Bascule>
+            <VuesEnregistrees
+              cle="budget"
+              actuelle={{
+                yearRange,
+                progFilter,
+                selectedSectors,
+                selectedTranches,
+                selectedVilles,
+                selectedTypes,
+                selectedEtats,
+                selectedCharges,
+                actFilter,
+                includeArchived,
+                search,
+                tableFilters,
+                sortConfig,
+              }}
+              surAppliquer={(v) => {
+                setYearRange(v.yearRange);
+                setProgFilter(v.progFilter);
+                setSelectedSectors(v.selectedSectors);
+                setSelectedTranches(v.selectedTranches);
+                setSelectedVilles(v.selectedVilles);
+                setSelectedTypes(v.selectedTypes);
+                setSelectedEtats(v.selectedEtats);
+                setSelectedCharges(v.selectedCharges);
+                setActFilter(v.actFilter);
+                setIncludeArchived(v.includeArchived);
+                setSearch(v.search);
+                setTableFilters(v.tableFilters);
+                setSortConfig(v.sortConfig);
+              }}
+            />
             <Button
               variant="outline"
               size="sm"

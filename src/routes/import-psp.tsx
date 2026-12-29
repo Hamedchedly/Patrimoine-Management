@@ -1,5 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useRef, useState } from "react";
+import { money0 } from "@/lib/formats";
+import { exerciceCourant } from "@/lib/dates";
 import { useServerFn } from "@tanstack/react-start";
 import {
   AlertTriangle,
@@ -142,7 +144,7 @@ function ImportPspPage() {
     let execution: { id: string } | undefined;
     try {
       const resume = construireResumeImport(parsed);
-      const exercice = new Date().getFullYear();
+      const exercice = exerciceCourant();
       setMessage("Préparation…");
       setProgress(15);
       const importResult = await createImport({
@@ -359,7 +361,7 @@ function ImportPspPage() {
                           <TableCell className="text-muted-foreground">
                             {ligne.corps_etat ?? "—"}
                           </TableCell>
-                          <TableCell className="text-right">{money(ligne.engage)}</TableCell>
+                          <TableCell className="text-right">{money0(ligne.engage)}</TableCell>
                           <TableCell>
                             <StatutBadge statut={ligne.statut} />
                           </TableCell>
@@ -565,8 +567,8 @@ function LigneDetailDialog({
                 { label: "Corps d'état", value: ligne.corps_etat ?? "—" },
                 { label: "Code corps d'état", value: ligne.corps_etat_code ?? "—" },
                 { label: "Nature analytique", value: ligne.nature_analytique ?? "—" },
-                { label: "Montant engagé", value: money(ligne.engage) },
-                { label: "Montant payé", value: money(ligne.paye) },
+                { label: "Montant engagé", value: money0(ligne.engage) },
+                { label: "Montant payé", value: money0(ligne.paye) },
                 { label: "Année", value: "—" },
                 { label: "Descriptif", value: ligne.descriptif ?? "—" },
                 { label: "Observations", value: ligne.observations ?? "—" },
@@ -616,12 +618,3 @@ function DetailsGrid({ items }: { items: Array<{ label: string; value: string }>
     </div>
   );
 }
-
-const money = (value: number | null) =>
-  typeof value === "number"
-    ? new Intl.NumberFormat("fr-FR", {
-        style: "currency",
-        currency: "EUR",
-        maximumFractionDigits: 0,
-      }).format(value)
-    : "—";

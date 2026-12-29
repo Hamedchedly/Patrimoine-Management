@@ -72,6 +72,7 @@ import {
   createPspProgrammation,
   deletePspDevis,
   deletePspLigne,
+  figerAnneePsp,
   getPspBrouillon,
   importerProgrammationPsp,
   updatePspDevis,
@@ -351,6 +352,7 @@ function PreparationPspPage() {
         toast.success(`Opération reprogrammée en ${anneeCible}.`);
       } catch (e) {
         toast.error(`Report non enregistré : ${messageErreur(e).texte}`);
+        setOperations(operations); // la base a refusé : on réaffiche l'état d'avant
       }
       return;
     }
@@ -713,6 +715,19 @@ function PreparationPspPage() {
       toast.success("Opération modifiée.");
     } catch (e) {
       toast.error(`La modification n'a pas été enregistrée. ${messageErreur(e).texte}`);
+      setOperations(operations); // la base a refusé : on réaffiche l'état d'avant
+    }
+  };
+
+  const figerFn = useServerFn(figerAnneePsp);
+  const handleFiger = async (annee: number, figer: boolean) => {
+    if (!programmation?.id) return;
+    try {
+      await figerFn({ data: { programmationId: programmation.id, annee, figer } });
+      await queryClient.invalidateQueries({ queryKey: ["psp-brouillon-supabase"] });
+      toast.success(figer ? `Année ${annee} figée.` : `Année ${annee} de nouveau modifiable.`);
+    } catch (e) {
+      toast.error(messageErreur(e).texte);
     }
   };
 
@@ -728,7 +743,8 @@ function PreparationPspPage() {
       await deleteLigneFn({ data: { id } });
       toast.success("Opération supprimée.");
     } catch (e) {
-      toast.error(`Échec de la suppression : ${messageErreur(e).texte}`);
+      toast.error(`Opération non supprimée. ${messageErreur(e).texte}`);
+      setOperations(operations); // la base a refusé : on réaffiche l'état d'avant
     }
   };
 
@@ -895,6 +911,9 @@ function PreparationPspPage() {
                 setSettingsOuvert(true);
               }}
               figee={figee}
+              anneesFigees={brouillon?.programmation?.annees_figees ?? null}
+              reference={brouillon?.programmation?.reference_figee ?? null}
+              onFiger={(annee, figer) => void handleFiger(annee, figer)}
             />
 
             <PspGroupingSelector mode={mode} onChange={setMode} />

@@ -2,7 +2,11 @@
 import { useMemo, useState } from "react";
 import { ArrowDown, ArrowRight, ArrowUp } from "lucide-react";
 
-import { EtatOperation, type ActionsLigne } from "@/components/operations/CarteOperation";
+import {
+  BadgeAlertes,
+  EtatOperation,
+  type ActionsLigne,
+} from "@/components/operations/CarteOperation";
 import { EtiquetteTranche } from "@/components/tranches/EtiquetteTranche";
 import { Button } from "@/components/ui/button";
 import { money0 } from "@/lib/formats";
@@ -190,6 +194,7 @@ export default function TableauOperations({
                 </td>
                 <td className="align-top">
                   <EtatOperation ligne={l} />
+                  <BadgeAlertes alertes={actions.alertes.get(l.key)} />
                 </td>
                 <td className="text-right align-top">
                   {l.kind === "op" &&

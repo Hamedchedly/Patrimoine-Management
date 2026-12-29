@@ -4,6 +4,7 @@ import { AlertTriangle, ArrowRight, Paperclip, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { money0 } from "@/lib/formats";
 import { libelleEtat, type LigneOperation } from "@/lib/kanban/lignes";
+import type { AlerteChantier } from "@/lib/psp/chantier";
 import type { EtatEntrepriseDevis } from "@/lib/kanban/view";
 import { cn } from "@/lib/utils";
 
@@ -13,6 +14,8 @@ export type ActionsLigne = {
   surDeclarer: (l: LigneOperation) => void;
   surRetirerSignalement: (l: LigneOperation) => void;
   surSupprimerCommande: (id: string) => void;
+  /** Alertes « avant travaux » par opération. */
+  alertes: Map<string, AlerteChantier[]>;
 };
 
 const PASTILLE: Record<EtatEntrepriseDevis, { classe: string; label: string }> = {
@@ -43,6 +46,21 @@ export function EtatOperation({ ligne }: { ligne: LigneOperation }) {
         <AlertTriangle className="size-3" aria-label="État fixé à la main, différent de l'import" />
       ) : null}
       {libelleEtat(ligne)}
+    </span>
+  );
+}
+
+/** Signale les points urgents avant travaux. */
+export function BadgeAlertes({ alertes }: { alertes: AlerteChantier[] | undefined }) {
+  const urgentes = (alertes ?? []).filter((a) => a.niveau === "urgent");
+  if (urgentes.length === 0) return null;
+  return (
+    <span
+      className="mt-1 flex w-fit items-center gap-1 rounded-md bg-destructive/10 px-2 py-0.5 text-xs font-medium text-destructive"
+      title={urgentes.map((a) => a.texte).join("\n")}
+    >
+      <AlertTriangle className="size-3" aria-hidden />
+      {urgentes.length === 1 ? urgentes[0]?.texte : `${urgentes.length} points avant travaux`}
     </span>
   );
 }
@@ -79,6 +97,8 @@ export default function CarteOperation({
           {lieu}
         </p>
       ) : null}
+
+      <BadgeAlertes alertes={actions.alertes.get(ligne.key)} />
 
       {ligne.entreprise ? (
         <p className="mt-2 truncate text-xs">

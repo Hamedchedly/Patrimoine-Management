@@ -19,8 +19,10 @@
 
 // ── Constantes de programmation ─────────────────────────────────────────────
 
-/** Années couvertes par la programmation pluriannuelle (2027 → 2031). */
-export const PSP_ANNEES = [2027, 2028, 2029, 2030, 2031] as const;
+/** Programmation officielle : export direction, arbitrages et totaux sur cinq ans. */
+export const ANNEES_PSP_OFFICIEL = [2027, 2028, 2029, 2030, 2031] as const;
+/** Années que l'on peut saisir : la programmation, plus la suivante à préparer. */
+export const PSP_ANNEES = [...ANNEES_PSP_OFFICIEL, 2032] as const;
 export type PspAnnee = (typeof PSP_ANNEES)[number];
 
 /** Catégorie budgétaire (colonne « C » du fichier de programmation) : GE / GT / CP. */
@@ -129,13 +131,13 @@ export type AncienneProgrammationItem = {
 export const montantAnnee = (op: PspOperation, annee: string | number): number =>
   op.programme[String(annee)] ?? 0;
 
-/** Total programmé d'une opération (somme des 5 années, jamais saisi). */
+/** Total programmé d'une opération (somme des années saisies, jamais saisi). */
 export const totalOperation = (op: PspOperation): number =>
   PSP_ANNEES.reduce((s, a) => s + montantAnnee(op, a), 0);
 
 /**
  * Construit un programme annuel normalisé depuis un état local de saisie.
- * Les cinq années PSP restent toujours présentes, même à 0.
+ * Les années PSP restent toujours présentes, même à 0.
  */
 export const construireProgrammeDepuisMontants = (
   montants: Record<string, number>,
@@ -174,10 +176,6 @@ export const construirePerimetresDepuisSaisie = (
     numero: p.numero,
     lotId: p.lot_id,
   }));
-
-/** Somme des montants programmés d'un ensemble d'opérations. */
-export const totalProgramme = (ops: PspOperation[]): number =>
-  ops.reduce((s, op) => s + totalOperation(op), 0);
 
 /** Somme par année d'un ensemble d'opérations (clé "2027"…"2031"). */
 export const sommeParAnnee = (ops: PspOperation[]): Record<string, number> => {
@@ -253,34 +251,6 @@ export type GroupeTranche = {
   tranche: string;
   charges: SousGroupeCharge[];
   stats: StatsGroupe;
-};
-
-/** Mode « Par tranche » : TRANCHE → Chargé de clientèle → opérations. */
-export const grouperParTranche = (ops: PspOperation[]): GroupeTranche[] => {
-  const map = new Map<string, Map<string, PspOperation[]>>();
-  for (const op of ops) {
-    const parCharge = map.get(op.tranche) ?? new Map<string, PspOperation[]>();
-    const liste = parCharge.get(op.charge_clientele) ?? [];
-    liste.push(op);
-    parCharge.set(op.charge_clientele, liste);
-    map.set(op.tranche, parCharge);
-  }
-  return [...map.entries()]
-    .sort(([a], [b]) => comparerValeurs(a, b))
-    .map(([tranche, parCharge]) => {
-      const charges = [...parCharge.entries()]
-        .sort(([a], [b]) => comparerValeurs(a, b))
-        .map(([charge_clientele, liste]) => ({
-          charge_clientele,
-          operations: trierOperations(liste),
-          stats: statsOperations(liste),
-        }));
-      return {
-        tranche,
-        charges,
-        stats: statsOperations(charges.flatMap((c) => c.operations)),
-      };
-    });
 };
 
 /** Niveau 2 (par chargé de clientèle) : tranche → opérations. */
@@ -463,7 +433,7 @@ export const construireCsvProgrammation = (ops: PspOperation[]): string => {
     "Corps d'état",
     "Adresse",
     "Nature des travaux",
-    ...PSP_ANNEES.map(String),
+    ...ANNEES_PSP_OFFICIEL.map(String),
     "Total",
   ];
   const cell = (v: string | number): string => `"${String(v).replace(/"/g, '""')}"`;
@@ -477,8 +447,8 @@ export const construireCsvProgrammation = (ops: PspOperation[]): string => {
       op.corps_etat,
       `${op.adresse}, ${op.ville}`,
       op.nature_travaux,
-      ...PSP_ANNEES.map((a) => String(montantAnnee(op, a))),
-      String(totalOperation(op)),
+      ...ANNEES_PSP_OFFICIEL.map((a) => String(montantAnnee(op, a))),
+      String(ANNEES_PSP_OFFICIEL.reduce((s, a) => s + montantAnnee(op, a), 0)),
     ]
       .map(cell)
       .join(";"),
@@ -501,7 +471,7 @@ export const ENTETES_EXPORT_XLSX: string[] = [
   "Ch. Op.",
   "Ligne budgétaire",
   "NATURE TRAVAUX",
-  ...PSP_ANNEES.map(String),
+  ...ANNEES_PSP_OFFICIEL.map(String),
 ];
 
 export type DonneesExportXlsx = {
@@ -543,7 +513,7 @@ export const construireDonneesExportXlsx = (
       op.charge_operation || chOpDefaut,
       op.ligne_budget ?? "",
       (op.nature_travaux ?? "").trim(),
-      ...PSP_ANNEES.map((a) => montantAnnee(op, a)),
+      ...ANNEES_PSP_OFFICIEL.map((a) => montantAnnee(op, a)),
     ];
   });
   return { entetes: ENTETES_EXPORT_XLSX, lignes };
@@ -1404,7 +1374,7 @@ export type SaisieOperation = {
   ville: string;
   nature_travaux: string;
   annee: PspAnnee;
-  /** 5 montants pour 2027→2031. */
+  /** Un montant par année de PSP_ANNEES. */
   programme: number[];
   remarques: string | null;
   /** Périmètre patrimonial structuré (V7.2) — optionnel (reste l'existant sinon). */
@@ -1547,24 +1517,6 @@ export const deplacerOperation = (
   return { ops: apres, deplacement };
 };
 
-/** Totaux programmés par catégorie budgétaire C (GE / GT / CP). */
-export const totauxParCategorie = (
-  ops: PspOperation[],
-): Record<PspCategorie, { total: number; nbOperations: number }> => {
-  const result: Record<PspCategorie, { total: number; nbOperations: number }> = {
-    GE: { total: 0, nbOperations: 0 },
-    GT: { total: 0, nbOperations: 0 },
-    CP: { total: 0, nbOperations: 0 },
-  };
-  for (const op of ops) {
-    const cle = result[op.categorie];
-    if (!cle) continue;
-    cle.total += totalOperation(op);
-    cle.nbOperations += 1;
-  }
-  return result;
-};
-
 /** Extrait le code « (d) » et le libellé d'un intitulé corps d'état. */
 export const extraireCorpsEtat = (
   corps: string,
@@ -1621,14 +1573,6 @@ export const extraireProgrammationsHistoriques = (
   }
   return out.sort((a, b) => a.annee - b.annee);
 };
-
-/** Années réellement programmées (montant > 0) dans un programme — indépendant de la référence. */
-export const anneesProgrammees = (programme: Record<string, number>): number[] =>
-  Object.entries(programme ?? {})
-    .map(([a, m]) => ({ annee: Number(a), montant: Number(m) || 0 }))
-    .filter((x) => Number.isFinite(x.annee) && x.montant > 0)
-    .map((x) => x.annee)
-    .sort((a, b) => a - b);
 
 /**
  * Fusionne un apport de programmation avec le programme existant SANS JAMAIS

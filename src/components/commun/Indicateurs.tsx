@@ -1,6 +1,7 @@
 /** Indicateurs communs : carte chiffre, barre empilée, bloc Engagé / Payé / Reste. */
 import type { ReactNode } from "react";
 
+import type { KpiExercice } from "@/lib/kanban/lignes";
 import { money0 } from "@/lib/formats";
 import { cn } from "@/lib/utils";
 
@@ -85,37 +86,25 @@ export function BarreEmpilee({
   );
 }
 
-export type KpiExercice = {
-  totalOperations: number;
-  budgetProgramme: number;
-  engage: number;
-  paye: number;
-  travauxEnCours: number;
-  terminees: number;
-  devisSans: number;
-  devisAttente: number;
-  devisRecus: number;
-};
-
 /** Budget, travaux et devis d'un exercice : même calcul et même forme partout. */
 export function KpiOperations({ kpi }: { kpi: KpiExercice }) {
-  const reste = kpi.budgetProgramme - kpi.engage;
-  const autres = Math.max(0, kpi.totalOperations - kpi.travauxEnCours - kpi.terminees);
+  const reste = kpi.budget - kpi.engage;
+  const autres = Math.max(0, kpi.totalOperations - kpi.enCours - kpi.terminees);
   return (
     <div className="grid gap-3 md:grid-cols-3">
       <BarreEmpilee
         titre="Budget programmé"
-        total={kpi.budgetProgramme > 0 ? money0(kpi.budgetProgramme) : "À définir"}
+        total={kpi.budget > 0 ? money0(kpi.budget) : "À définir"}
         format={money0}
         segments={[
-          { label: "Payé", valeur: kpi.paye, couleur: "var(--success)" },
+          { label: "Facturé", valeur: kpi.facture, couleur: "var(--success)" },
           {
-            label: "Engagé non payé",
-            valeur: Math.max(0, kpi.engage - kpi.paye),
+            label: "Reste à facturer",
+            valeur: kpi.reste,
             couleur: "var(--primary)",
           },
           {
-            label: reste < 0 ? "Dépassement" : "Reste",
+            label: reste < 0 ? "Dépassement" : "Reste à engager",
             valeur: Math.abs(reste),
             couleur: reste < 0 ? "var(--destructive)" : "var(--border)",
           },
@@ -126,12 +115,12 @@ export function KpiOperations({ kpi }: { kpi: KpiExercice }) {
         total={`${kpi.totalOperations} opérations`}
         segments={[
           { label: "Terminés", valeur: kpi.terminees, couleur: "var(--success)" },
-          { label: "En cours", valeur: kpi.travauxEnCours, couleur: "var(--primary)" },
+          { label: "Commandés ou en cours", valeur: kpi.enCours, couleur: "var(--primary)" },
           { label: "Pas commencés", valeur: autres, couleur: "var(--border)" },
         ]}
       />
       <BarreEmpilee
-        titre="Devis des opérations sans commande"
+        titre="Devis des opérations à commander"
         total={String(kpi.devisSans + kpi.devisAttente + kpi.devisRecus)}
         segments={[
           { label: "À demander", valeur: kpi.devisSans, couleur: "var(--destructive)" },

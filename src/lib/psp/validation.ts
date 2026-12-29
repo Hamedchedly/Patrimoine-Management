@@ -370,21 +370,6 @@ export function rechercherCommandes(
 
 // ── Montants de groupes ─────────────────────────────────────────────────────
 
-export const montantTotalCommandes = (
-  commandes: Pick<PspCommandeValidation, "montant_engage">[],
-): number => commandes.reduce((s, c) => s + (c.montant_engage ?? 0), 0);
-
-/** Montant total PSP = uniquement les commandes de périmètre « eligible ». */
-export const montantTotalEligible = (
-  commandes: Pick<PspCommandeValidation, "montant_engage" | "perimetre_psp">[],
-): number =>
-  commandes
-    .filter((c) => c.perimetre_psp === "eligible")
-    .reduce((s, c) => s + (c.montant_engage ?? 0), 0);
-
-export const montantTotalGroupes = (groupes: Pick<PspGroupeApercu, "montant_total">[]): number =>
-  groupes.reduce((s, g) => s + g.montant_total, 0);
-
 // ── Périmètre PSP (règles métier) ───────────────────────────────────────────
 
 /**

@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { AlertTriangle, CheckCircle2, ChevronRight, Plus } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ChevronRight, Copy, Plus } from "lucide-react";
 import { toast } from "sonner";
 
 import PspDemandeDevisWorkflow from "@/components/preparation-psp/PspDemandeDevisWorkflow";
@@ -20,9 +20,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { usePreparationTravaux } from "@/components/operations/AvantTravaux";
 import { money0 } from "@/lib/formats";
+import { ficheCommandeIsis } from "@/lib/kanban/etapes";
 import { creerCommandePassee } from "@/lib/kanban/functions";
-import { COLONNES_KANBAN, colonneKanbanSansForcage, type CarteKanban } from "@/lib/kanban/view";
+import type { LigneOperation } from "@/lib/kanban/lignes";
+import { COLONNES_KANBAN, colonneKanbanSansForcage } from "@/lib/kanban/view";
+import { POINTS_SYSTEMATIQUES, estClos, libellePoint } from "@/lib/psp/chantier";
 import {
   ETAT_PILOTAGE_LABELS,
   updatePspDevis,
@@ -39,19 +43,29 @@ type CandidatDevis = { id: string; entreprise: string };
 
 /** Assistant « étape suivante » — enregistre l'action qui fait avancer la carte. */
 export default function EtapeSuivanteDialog({
-  carte,
+  ligne,
   exercice,
   onClose,
   surOuvrirFiche,
   surChangement,
 }: {
-  carte: CarteKanban;
+  ligne: Extract<LigneOperation, { kind: "op" }>;
   exercice: number;
   onClose: () => void;
   surOuvrirFiche: () => void;
   surChangement: () => Promise<void>;
 }) {
+  const carte = ligne.carte;
   const op = carte.op;
+  const { data: preparation } = usePreparationTravaux();
+  const pointsOuverts = preparation?.disponible
+    ? POINTS_SYSTEMATIQUES.filter((cle) => {
+        const p = preparation.points.find(
+          (x) => x.psp_ligne_id === carte.psp_ligne_id && x.cle === cle,
+        );
+        return !p || !estClos(p);
+      })
+    : [];
   const colonneLabel =
     COLONNES_KANBAN.find((c) => c.code === carte.colonne)?.label ?? carte.colonne;
   // V8.26 — colonne réelle déduite des données (sans le forçage) — pour l'alerte de conflit.
@@ -143,7 +157,7 @@ export default function EtapeSuivanteDialog({
           tranche_code: carte.tranche,
           adresse: carte.adresse,
           libelle: carte.nature,
-          montant_prevu: carte.montant,
+          montant_prevu: carte.devisRetenu?.montant ?? carte.montant,
           entreprise: cpEntreprise.trim(),
           numero_commande: cpNumero.trim() || null,
           date_commande: cpDate,
@@ -323,9 +337,32 @@ export default function EtapeSuivanteDialog({
 
           {carte.colonne === "commande_a_passer" || carte.colonne === "devis_recus" ? (
             <section className="space-y-1.5 rounded-md border p-3">
-              <h3 className="text-xs font-semibold text-foreground">
-                Enregistrer la commande passée
-              </h3>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-xs font-semibold text-foreground">Commande passée sur ISIS</h3>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-7 text-xs"
+                  onClick={() =>
+                    void navigator.clipboard
+                      .writeText(ficheCommandeIsis(ligne))
+                      .then(() => toast.success("Informations copiées."))
+                      .catch(() => toast.error("Copie impossible depuis ce navigateur."))
+                  }
+                >
+                  <Copy className="size-3.5" /> Copier les informations
+                </Button>
+              </div>
+              {pointsOuverts.length > 0 ? (
+                <p className="flex items-start gap-1.5 text-xs text-warning-text">
+                  <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+                  <span>
+                    Pas encore réglé :{" "}
+                    {pointsOuverts.map((c) => libellePoint(c).toLowerCase()).join(", ")}. Vous
+                    pouvez quand même enregistrer la commande.
+                  </span>
+                </p>
+              ) : null}
               <Input
                 value={cpEntreprise}
                 onChange={(e) => setCpEntreprise(e.target.value)}
@@ -335,7 +372,7 @@ export default function EtapeSuivanteDialog({
                 <Input
                   value={cpNumero}
                   onChange={(e) => setCpNumero(e.target.value)}
-                  placeholder="N° de commande (si connu)"
+                  placeholder="N° de commande ISIS (si connu)"
                 />
                 <Input type="date" value={cpDate} onChange={(e) => setCpDate(e.target.value)} />
               </div>

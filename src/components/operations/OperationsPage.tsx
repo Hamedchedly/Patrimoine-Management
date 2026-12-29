@@ -3,19 +3,34 @@
  * Tableau, Kanban et compteurs partagent la même liste (voir lib/kanban/lignes).
  */
 import { useEffect, useMemo, useState } from "react";
+import { exerciceCourant } from "@/lib/dates";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Link } from "@tanstack/react-router";
-import { AlertTriangle, Columns3, Link2, Search, Send, Table2 } from "lucide-react";
+import {
+  AlertTriangle,
+  ClipboardCheck,
+  Columns3,
+  Inbox,
+  Link2,
+  Plus,
+  Search,
+  Send,
+  Table2,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import { EtatChargement, EtatErreur, EtatVide } from "@/components/commun/Etats";
 import { KpiOperations } from "@/components/commun/Indicateurs";
 import { Segments } from "@/components/commun/Segments";
+import { CLE_PREPARATION, usePreparationTravaux } from "@/components/operations/AvantTravaux";
 import CarteOperation, { type ActionsLigne } from "@/components/operations/CarteOperation";
 import CommandesARapprocher from "@/components/operations/CommandesARapprocher";
 import DeclarerTermineeDialog from "@/components/operations/DeclarerTermineeDialog";
+import DevisRecus from "@/components/operations/DevisRecus";
 import EtapeSuivanteDialog from "@/components/operations/EtapeSuivanteDialog";
+import NouvelleDemandeDialog from "@/components/operations/NouvelleDemandeDialog";
+import ListeControle from "@/components/operations/ListeControle";
 import TableauOperations from "@/components/operations/TableauOperations";
 import PageHeader, { LARGEUR_PAGE } from "@/components/PageHeader";
 import DevisGroupesParLotDialog from "@/components/suivi/DevisGroupesParLotDialog";
@@ -44,6 +59,7 @@ import {
   construireLignesOperations,
   correspondRecherche,
   groupeDeLigne,
+  avecCommandesSaisies,
   kpiExercice,
   trierLignes,
   type LigneOperation,
@@ -61,6 +77,8 @@ import {
   getPspSuiviAnnuel,
   getPspSuiviOperations,
 } from "@/lib/psp/prep.supabase.functions";
+import { alertesChantier, type PointAvantTravaux } from "@/lib/psp/chantier";
+import type { OperationCandidate } from "@/lib/psp/devis.recus";
 import type { SuiviOperationVue } from "@/lib/psp/suivi.foundation";
 import {
   appliquerErAdresse,
@@ -73,8 +91,15 @@ import { getEtatSite } from "@/lib/site.functions";
 import { useEtiquettesTranches } from "@/lib/tranches/etiquettes.hooks";
 import { cn } from "@/lib/utils";
 
+export const VUES_OPERATIONS = [
+  "tableau",
+  "kanban",
+  "preparer",
+  "devis-recus",
+  "rapprocher",
+] as const;
 export type RechercheOperations = {
-  vue?: "tableau" | "kanban" | "rapprocher" | undefined;
+  vue?: (typeof VUES_OPERATIONS)[number] | undefined;
   exercice?: number | undefined;
   etat?: GroupeKanban | undefined;
   q?: string | undefined;
@@ -90,6 +115,7 @@ const CLES = [
   "psp-suivi-operations",
   "kanban-commandes-passees",
   "kanban-clotures",
+  CLE_PREPARATION[0],
 ];
 
 export default function OperationsPage({
@@ -109,12 +135,14 @@ export default function OperationsPage({
     staleTime: 1000 * 60 * 5,
     retry: 1,
   });
-  // Exercice par défaut : le dernier qui contient des commandes. Au 1er janvier, la page
-  // reste donc sur l'année suivie tant que le nouveau fichier annuel n'est pas importé.
+  // Exercice par défaut : l'année en cours dès qu'elle est programmée (au 1er janvier, les
+  // commandes à passer), sinon le dernier exercice qui contient des commandes.
   const exercice =
     recherche.exercice ??
     (etatSite.data || etatSite.isError
-      ? (etatSite.data?.exercice ?? new Date().getFullYear())
+      ? etatSite.data && !etatSite.data.anneeProgrammee && etatSite.data.exercice
+        ? etatSite.data.exercice
+        : exerciceCourant()
       : null);
   const pret = exercice != null;
 
@@ -154,17 +182,23 @@ export default function OperationsPage({
     staleTime: 30_000,
     retry: false,
   });
+  const preparation = usePreparationTravaux();
   const { etiquettesParTranche } = useEtiquettesTranches();
 
   const operations = useMemo(() => (ops.data?.operations ?? []) as SuiviOperationVue[], [ops.data]);
   const parId = useMemo(() => new Map(operations.map((o) => [o.identite.id, o])), [operations]);
-  const lignesRegistre = useMemo(
-    () => (registre.data?.lignes ?? []) as LigneRegistreAnnuel[],
-    [registre.data],
-  );
   const commandesPassees = useMemo(
     () => (passees.data ?? []) as CommandePasseeKanban[],
     [passees.data],
+  );
+  const lignesRegistre = useMemo(
+    () =>
+      avecCommandesSaisies(
+        (registre.data?.lignes ?? []) as LigneRegistreAnnuel[],
+        commandesPassees,
+        registre.data?.anneeImportee ?? true,
+      ),
+    [registre.data, commandesPassees],
   );
   const clotureParCle = useMemo(() => {
     const m = new Map<string, ClotureKanban>();
@@ -186,7 +220,65 @@ export default function OperationsPage({
       }),
     [lignesRegistre, parId, exercice, commandesPassees, clotureParCle],
   );
-  const kpi = useMemo(() => kpiExercice(lignesRegistre), [lignesRegistre]);
+  const pointsParOp = useMemo(() => {
+    const m = new Map<string, PointAvantTravaux[]>();
+    for (const p of preparation.data?.points ?? [])
+      m.set(p.psp_ligne_id, [...(m.get(p.psp_ligne_id) ?? []), p]);
+    return m;
+  }, [preparation.data]);
+  const planningParOp = useMemo(
+    () => new Map((preparation.data?.planning ?? []).map((p) => [p.psp_ligne_id, p])),
+    [preparation.data],
+  );
+  const alertes = useMemo(() => {
+    const aujourdhui = new Date().toLocaleDateString("sv", { timeZone: "Europe/Paris" });
+    return new Map(
+      (preparation.data?.disponible ? toutes : []).flatMap((l) =>
+        l.kind === "op"
+          ? [
+              [
+                l.key,
+                alertesChantier({
+                  colonne: l.colonne,
+                  terminee: l.signaleeTerminee,
+                  points: pointsParOp.get(l.key) ?? [],
+                  planning: planningParOp.get(l.key) ?? null,
+                  aujourdhui,
+                }),
+              ] as const,
+            ]
+          : [],
+      ),
+    );
+  }, [toutes, preparation.data, pointsParOp, planningParOp]);
+  const nbUrgentes = [...alertes.values()].filter((a) =>
+    a.some((x) => x.niveau === "urgent"),
+  ).length;
+  // Devis reçus : toutes les opérations, car un devis peut viser un autre exercice.
+  const candidates = useMemo((): OperationCandidate[] => {
+    const deLExercice = new Set(toutes.map((l) => l.key));
+    return operations
+      .map((o) => ({
+        id: o.identite.id,
+        tranche: o.identite.tranche,
+        adresse: o.programmation.adresse_rue ?? o.programmation.adresse,
+        nature: o.programmation.nature,
+        demandes: o.consultation.entreprises.flatMap((e) =>
+          e.devis.map((d) => ({
+            id: d.id,
+            entreprise: d.entreprise || e.entreprise,
+            statut: d.statut,
+          })),
+        ),
+      }))
+      .sort(
+        (a, b) =>
+          Number(deLExercice.has(b.id)) - Number(deLExercice.has(a.id)) ||
+          a.tranche.localeCompare(b.tranche, "fr", { numeric: true }),
+      );
+  }, [operations, toutes]);
+  const nbDevisRecus = preparation.data?.devisRecus.length ?? 0;
+  const kpi = useMemo(() => kpiExercice(lignesRegistre, toutes), [lignesRegistre, toutes]);
 
   // Saisie locale, reportée dans l'adresse de la page avec un léger délai.
   const [q, setQ] = useState(recherche.q ?? "");
@@ -226,6 +318,7 @@ export default function OperationsPage({
   const [declaree, setDeclaree] = useState<LigneOperation | null>(null);
   const [selection, setSelection] = useState<Set<string> | null>(null);
   const [devisGroupes, setDevisGroupes] = useState(false);
+  const [demande, setDemande] = useState(false);
 
   // Adresse exacte du logement quand l'opération cite un ER (mails de demande de devis).
   const refsEr = useMemo(() => {
@@ -271,6 +364,7 @@ export default function OperationsPage({
   };
 
   const actions: ActionsLigne = {
+    alertes,
     surFiche: (l) => {
       if (l.kind === "op") surRecherche({ op: l.key });
       else setDeclaree(l);
@@ -340,6 +434,24 @@ export default function OperationsPage({
                   ),
                 },
                 {
+                  valeur: "preparer",
+                  label: (
+                    <>
+                      <ClipboardCheck aria-hidden /> Liste de contrôle
+                    </>
+                  ),
+                  ...(nbUrgentes > 0 ? { compte: nbUrgentes } : {}),
+                },
+                {
+                  valeur: "devis-recus",
+                  label: (
+                    <>
+                      <Inbox aria-hidden /> Devis reçus
+                    </>
+                  ),
+                  ...(nbDevisRecus > 0 ? { compte: nbDevisRecus } : {}),
+                },
+                {
                   valeur: "rapprocher",
                   label: (
                     <>
@@ -352,21 +464,23 @@ export default function OperationsPage({
                 },
               ]}
             />
-            <div className="relative min-w-52 flex-1 sm:max-w-sm">
-              <Search
-                className="absolute left-2.5 top-2.5 size-4 text-muted-foreground"
-                aria-hidden
-              />
-              <Input
-                type="search"
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                aria-label="Filtrer les opérations"
-                placeholder="Filtrer : tranche, adresse, travaux, entreprise…"
-                className="pl-9"
-              />
-            </div>
-            {vue !== "rapprocher" ? (
+            {vue !== "devis-recus" ? (
+              <div className="relative min-w-52 flex-1 sm:max-w-sm">
+                <Search
+                  className="absolute left-2.5 top-2.5 size-4 text-muted-foreground"
+                  aria-hidden
+                />
+                <Input
+                  type="search"
+                  value={q}
+                  onChange={(e) => setQ(e.target.value)}
+                  aria-label="Filtrer les opérations"
+                  placeholder="Filtrer : tranche, adresse, travaux, entreprise…"
+                  className="pl-9"
+                />
+              </div>
+            ) : null}
+            {vue !== "rapprocher" && vue !== "devis-recus" ? (
               <Select
                 value={recherche.cc ?? TOUS}
                 onValueChange={(v) => surRecherche({ cc: v === TOUS ? undefined : v })}
@@ -418,6 +532,9 @@ export default function OperationsPage({
             ))}
           </SelectContent>
         </Select>
+        <Button variant="outline" onClick={() => setDemande(true)}>
+          <Plus className="size-4" /> Nouvelle demande
+        </Button>
         <Button
           disabled={sansDevis.length === 0}
           title="Un mail par lot de travaux, aux entreprises habituelles. Vous relisez tout avant l'envoi."
@@ -447,9 +564,58 @@ export default function OperationsPage({
           ) : null
         ) : chargement ? (
           <EtatChargement libelle="Chargement des opérations…" />
+        ) : (vue === "preparer" || vue === "devis-recus") && !preparation.data?.disponible ? (
+          preparation.error ? (
+            <EtatErreur
+              titre="Impossible de charger la préparation des travaux"
+              erreur={preparation.error}
+              surReessayer={() => void preparation.refetch()}
+            />
+          ) : preparation.data ? (
+            <EtatVide
+              titre="Cette vue n'est pas encore activée"
+              texte="La base de données attend une mise à jour."
+            />
+          ) : (
+            <EtatChargement libelle="Chargement de la préparation des travaux…" />
+          )
+        ) : vue === "devis-recus" ? (
+          <DevisRecus
+            devis={preparation.data?.devisRecus ?? []}
+            operations={candidates}
+            surChangement={rafraichir}
+          />
+        ) : vue === "preparer" ? (
+          <ListeControle
+            lignes={filtrees}
+            points={pointsParOp}
+            planning={planningParOp}
+            alertes={alertes}
+            actions={actions}
+            surDemanderDevis={(cles) => {
+              setSelection(new Set(cles));
+              setDevisGroupes(true);
+            }}
+          />
         ) : (
           <>
             <KpiOperations kpi={kpi} />
+
+            {nbUrgentes > 0 ? (
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-destructive/40 bg-destructive/5 px-4 py-2 text-sm">
+                <AlertTriangle className="size-4 text-destructive" aria-hidden />
+                {nbUrgentes === 1
+                  ? "1 opération a un point à régler d'urgence avant travaux."
+                  : `${nbUrgentes} opérations ont un point à régler d'urgence avant travaux.`}
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => surRecherche({ vue: "preparer" })}
+                >
+                  Voir
+                </Button>
+              </div>
+            ) : null}
 
             {conflits.length > 0 || aConfirmer > 0 ? (
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-warning/40 bg-warning/10 px-4 py-2 text-sm">
@@ -587,7 +753,7 @@ export default function OperationsPage({
 
       {etape?.kind === "op" && exercice ? (
         <EtapeSuivanteDialog
-          carte={etape.carte}
+          ligne={etape}
           exercice={exercice}
           onClose={() => setEtape(null)}
           surOuvrirFiche={() => surRecherche({ op: etape.key })}
@@ -608,6 +774,13 @@ export default function OperationsPage({
           operation={ficheOp}
           onClose={() => surRecherche({ op: undefined })}
           onRefresh={rafraichir}
+        />
+      ) : null}
+      {demande && exercice ? (
+        <NouvelleDemandeDialog
+          exercice={exercice}
+          onClose={() => setDemande(false)}
+          surCreee={rafraichir}
         />
       ) : null}
       <DevisGroupesParLotDialog

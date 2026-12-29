@@ -6,6 +6,7 @@ import PspCorpsEtatSelect from "@/components/preparation-psp/PspCorpsEtatSelect"
 import PspSecteurBadge from "@/components/preparation-psp/PspSecteurBadge";
 import { useRecherchePatrimoine } from "@/components/preparation-psp/useRecherchePatrimoine";
 import { useReferentielCorpsEtats } from "@/components/preparation-psp/useReferentielCorpsEtats";
+import { useAnneesFigees } from "@/components/preparation-psp/useAnneesFigees";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -80,9 +81,10 @@ export default function PspOperationForm({
    */
   horsPsp?: boolean;
 }) {
+  const figees = useAnneesFigees();
   const [corpsEtat, setCorpsEtat] = useState("");
   const [nature, setNature] = useState("");
-  const [programme, setProgramme] = useState<number[]>([0, 0, 0, 0, 0]);
+  const [programme, setProgramme] = useState<number[]>(() => PSP_ANNEES.map(() => 0));
   const [statut, setStatut] = useState("a_definir");
   const [priorite, setPriorite] = useState("normale");
   const [remarques, setRemarques] = useState("");
@@ -111,7 +113,7 @@ export default function PspOperationForm({
     } else {
       setCorpsEtat("");
       setNature("");
-      setProgramme([0, 0, 0, 0, 0]);
+      setProgramme(PSP_ANNEES.map(() => 0));
       setStatut("a_definir");
       setPriorite("normale");
       setRemarques("");
@@ -311,9 +313,9 @@ export default function PspOperationForm({
       ) : (
         <div>
           <Label className="text-xs font-semibold text-muted-foreground">
-            Montants programmés 2027-2031 (€)
+            Montants programmés (€)
           </Label>
-          <div className="mt-1 grid grid-cols-5 gap-1.5">
+          <div className="mt-1 grid grid-cols-3 gap-1.5 sm:grid-cols-6">
             {PSP_ANNEES.map((a, i) => (
               <div key={a} className="space-y-1">
                 <span className="block text-center font-mono text-xs font-semibold text-muted-foreground">
@@ -323,6 +325,9 @@ export default function PspOperationForm({
                   type="number"
                   min={0}
                   step={1000}
+                  aria-label={`Montant ${a}`}
+                  disabled={figees.has(a)}
+                  title={figees.has(a) ? `L'année ${a} est figée` : undefined}
                   value={Number(programme[i]) || ""}
                   onChange={(e) =>
                     setProgramme((p) => {

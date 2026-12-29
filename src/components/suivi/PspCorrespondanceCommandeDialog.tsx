@@ -13,6 +13,7 @@
  * année, score, raisons et conflits éventuels. Aucun rattachement automatique.
  */
 import { useState } from "react";
+import { money2 } from "@/lib/formats";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { AlertTriangle, FileSearch, Loader2 } from "lucide-react";
@@ -36,11 +37,6 @@ import {
 } from "@/lib/psp/prep.supabase.functions";
 import { libelleEntreprise } from "@/lib/psp/prep.v7";
 import { determinerRelationPeriode } from "@/lib/psp/suivi.rapprochement";
-
-const fmtMontant = (v: number | null | undefined): string => {
-  if (v == null) return "—";
-  return new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(v);
-};
 
 const NIVEAU_LABEL: Record<string, string> = {
   AUTO: "Correspondance forte",
@@ -173,7 +169,7 @@ export default function PspCorrespondanceCommandeDialog({
                 <span className="font-semibold">
                   {libelleEntreprise(commande.fournisseur, commande.numero_fournisseur)}
                 </span>
-                <span>Commandé : {fmtMontant(commande.budget)}</span>
+                <span>Commandé : {money2(commande.budget)}</span>
                 <span>Exercice : {commande.annee_exercice ?? "—"}</span>
               </div>
               <div className="mt-0.5 grid grid-cols-2 gap-x-3 gap-y-0.5 text-xs text-muted-foreground sm:grid-cols-3">
@@ -261,7 +257,7 @@ export default function PspCorrespondanceCommandeDialog({
                         <span>Adresse : {operation?.adresse ?? "—"}</span>
                         <span>Corps d'état : {operation?.corps_etat ?? "—"}</span>
                         <span>Nature : {operation?.nature_travaux ?? "—"}</span>
-                        <span>Programmé : {fmtMontant(operation?.montant_total)}</span>
+                        <span>Programmé : {money2(operation?.montant_total)}</span>
                         <span>
                           Entreprise :{" "}
                           {libelleEntreprise(commande?.fournisseur, commande?.numero_fournisseur)}
@@ -330,7 +326,7 @@ export default function PspCorrespondanceCommandeDialog({
                   <p>
                     Commande :{" "}
                     {libelleEntreprise(commande?.fournisseur, commande?.numero_fournisseur)} ·
-                    Commandé : {fmtMontant(commande?.budget)} · Exercice :{" "}
+                    Commandé : {money2(commande?.budget)} · Exercice :{" "}
                     {commande?.annee_exercice ?? "—"}
                   </p>
                   <p>

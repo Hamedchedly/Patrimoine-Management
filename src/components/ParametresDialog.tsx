@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { EtatErreur, EtatVide } from "@/components/commun/Etats";
 import { ReferentielChargesClienteleBody } from "@/components/preparation-psp/PspChargesClienteleDialog";
 import { ReferentielCorpsEtatsBody } from "@/components/preparation-psp/PspCorpsEtatsDialog";
+import { useAnneesFigees } from "@/components/preparation-psp/useAnneesFigees";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -98,6 +99,7 @@ function Enveloppes() {
   /** Uniquement les cellules modifiées par l'utilisateur. */
   const [saisies, setSaisies] = useState<Record<string, string>>({});
   const [enCours, setEnCours] = useState(false);
+  const figees = useAnneesFigees();
 
   const brouillon = useQuery({
     queryKey: ["psp-brouillon-supabase"],
@@ -148,7 +150,7 @@ function Enveloppes() {
     setEnCours(true);
     try {
       const lignes = Object.entries(valeurs)
-        .filter(([, v]) => v !== "")
+        .filter(([cle, v]) => v !== "" && !figees.has(Number(cle.split("|")[0])))
         .map(([cle, v]) => {
           const [annee, categorie] = cle.split("|");
           return {
@@ -198,6 +200,8 @@ function Enveloppes() {
                         aria-label={`Enveloppe ${cat.code} ${a}`}
                         placeholder="À définir"
                         className="tabnum h-8 min-w-24 text-right"
+                        disabled={figees.has(a)}
+                        title={figees.has(a) ? `L'année ${a} est figée` : undefined}
                         value={valeurs[cle] ?? ""}
                         onChange={(e) =>
                           setSaisies((p) => ({ ...p, [cle]: e.target.value.replace(/[^\d]/g, "") }))

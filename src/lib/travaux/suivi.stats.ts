@@ -18,6 +18,8 @@
 export type LigneStatsSuivi = {
   nature_analytique?: string | null;
   ligne_budget?: string | null;
+  /** Ligne programmée sans numéro de ligne budgétaire : identifiant qui en tient lieu. */
+  cle_budget?: string | null;
   engage?: number | null;
   paye?: number | null;
   budget?: number | null;
@@ -30,6 +32,7 @@ export type CatStatsSuivi = {
   hors: number;
   engage: number;
   paye: number;
+  aFacturer: number;
   reste: number;
   overrun: number;
   nbProg: number;
@@ -40,6 +43,7 @@ export type CatStatsSuivi = {
 export type StatsSuiviAnnuel = {
   engage: number;
   paye: number;
+  aFacturer: number;
   pct: number;
   pctTotal: number;
   pctPaye: number;
@@ -90,20 +94,68 @@ export const detecterLBIncoherentes = (
     }));
 };
 
-const eng = (rows: LigneStatsSuivi[]) => rows.reduce((s, r) => s + (r.engage || 0), 0);
-const pay = (rows: LigneStatsSuivi[]) => rows.reduce((s, r) => s + (r.paye || 0), 0);
+/** Ligne budgétaire, ou identifiant de la ligne programmée. Vide = hors programme. */
+export const cleBudget = (r: {
+  ligne_budget?: string | null;
+  cle_budget?: string | null;
+}): string => (r.ligne_budget ?? "").trim() || (r.cle_budget ?? "");
 
-/** V8.15 — enveloppe budgétaire : somme du budget par LIGNE BUDGÉTAIRE DISTINCTE. */
-export const enveloppeBudgetaireSuivi = (
-  rows: Array<{ ligne_budget?: string | null; budget?: number | null }>,
+const somme = (valeurs: Array<number | null | undefined>) =>
+  valeurs.reduce<number>((s, v) => s + (v ?? 0), 0);
+const eng = (rows: LigneStatsSuivi[]) => somme(rows.map((r) => r.engage));
+const pay = (rows: LigneStatsSuivi[]) => somme(rows.map((r) => r.paye));
+
+/**
+ * BUDGET : une ligne budgétaire partagée par plusieurs commandes compte UNE fois. Si ses lignes
+ * portent des montants différents, le plus élevé est retenu (le total ne dépend donc pas de
+ * l'ordre de lecture) et `detecterLBIncoherentes` le signale.
+ */
+export const enveloppeBudgetaire = (
+  rows: Array<Pick<LigneStatsSuivi, "ligne_budget" | "cle_budget" | "budget">>,
 ): number => {
   const parLB = new Map<string, number>();
   for (const r of rows) {
-    const lb = (r.ligne_budget ?? "").trim();
-    if (!lb) continue;
-    if (!parLB.has(lb)) parLB.set(lb, r.budget ?? 0);
+    const lb = cleBudget(r);
+    if (lb) parLB.set(lb, Math.max(parLB.get(lb) ?? 0, r.budget ?? 0));
   }
-  return [...parLB.values()].reduce((s, v) => s + v, 0);
+  return somme([...parLB.values()]);
+};
+
+/** Écart d'arrondi toléré (en euros) entre l'engagé et le payé. */
+export const ECART_ARRONDI = 1;
+
+/** RESTE À FACTURER d'une ligne : engagé moins payé, jamais négatif. */
+export const resteAFacturer = (l: Pick<LigneStatsSuivi, "engage" | "paye">): number =>
+  Math.max(0, (l.engage ?? 0) - (l.paye ?? 0));
+
+/** SOLDÉE : quelque chose est engagé et il ne reste rien à facturer. */
+export const estSoldee = (l: Pick<LigneStatsSuivi, "engage" | "paye">): boolean =>
+  (l.engage ?? 0) > 0 && resteAFacturer(l) <= ECART_ARRONDI;
+
+/** Budget, engagé, facturé et reste à facturer d'un ensemble de lignes : partout ce calcul. */
+export const totaliser = (lignes: LigneStatsSuivi[]) => ({
+  budget: enveloppeBudgetaire(lignes),
+  engage: eng(lignes),
+  facture: pay(lignes),
+  reste: somme(lignes.map(resteAFacturer)),
+});
+
+/**
+ * EXERCICE d'une ligne du suivi annuel sans commande : colonne dédiée, sinon année portant un
+ * montant, sinon année de l'import notée dans la remarque.
+ */
+export const exerciceLigneSuivi = (ligne: {
+  annee_exercice?: number | null;
+  programme?: Record<string, number> | null;
+  remarques?: string | null;
+}): number | null => {
+  if (ligne.annee_exercice) return Number(ligne.annee_exercice);
+  const annees = Object.entries(ligne.programme ?? {})
+    .filter(([, montant]) => Number(montant) > 0)
+    .map(([annee]) => Number(annee));
+  if (annees.length > 0) return Math.max(...annees);
+  const m = /import annuel\s+(\d{4})/i.exec(ligne.remarques ?? "");
+  return m ? Number(m[1]) : null;
 };
 
 /**
@@ -115,13 +167,11 @@ export const calculerStatsSuiviAnnuel = (
   suivi: LigneStatsSuivi[],
 ): StatsSuiviAnnuel => {
   const lignes = [...commandes, ...suivi];
-  const prog = lignes.filter((r) => !!r.ligne_budget);
-  const hors = lignes.filter((r) => !r.ligne_budget);
-  const engage = eng(lignes);
-  const paye = pay(lignes);
+  const prog = lignes.filter((r) => !!cleBudget(r));
+  const hors = lignes.filter((r) => !cleBudget(r));
+  const { budget: budgetTotal, engage, facture: paye, reste: aFacturer } = totaliser(lignes);
   const engProg = eng(prog);
   const engHors = eng(hors);
-  const budgetTotal = enveloppeBudgetaireSuivi(lignes);
 
   const pct = budgetTotal > 0 ? Math.round((engProg / budgetTotal) * 100) : 0;
   const pctTotal = budgetTotal > 0 ? Math.round((engage / budgetTotal) * 100) : 0;
@@ -133,9 +183,9 @@ export const calculerStatsSuiviAnnuel = (
   const cat: CatStatsSuivi[] = (["GT", "GE", "CP"] as const).map((code) => {
     const lignesCat = lignes.filter((r) => r.nature_analytique === code);
     const suiviCat = suivi.filter((l) => l.nature_analytique === code);
-    const progCat = lignesCat.filter((r) => !!r.ligne_budget);
-    const horsCat = lignesCat.filter((r) => !r.ligne_budget);
-    const budget = enveloppeBudgetaireSuivi(lignesCat);
+    const progCat = lignesCat.filter((r) => !!cleBudget(r));
+    const horsCat = lignesCat.filter((r) => !cleBudget(r));
+    const { budget, engage, facture, reste } = totaliser(lignesCat);
     const progEng = eng(progCat);
     const horsEng = eng(horsCat);
     return {
@@ -144,12 +194,13 @@ export const calculerStatsSuiviAnnuel = (
       // Segments mesurés en ENGAGÉ : le hors programmation n'a pas de budget.
       prog: progEng,
       hors: horsEng,
-      engage: eng(lignesCat),
-      paye: pay(lignesCat),
+      engage,
+      paye: facture,
+      aFacturer: reste,
       // V8.16d — reste = budget − engagé total (programmé + hors prog) ; overrun = engagé
       // total au-delà de l'enveloppe. La barre affiche prog + hors + reste dans 100 %.
-      reste: Math.max(0, budget - progEng - horsEng),
-      overrun: Math.max(0, progEng + horsEng - budget),
+      reste: Math.max(0, budget - engage),
+      overrun: Math.max(0, engage - budget),
       nbProg: progCat.length,
       nbHors: horsCat.length,
       nbSuivi: suiviCat.length,
@@ -159,6 +210,7 @@ export const calculerStatsSuiviAnnuel = (
   return {
     engage,
     paye,
+    aFacturer,
     pct,
     pctTotal,
     pctPaye,
@@ -171,8 +223,8 @@ export const calculerStatsSuiviAnnuel = (
     nProg: prog.length,
     nHors: hors.length,
     // Programmées = avec LB : avec n° de commande (commandes) vs sans commande (lignes suivi).
-    nProgCmd: commandes.filter((r) => !!r.ligne_budget).length,
-    nProgSuivi: suivi.filter((r) => !!r.ligne_budget).length,
+    nProgCmd: commandes.filter((r) => !!cleBudget(r)).length,
+    nProgSuivi: suivi.filter((r) => !!cleBudget(r)).length,
     cat,
   };
 };

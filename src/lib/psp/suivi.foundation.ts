@@ -22,7 +22,9 @@
  *  · aucun texte « Meilleure entreprise » : « Correspondance forte » /
  *    « Entreprise compatible » uniquement.
  */
+import { exerciceCourant } from "../dates.ts";
 import { etatMetier } from "../travaux/index.ts";
+import { estSoldee } from "../travaux/suivi.stats.ts";
 import {
   classerCorpsEtatDansFamille,
   type ProfilActivite,
@@ -489,21 +491,22 @@ export const rattacherCommandes = (
   return result.sort((a, b) => (a.numero_commande ?? "").localeCompare(b.numero_commande ?? ""));
 };
 
-/** Statut d'exécution dérivé des commandes liées (réutilise etatMetier). */
+/**
+ * Statut d'exécution dérivé des commandes : unique règle pour les opérations et les commandes
+ * importées. Une commande soldée est terminée, même si le fichier ne le précise pas.
+ */
 export const statutExecutionDepuisCommandes = (
-  commandes: CommandeLieeSuivi[],
+  commandes: Array<Pick<CommandeLieeSuivi, "etat_travaux" | "etat_commande" | "engage" | "paye">>,
   exercice: number,
 ): StatutExecutionCode => {
   if (commandes.length === 0) return "sans_commande";
   const etats = commandes.map((c) =>
-    etatMetier(
-      {
-        etat_travaux: c.etat_travaux,
-        etat_commande: c.etat_commande,
-        engage: c.engage,
-      },
-      exercice,
-    ),
+    estSoldee(c)
+      ? "Terminés"
+      : etatMetier(
+          { etat_travaux: c.etat_travaux, etat_commande: c.etat_commande, engage: c.engage },
+          exercice,
+        ),
   );
   if (etats.includes("Terminés")) return "travaux_termines";
   if (etats.includes("Pas réalisé")) return "pas_realisee";
@@ -612,7 +615,7 @@ export const construireSuiviOperation = (input: {
     decisions = [],
     patrimoine = { adresse: null, cc: null, sous_secteur: null },
     programmationStatut = null,
-    exercice = new Date().getFullYear(),
+    exercice = exerciceCourant(),
     dateRef = new Date(),
     joursReponse = JOURS_REPONSE_DEFAUT,
   } = input;

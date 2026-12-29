@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { money2 } from "@/lib/formats";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Link, createFileRoute } from "@tanstack/react-router";
@@ -53,7 +54,6 @@ import {
   adressesParTranche as adressesParTrancheLib,
   determinerLocataireActuel,
   estGarage,
-  formatMontantTravaux,
   libelleDateTravail,
   libelleNbCommandesTravaux,
   nomCompletOccupant,
@@ -1341,7 +1341,7 @@ function TravauxList({
                         ? formatDate(travail.date_travaux)
                         : null}
                     <span className="font-semibold text-foreground">
-                      {formatMontantTravaux(travail.cout)}
+                      {money2(travail.cout ?? 0)}
                     </span>
                   </div>
                   {travail.note &&

@@ -7,6 +7,7 @@
  * restent INTANGIBLES — seul psp_command_links est écrit par ce workflow.
  */
 import { useState } from "react";
+import { money2 } from "@/lib/formats";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { FileSearch, Link2, Unlink } from "lucide-react";
@@ -29,11 +30,6 @@ import {
   getPspCorrespondances,
 } from "@/lib/psp/prep.supabase.functions";
 import { deriverExerciceCorrespondance } from "@/lib/psp/suivi.rapprochement";
-
-const fmtMontant = (v: number | null | undefined): string => {
-  if (v == null) return "—";
-  return new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(v);
-};
 
 const NIVEAU_LABEL: Record<string, string> = {
   AUTO: "Correspondance forte",
@@ -203,7 +199,7 @@ export default function PspCorrespondancesSection({
               <span>{cmd.adresse ?? "Adresse —"}</span>
               <span>{cmd.corps_etat ?? "Corps d'état —"}</span>
               <span>{cmd.fournisseur ?? cmd.numero_fournisseur ?? "Entreprise —"}</span>
-              <span>Commandé : {fmtMontant(cmd.budget)}</span>
+              <span>Commandé : {money2(cmd.budget)}</span>
               <span>{cmd.descriptif ?? "Descriptif —"}</span>
             </div>
             <details className="mt-1">
@@ -281,7 +277,7 @@ export default function PspCorrespondancesSection({
                 <div className="space-y-1 text-xs">
                   <p>
                     Commande : {aRattacher.commande?.fournisseur ?? "—"} · Commandé :{" "}
-                    {fmtMontant(aRattacher.commande?.budget)}
+                    {money2(aRattacher.commande?.budget)}
                   </p>
                   <p>
                     Exercice : {aRattacher.commande?.annee_exercice ?? "—"} · Score :{" "}

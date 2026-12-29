@@ -15,6 +15,9 @@ export function messageErreur(erreur: unknown): { texte: string; detail: string 
         "La base de données ne répond pas. Vérifiez votre connexion, puis réessayez dans un instant.",
       detail,
     };
+  // Refus voulu par la base (année ou programmation figée) : le motif est déjà en clair.
+  const figee = /L'année \d{4} est figée[^\n]*/.exec(detail ?? "")?.[0];
+  if (figee) return { texte: figee, detail: null };
   if (/does not exist|schema cache|relation /.test(d))
     return {
       texte: "Cette fonction attend une mise à jour de la base de données.",

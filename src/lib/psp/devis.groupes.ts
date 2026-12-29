@@ -7,6 +7,7 @@
  * suggestions réelles (historique des commandes + activités validées).
  */
 
+import { referenceOperation } from "./devis.recus.ts";
 import { codeLotDepuis } from "./suivi.foundation.ts";
 
 /** Opération minimale nécessaire au regroupement et au mail. */
@@ -106,12 +107,19 @@ export const listeOperationsMail = (operations: OperationDevis[]): string =>
       return [
         `${i + 1}. Référence patrimoine : ${l.tranche}`,
         `   Adresse : ${adresse}`,
+        ...(l.pspLigneId ? [`   Référence à rappeler : ${referenceOperation(l.pspLigneId)}`] : []),
         ...(codeLot ? [`   Code lot : ${codeLot}`] : []),
         `   Nature des travaux : ${l.nature ?? "—"}`,
         `   Corps d'état : ${l.corps_etat ?? "—"}`,
       ].join("\n");
     })
     .join("\n");
+
+/**
+ * Au-delà, Outlook et Windows coupent ou refusent un lien « mailto: » : le texte est alors
+ * copié, et le mail s'ouvre avec les destinataires et l'objet seulement.
+ */
+export const LONGUEUR_MAX_MAILTO = 1900;
 
 /** Nombre de demandes (opération × entreprise) qui seront enregistrées. */
 export const compterDemandes = (

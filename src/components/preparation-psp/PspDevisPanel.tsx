@@ -16,7 +16,7 @@ import PspFournisseurSearch, {
 } from "@/components/preparation-psp/PspFournisseurSearch";
 import { money0 } from "@/lib/formats";
 import {
-  PSP_ANNEES,
+  ANNEES_PSP_OFFICIEL,
   statsDevis,
   totalOperation,
   type PspDevis,
@@ -483,8 +483,7 @@ export default function PspDevisPanel({
       ) : null}
 
       <p className="mt-2 text-xs text-muted-foreground">
-        Programmation couverte : {PSP_ANNEES[0] ?? 2027} à{" "}
-        {PSP_ANNEES[PSP_ANNEES.length - 1] ?? 2031}.
+        Programmation couverte : {ANNEES_PSP_OFFICIEL[0]} à {ANNEES_PSP_OFFICIEL.at(-1)}.
       </p>
     </div>
   );

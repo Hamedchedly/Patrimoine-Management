@@ -1,10 +1,21 @@
 import { useState } from "react";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Lock, LockOpen } from "lucide-react";
 
 import { CarteChiffre } from "@/components/commun/Indicateurs";
 import { Button } from "@/components/ui/button";
 import { money0 } from "@/lib/formats";
-import { PSP_ANNEES, kpiGlobal, type PspAnnee, type PspOperation } from "@/lib/psp/prep";
+import {
+  tranchesGardees,
+  type ReferenceFigee,
+  type TranchesGardees,
+} from "@/lib/psp/annees.figees";
+import {
+  ANNEES_PSP_OFFICIEL,
+  PSP_ANNEES,
+  kpiGlobal,
+  type PspAnnee,
+  type PspOperation,
+} from "@/lib/psp/prep";
 import {
   budgetDisponibleParAnnee,
   budgetDisponibleTotalReel,
@@ -41,6 +52,43 @@ function Barre({ enveloppe, programme }: { enveloppe: number; programme: number 
   );
 }
 
+/** « 28 tranches sur 30 gardées », avec le détail de celles qui sont sorties. */
+function Gardees({ annee, etat }: { annee: number; etat: TranchesGardees }) {
+  const [ouvert, setOuvert] = useState(false);
+  const mouvements = etat.sorties.length + etat.entrees.length;
+  return (
+    <div className="mt-1 text-xs">
+      <span className={etat.sorties.length > 0 ? "text-warning-text" : "text-muted-foreground"}>
+        {etat.gardees} tranches gardées sur {etat.total} depuis le verrouillage
+      </span>
+      {mouvements > 0 ? (
+        <button
+          type="button"
+          className="ml-2 cursor-pointer font-medium text-primary hover:underline"
+          aria-expanded={ouvert}
+          onClick={() => setOuvert((o) => !o)}
+        >
+          {ouvert ? "Masquer" : "Voir ce qui a bougé"}
+        </button>
+      ) : null}
+      {ouvert ? (
+        <ul className="mt-1 space-y-1">
+          {etat.sorties.map((s) => (
+            <li key={s.tranche}>
+              <strong>Tranche {s.tranche}</strong>, sortie de {annee}. {s.operations.join(" ; ")}
+            </li>
+          ))}
+          {etat.entrees.length > 0 ? (
+            <li>
+              <strong>Ajoutées en {annee} :</strong> {etat.entrees.join(", ")}
+            </li>
+          ) : null}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
 const GRILLE =
   "grid grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-1 md:grid-cols-[7rem_10rem_10rem_minmax(6rem,1fr)_12rem_auto]";
 
@@ -55,6 +103,9 @@ export default function PspKpi({
   enveloppes,
   onOuvrirEnveloppes,
   figee,
+  anneesFigees,
+  reference,
+  onFiger,
 }: {
   operations: PspOperation[];
   anneesFiltre: PspAnnee[];
@@ -62,11 +113,20 @@ export default function PspKpi({
   enveloppes: EnveloppeMap;
   onOuvrirEnveloppes: () => void;
   figee: boolean;
+  /** Années verrouillées ; null si la base ne gère pas encore le verrou. */
+  anneesFigees: number[] | null;
+  /** Programmation telle qu'elle était au dernier verrouillage. */
+  reference: ReferenceFigee | null;
+  onFiger: (annee: number, figer: boolean) => void;
 }) {
   const [ouverte, setOuverte] = useState<PspAnnee | null>(null);
   const kpi = kpiGlobal(operations);
   const budget = budgetDisponibleTotalReel(enveloppes);
-  const ecart = budget - kpi.programme;
+  const programmeOfficiel = ANNEES_PSP_OFFICIEL.reduce(
+    (s, a) => s + (kpi.parAnnee[String(a)] ?? 0),
+    0,
+  );
+  const ecart = budget - programmeOfficiel;
   const programmePar = programmeParAnneeCategorie(operations);
 
   return (
@@ -76,7 +136,7 @@ export default function PspKpi({
           label="Enveloppes sur 5 ans"
           valeur={budget > 0 ? money0(budget) : "À définir"}
         />
-        <CarteChiffre label="Programmé" valeur={money0(kpi.programme)} />
+        <CarteChiffre label="Programmé" valeur={money0(programmeOfficiel)} />
         <CarteChiffre
           label={ecart < 0 && budget > 0 ? "Dépassement" : "Reste à programmer"}
           valeur={budget > 0 ? money0(Math.abs(ecart)) : "À définir"}
@@ -98,6 +158,8 @@ export default function PspKpi({
             const programme = kpi.parAnnee[String(annee)] ?? 0;
             const enveloppe = budgetDisponibleParAnnee(annee, enveloppes);
             const deplie = ouverte === annee;
+            const verrou = anneesFigees?.includes(annee) ?? false;
+            const gardees = verrou ? null : tranchesGardees(reference, operations, annee);
             return (
               <li key={annee} className={cn("px-4 py-2 text-sm", actif && "bg-primary/5")}>
                 <div className={GRILLE}>
@@ -110,6 +172,9 @@ export default function PspKpi({
                       aria-label={`Filtrer le tableau sur ${annee}`}
                     />
                     <span className="tabnum">{annee}</span>
+                    {verrou ? (
+                      <Lock className="size-3.5 text-muted-foreground" aria-label="Année figée" />
+                    ) : null}
                   </label>
                   <span className="tabnum text-right md:text-left">
                     {money0(programme)}
@@ -137,6 +202,25 @@ export default function PspKpi({
                     />
                   </Button>
                 </div>
+                {gardees && gardees.total > 0 ? <Gardees annee={annee} etat={gardees} /> : null}
+                {annee > ANNEES_PSP_OFFICIEL[ANNEES_PSP_OFFICIEL.length - 1]! ? (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    À préparer. Cette année n'entre ni dans les totaux sur 5 ans, ni dans l'export.
+                  </p>
+                ) : null}
+                {deplie && anneesFigees && !figee && annee <= ANNEES_PSP_OFFICIEL.at(-1)! ? (
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t pt-3 text-xs">
+                    <p className="text-muted-foreground">
+                      {verrou
+                        ? "Année figée : les montants et les tranches ne bougent plus. Les devis, les dates et les commandes continuent."
+                        : "Figer l'année bloque ses montants et ses tranches. Les autres années restent ajustables."}
+                    </p>
+                    <Button size="sm" variant="outline" onClick={() => onFiger(annee, !verrou)}>
+                      {verrou ? <LockOpen className="size-4" /> : <Lock className="size-4" />}
+                      {verrou ? `Libérer ${annee}` : `Figer ${annee}`}
+                    </Button>
+                  </div>
+                ) : null}
                 {deplie ? (
                   <div className="mt-2 grid gap-4 border-t pt-3 pb-1 sm:grid-cols-3">
                     {CATEGORIES.map((cat) => {

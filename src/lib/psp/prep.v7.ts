@@ -14,6 +14,7 @@
  *    (psp_ligne_patrimoine) — la chaîne n'est jamais stockée.
  */
 import {
+  ANNEES_PSP_OFFICIEL,
   PSP_ANNEES,
   totalOperation,
   type PspAnnee,
@@ -126,17 +127,6 @@ export type CalculEnveloppe = {
   depassement: boolean;
 };
 
-export function calculEnveloppe(enveloppe: number, programme: number): CalculEnveloppe {
-  const restant = enveloppe - programme;
-  return {
-    enveloppe,
-    programme,
-    restant,
-    pourcentage: enveloppe > 0 ? programme / enveloppe : null,
-    depassement: enveloppe > 0 && restant < 0,
-  };
-}
-
 const CATEGORIES_BUDGET = ["GE", "GT", "CP"] as const;
 
 /**
@@ -159,7 +149,7 @@ export function budgetDisponibleTotalReel(
   enveloppes: EnveloppeMap,
   defautParAnnee: Record<string, number> = {},
 ): number {
-  return PSP_ANNEES.reduce(
+  return ANNEES_PSP_OFFICIEL.reduce(
     (s, a) => s + budgetDisponibleParAnnee(a, enveloppes, defautParAnnee),
     0,
   );

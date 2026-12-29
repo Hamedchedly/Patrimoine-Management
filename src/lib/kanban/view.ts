@@ -8,6 +8,8 @@
  * importée) est portée par la table `kanban_commandes_passees` et est confrontée
  * au prochain import. Aucune écriture ici.
  */
+import { exerciceCourant } from "../dates.ts";
+import type { StatutExecutionCode } from "../psp/suivi.foundation.ts";
 import type {
   ConsultationEntreprise,
   DevisSuivi,
@@ -272,6 +274,13 @@ export const COLONNE_DEPUIS_PILOTAGE: Partial<Record<string, ColonneKanban>> = {
   a_cloturer: "fin_des_travaux",
 };
 
+/** Colonne d'une ligne qui a une commande importée (opération ou commande seule). */
+export const colonneDepuisExecution = (statut: StatutExecutionCode): ColonneKanban => {
+  if (statut === "travaux_termines") return "fin_des_travaux";
+  if (statut === "travaux_en_cours" || statut === "travaux_a_demarrer") return "travaux_en_cours";
+  return "commande_passee"; // commande_passee ou pas_realisee (commande émise)
+};
+
 /**
  * Colonne « naturelle » dérivée des données RÉELLES (sans forçage manuel).
  * Ordre : exécution (commandes réelles) → commande passée manuelle → consultation.
@@ -282,9 +291,7 @@ export const colonneKanbanSansForcage = (
 ): ColonneKanban => {
   const exec = op.execution.statut;
   if (op.commandes.nb_commandes > 0) {
-    if (exec === "travaux_termines") return "fin_des_travaux";
-    if (exec === "travaux_en_cours" || exec === "travaux_a_demarrer") return "travaux_en_cours";
-    return "commande_passee"; // commande_passee ou pas_realisee (commande émise)
+    return colonneDepuisExecution(exec);
   }
   if (commandePassee) return "commande_passee"; // saisie manuelle, à confirmer à l'import
   const consult = op.consultation;
@@ -390,7 +397,7 @@ export const construireCartesKanban = (
 /** Années disponibles pour le sélecteur d'exercice (programmées + actuelles). */
 export const anneesKanban = (operations: SuiviOperationVue[]): number[] => {
   const set = new Set<number>();
-  const now = new Date().getFullYear();
+  const now = exerciceCourant();
   set.add(now);
   set.add(now + 1);
   for (const op of operations) {

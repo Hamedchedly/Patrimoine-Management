@@ -53,6 +53,9 @@ import {
   type PerimetreLigne,
 } from "./prep.v7.ts";
 import { rueDe } from "../adresses.ts";
+import { exerciceCourant } from "@/lib/dates";
+import { exerciceLigneSuivi } from "@/lib/travaux/suivi.stats";
+import { TYPES_DEMANDE, demandeHorsProgramme, type ReferenceFigee } from "./annees.figees.ts";
 import type { ChargesClienteleReferentiel } from "./prep.data.ts";
 import { fusionnerProgramme } from "./prep.ts";
 import { construireRevueAnciennesProgrammations } from "./prep.suivi.ts";
@@ -309,6 +312,9 @@ export const getPspBrouillon = createServerFn({ method: "POST" })
         type: programmation.type,
         statut: programmation.statut,
         remarques: programmation.remarques ?? null,
+        // Null tant que la base n'a pas les colonnes : la page masque alors le verrou.
+        annees_figees: (programmation.annees_figees ?? null) as number[] | null,
+        reference_figee: (programmation.reference_figee ?? null) as ReferenceFigee | null,
       },
       lignes: (lignes ?? []) as PspLignePersist[],
       devis,
@@ -355,6 +361,59 @@ export const createPspProgrammation = createServerFn({ method: "POST" })
       .single();
     if (e2) throw new Error(`Création de la préparation : ${e2.message}`);
     return created;
+  });
+
+/**
+ * Verrouille (ou libère) une année du brouillon. Au verrouillage, garde une copie des
+ * opérations pour montrer ensuite ce qui a bougé les années suivantes.
+ */
+export const figerAnneePsp = createServerFn({ method: "POST" })
+  .validator((d: unknown) =>
+    z
+      .object({
+        programmationId: z.string().uuid(),
+        annee: z.number().int().min(2000).max(2100),
+        figer: z.boolean(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase-ext/client.server");
+    const db = supabaseAdmin as any;
+    const { data: prog, error } = await db
+      .from("psp_programmations")
+      .select("annees_figees")
+      .eq("id", data.programmationId)
+      .single();
+    if (error) throw new Error(`Lecture de la programmation : ${error.message}`);
+    const autres = ((prog.annees_figees ?? []) as number[]).filter((a) => a !== data.annee);
+    const patch: { annees_figees: number[]; reference_figee?: ReferenceFigee } = {
+      annees_figees: data.figer ? [...autres, data.annee].sort((a, b) => a - b) : autres,
+    };
+    if (data.figer) {
+      const { data: lignes, error: eL } = await toutLire(() =>
+        db
+          .from("psp_lignes")
+          .select("id, tranche_code, nature_travaux, programme")
+          .eq("programmation_id", data.programmationId),
+      );
+      if (eL) throw new Error(`Lecture des lignes : ${eL.message}`);
+      patch.reference_figee = {
+        date: new Date().toISOString(),
+        lignes: ((lignes ?? []) as any[]).map((l) => ({
+          id: l.id,
+          tranche: l.tranche_code,
+          nature: l.nature_travaux,
+          programme: l.programme ?? {},
+        })),
+      };
+    }
+    const { error: eU } = await db
+      .from("psp_programmations")
+      .update(patch)
+      .eq("id", data.programmationId);
+    if (eU) throw new Error(`Verrouillage de l'année : ${eU.message}`);
+    return { annees_figees: patch.annees_figees };
   });
 
 /** Crée une ligne dans le brouillon (INSERT psp_lignes). */
@@ -1603,37 +1662,23 @@ export const createPspOperationComplete = createServerFn({ method: "POST" })
 // ── V8.3 — OPÉRATION HORS PSP (registre Opérations) ──────────────────────────
 
 /**
- * Création d'une opération HORS PSP depuis le registre « Opérations ».
- *
- * PSP et hors PSP = UNE SEULE entité opérationnelle (psp_lignes) : aucune table
- * parallèle. Une opération hors PSP :
- *   · n'a aucune programmation / année / ligne budgétaire / enveloppe / montant
- *     obligatoire (programmation_id = NULL, programme = {}, origine = 'hors_psp') ;
- *   · peut avoir TR, sous-secteur/CC (dérivés du patrimoine), adresse/périmètre,
- *     corps d'état, catégorie, nature, priorité, statut, notes, devis, entreprises
- *     consultées (mêmes tables PSP que les opérations PSP).
- *
- * Une opération vide sans information métier exploitable est REFUSÉE (§21) :
- * la TR seule ne suffit pas — au moins un corps d'état OU une nature des travaux.
+ * Nouvelle demande en cours d'année : chargé de clientèle, urgence ou rachat. Hors programme
+ * si l'année est en cours ou figée (la programmation arrêtée ne bouge pas), sinon ajoutée
+ * à la programmation à ajuster.
  */
-export const createPspOperationHorsPsp = createServerFn({ method: "POST" })
+export const creerDemandeTravaux = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z
       .object({
+        type: z.enum(["charge_clientele", "urgence", "rachat"]),
         trancheCode: z.string().min(1),
         categorie: z.enum(["GE", "GT", "CP"]),
         corpsEtatCode: z.string().nullish(),
         corpsEtat: z.string().nullish(),
-        natureTravaux: z.string().nullish(),
-        remarques: z.string().nullish(),
-        statut: z
-          .enum(["a_definir", "attente_agence", "attente_confirmation"])
-          .optional()
-          .default("a_definir"),
-        priorite: z
-          .enum(["prioritaire", "normale", "non_prioritaire"])
-          .optional()
-          .default("normale"),
+        natureTravaux: z.string().trim().min(3),
+        annee: z.number().int().min(2020).max(2100),
+        montant: z.number().min(0).max(100_000_000),
+        demandeur: z.string().trim().max(120),
         perimetres: perimetreInput.default([]),
       })
       .parse(d),
@@ -1641,69 +1686,71 @@ export const createPspOperationHorsPsp = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase-ext/client.server");
     const db = supabaseAdmin as any;
+    const { data: progs, error: eP } = await db
+      .from("psp_programmations")
+      .select("*")
+      .eq("type", "officielle")
+      .eq("statut", "brouillon")
+      .order("version", { ascending: false })
+      .limit(1);
+    if (eP) throw new Error(`Lecture de la programmation : ${eP.message}`);
+    const prog = progs?.[0] ?? null;
+    const horsProgramme =
+      !prog || demandeHorsProgramme(data.annee, exerciceCourant(), prog.annees_figees ?? []);
 
-    const corps = (data.corpsEtat ?? "").trim();
-    const nature = (data.natureTravaux ?? "").trim();
-    if (!corps && !nature) {
-      throw new Error(
-        "Opération refusée : renseignez au moins un corps d'état ou une nature des travaux.",
-      );
-    }
-
-    // V8.6.1.1 §6 — GARDE ANTI-DOUBLON : si une opération existe déjà avec la même
-    // TR ET le même corps d'état ET la même nature, on refuse la création (utilisez
-    // l'opération existante — jamais de deuxième copie). Une TR peut porter
-    // plusieurs opérations de natures différentes (cas légitimes conservés).
-    const { data: existantes } = await db
+    const { data: memeTranche, error: eD } = await db
       .from("psp_lignes")
-      .select("id, tranche_code, corps_etat, nature_travaux, origine")
+      .select("nature_travaux, programme")
       .eq("tranche_code", data.trancheCode);
-    const doublon = (existantes ?? []).find(
-      (l: any) =>
-        (l.corps_etat ?? "").trim().toLowerCase() === corps.toLowerCase() &&
-        (l.nature_travaux ?? "").trim().toLowerCase() === nature.toLowerCase(),
-    );
-    if (corps && nature && doublon) {
-      throw new Error(
-        `Opération refusée : une opération existe déjà sur la TR ${data.trancheCode} avec le même corps d'état et la même nature (${doublon.origine === "hors_psp" ? "hors PSP" : "préparation PSP"}). Utilisez l'opération existante ou modifiez la nature.`,
-      );
-    }
+    if (eD) throw new Error(`Lecture des opérations : ${eD.message}`);
+    const propre = (v: string | null) => (v ?? "").toLowerCase().replace(/\s+/g, " ").trim();
+    if (
+      (memeTranche ?? []).some(
+        (l: any) =>
+          propre(l.nature_travaux) === propre(data.natureTravaux) &&
+          String(data.annee) in (l.programme ?? {}),
+      )
+    )
+      return { id: null, horsProgramme, doublon: true };
 
+    const jour = new Date().toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" });
     const { data: ligne, error } = await db
       .from("psp_lignes")
       .insert({
-        programmation_id: null,
+        programmation_id: horsProgramme ? null : prog.id,
         tranche_code: data.trancheCode,
         categorie: data.categorie,
         corps_etat_code: data.corpsEtatCode ?? null,
-        corps_etat: corps || null,
-        nature_travaux: nature || null,
-        programme: {},
-        ligne_budget: null,
-        remarques: data.remarques ?? null,
-        statut: data.statut,
-        priorite: data.priorite,
-        origine: "hors_psp",
+        corps_etat: data.corpsEtat ?? null,
+        nature_travaux: data.natureTravaux,
+        // La clé de l'année est posée même à 0 : elle rattache la demande à son exercice.
+        programme: { [String(data.annee)]: data.montant },
+        remarques: `${TYPES_DEMANDE[data.type]} du ${jour}${data.demandeur ? `, ${data.demandeur}` : ""}`,
+        priorite: data.type === "urgence" ? "prioritaire" : "normale",
+        origine: horsProgramme ? "hors_psp" : "preparation",
       })
-      .select("*")
+      .select("id")
       .single();
-    if (error) throw new Error(`Création de l'opération hors PSP : ${error.message}`);
-
-    const perimetres = (data.perimetres ?? []).map((p) => ({
-      psp_ligne_id: (ligne as any).id,
-      tranche_code: data.trancheCode,
-      niveau: p.niveau,
-      rue: p.rue ?? null,
-      numero: p.numero ?? null,
-      lot_id: p.lotId ?? null,
-    }));
-    if (perimetres.length > 0) {
-      const { error: perErr } = await db.from("psp_ligne_patrimoine").insert(perimetres);
-      if (perErr) throw new Error(`Enregistrement du périmètre : ${perErr.message}`);
+    if (error) throw new Error(`Création de la demande : ${error.message}`);
+    if (data.perimetres.length > 0) {
+      const { error: eR } = await db.from("psp_ligne_patrimoine").insert(
+        data.perimetres.map((p) => ({
+          psp_ligne_id: ligne.id,
+          tranche_code: data.trancheCode,
+          niveau: p.niveau,
+          rue: p.rue ?? null,
+          numero: p.numero ?? null,
+          lot_id: p.lotId ?? null,
+        })),
+      );
+      if (eR) {
+        await db.from("psp_lignes").delete().eq("id", ligne.id);
+        throw new Error(`Enregistrement du périmètre : ${eR.message}`);
+      }
     }
-
-    return ligne as PspLignePersist;
+    return { id: ligne.id as string, horsProgramme, doublon: false };
   });
+
 // ── V8.1 — SOCLE SUIVI : lecture agrégée + recommandation d'entreprises ──────
 
 /**
@@ -2274,29 +2321,6 @@ export const getPspSuiviOperations = createServerFn({ method: "POST" })
   });
 
 /**
- * V8.8.3 — EXERCICE DE MATÉRIALISATION d'une ligne 'suivi' (fichier annuel N).
- * Projection stricte : une ligne annuelle sans commande est suivie UNIQUEMENT sur
- * l'exercice N du fichier qui l'a matérialisée. Dérivation sans état stocké :
- *  · clé de `programme` dont le montant est > 0 (cas normal : programme[N]=budget) ;
- *  · sinon parse de la remarque « import annuel NNNN » écrite par la matérialisation ;
- *  · sinon aucun (ligne orpheline → invisible des années futures).
- */
-export const exerciceLigneSuivi = (ligne: {
-  origine?: string | null;
-  programme?: Record<string, number> | null;
-  remarques?: string | null;
-}): number | null => {
-  if (ligne.origine !== "suivi") return null;
-  const prog = ligne.programme ?? {};
-  const annees = Object.keys(prog)
-    .map(Number)
-    .filter((a) => Number.isFinite(a) && (prog[String(a)] ?? 0) > 0);
-  if (annees.length > 0) return Math.max(...annees);
-  const m = /import annuel\s+(\d{4})/i.exec(ligne.remarques ?? "");
-  return m ? Number(m[1]) : null;
-};
-
-/**
  * V8.6.1 §4-§8 — REGISTRE OPÉRATIONNEL ANNUEL.
  *
  * Pour une année N, construit les lignes du registre à partir des données
@@ -2543,7 +2567,13 @@ export const getPspSuiviAnnuel = createServerFn({ method: "POST" })
     const commandeIdParLigne = new Map(
       liens.filter((l: any) => l.psp_ligne_id).map((l: any) => [l.psp_ligne_id, l.commande_id]),
     );
-    const commandesLieesId = new Set(liens.map((l: any) => l.commande_id));
+    // Commandes portées par une ligne d'opération ; toutes les autres ont leur propre ligne.
+    const commandesPortees = new Set<string>();
+    // Une année est importée dès qu'elle a une commande ou une ligne de suivi. Avant cela, son
+    // budget est celui de la programmation (même règle que la page Budget).
+    const anneeImportee =
+      commandes.length > 0 ||
+      lignes.some((l: any) => l.origine === "suivi" && exerciceLigneSuivi(l) === annee);
     const lignesRegistre: LigneRegistreAnnuel[] = [];
     const perimPar: Record<string, unknown[]> = {};
     for (const p of perim) (perimPar[p.psp_ligne_id] ??= []).push(p);
@@ -2556,6 +2586,11 @@ export const getPspSuiviAnnuel = createServerFn({ method: "POST" })
     for (const ligne of lignes) {
       const progAnnee = Number((ligne.programme ?? {})[String(annee)] ?? 0) || 0;
       const horsPsp = ligne.origine === "hors_psp";
+      // Une demande datée ne se montre que sur son année ; sans date, sur toutes.
+      const horsPspVisible =
+        horsPsp &&
+        (Object.keys(ligne.programme ?? {}).length === 0 ||
+          String(annee) in (ligne.programme ?? {}));
       // V8.6.2 — une ligne annuelle matérialisée ('suivi') est suivie sur SON
       // exercice uniquement (année de matérialisation dérivée du programme ou
       // de la remarque « import annuel N »). Elle ne doit JAMAIS apparaître dans
@@ -2570,7 +2605,7 @@ export const getPspSuiviAnnuel = createServerFn({ method: "POST" })
       //  · une ligne 'suivi' matérialisée depuis le fichier annuel N n'apparaît
       //    que sur son exercice de matérialisation (jamais sur les années futures) ;
       //  · un devis (psp_devis) ne détermine JAMAIS l'année de suivi.
-      let visibleAnnee = progAnnee > 0 || horsPsp || Boolean(commandeLiee) || origineSuivi;
+      let visibleAnnee = progAnnee > 0 || horsPspVisible || Boolean(commandeLiee) || origineSuivi;
       if (visibleAnnee) {
         if (
           origineSuivi &&
@@ -2580,11 +2615,12 @@ export const getPspSuiviAnnuel = createServerFn({ method: "POST" })
         ) {
           visibleAnnee = false;
         }
-        if (!origineSuivi && !horsPsp && progAnnee <= 0 && !commandeLiee) {
+        if (!origineSuivi && !horsPspVisible && progAnnee <= 0 && !commandeLiee) {
           visibleAnnee = false;
         }
       }
       if (!visibleAnnee) continue;
+      if (commandeLiee) commandesPortees.add(commandeLiee.id);
 
       const tranche: any = tranchePar.get(ligne.tranche_code);
       const vue = construireSuiviOperation({
@@ -2664,13 +2700,16 @@ export const getPspSuiviAnnuel = createServerFn({ method: "POST" })
               return d.fournisseur_id ? (numeroParFournisseur.get(d.fournisseur_id) ?? nom) : nom;
             })
             .filter(Boolean),
-          ligneBudget: ligne.ligne_budget,
-          budget: commandeLiee?.budget ?? null,
+          ligneBudget: commandeLiee ? commandeLiee.ligne_budget : ligne.ligne_budget,
+          // Hors programme : le montant estimé ne grossit pas le budget de l'année.
+          cleBudget: anneeImportee || horsPsp ? null : ligne.id,
+          budget:
+            commandeLiee?.budget ?? (origineSuivi || !anneeImportee ? progAnnee || null : null),
           programmeAnnee: progAnnee || null,
           commande: (commandeLiee ?? null) as CommandeAnnuelle | null,
           // V8.16 — engagé/payé de la ligne suivi sans commande (colonnes migration V8.16).
-          engage: ligne.montant_engage ?? null,
-          paye: ligne.montant_paye ?? null,
+          engage: (commandeLiee ? commandeLiee.engage : ligne.montant_engage) ?? null,
+          paye: (commandeLiee ? commandeLiee.paye : ligne.montant_paye) ?? null,
           consultation: {
             nb_demandes: vue.consultation.nb_demandes,
             nb_devis_recus: vue.consultation.nb_devis_recus,
@@ -2685,7 +2724,7 @@ export const getPspSuiviAnnuel = createServerFn({ method: "POST" })
     //    (données réelles du fichier annuel importé ; origine dérivée de la
     //    ligne budgétaire : présente = PSP, absente = Hors PSP).
     for (const c of commandesAnnuelle) {
-      if (commandesLieesId.has(c.id)) continue;
+      if (commandesPortees.has(c.id)) continue;
       const tranche: any = tranchePar.get(c.tranche_code);
       const lb = (c.ligne_budget ?? "").trim();
       lignesRegistre.push(
@@ -2716,6 +2755,7 @@ export const getPspSuiviAnnuel = createServerFn({ method: "POST" })
 
     return {
       annee,
+      anneeImportee,
       anneesDisponibles,
       lignes: lignesRegistre,
       // Nombre de lignes annuelles SANS commande vues dans les imports (données
@@ -3354,7 +3394,7 @@ export const getPspRevueAnciennes = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z
       .object({ anneeReference: z.number().int().min(2000).max(2100) })
-      .parse(d ?? { anneeReference: new Date().getFullYear() }),
+      .parse(d ?? { anneeReference: exerciceCourant() }),
   )
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase-ext/client.server");

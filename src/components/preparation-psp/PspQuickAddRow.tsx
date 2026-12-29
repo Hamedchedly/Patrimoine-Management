@@ -20,6 +20,7 @@ import PspCorpsEtatSelect from "@/components/preparation-psp/PspCorpsEtatSelect"
 import PspSecteurBadge from "@/components/preparation-psp/PspSecteurBadge";
 import { useRecherchePatrimoine } from "@/components/preparation-psp/useRecherchePatrimoine";
 import { useReferentielCorpsEtats } from "@/components/preparation-psp/useReferentielCorpsEtats";
+import { useAnneesFigees } from "@/components/preparation-psp/useAnneesFigees";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -71,6 +72,7 @@ export default function PspQuickAddRow({
 
   const [corpsEtat, setCorpsEtat] = useState("");
   const [nature, setNature] = useState("");
+  const figees = useAnneesFigees();
   const [montants, setMontants] = useState<Record<string, number>>({});
   const [devisCoche, setDevisCoche] = useState(false);
   const [fournisseurQ, setFournisseurQ] = useState("");
@@ -322,13 +324,16 @@ export default function PspQuickAddRow({
         />
       </TableCell>
 
-      {/* Montants 2027-2031 */}
+      {/* Montants par année */}
       {PSP_ANNEES.map((a: PspAnnee) => (
         <TableCell key={a} className="py-1.5">
           <Input
             type="text"
             inputMode="numeric"
             className="tabnum h-8 w-20 text-right text-xs"
+            aria-label={`Montant ${a}`}
+            disabled={figees.has(a)}
+            title={figees.has(a) ? `L'année ${a} est figée` : undefined}
             value={montants[String(a)] ?? ""}
             onChange={(e) => {
               const n = Number(e.target.value.replace(/[^\d]/g, "")) || 0;

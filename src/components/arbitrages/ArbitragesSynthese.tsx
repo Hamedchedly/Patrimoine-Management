@@ -18,7 +18,7 @@ import {
   type ArbitrageSecurite,
   type BudgetsArbitrage,
 } from "@/lib/psp/arbitrages";
-import { PSP_ANNEES } from "@/lib/psp/prep";
+import { ANNEES_PSP_OFFICIEL } from "@/lib/psp/prep";
 import { cn } from "@/lib/utils";
 
 const LIBELLES = { GT: "Gros travaux", GE: "Gros entretien", CP: "Composants" } as const;
@@ -37,7 +37,7 @@ export default function ArbitragesSynthese({
   const synthese = syntheseBudget(lignes, securite, budgets);
   const enveloppesDifferentes = enveloppes
     ? CATEGORIES_ARBITRAGE.flatMap((c) =>
-        PSP_ANNEES.flatMap((annee, i) =>
+        ANNEES_PSP_OFFICIEL.flatMap((annee, i) =>
           enveloppes[c][i] !== budgets[c][i]
             ? [`${c} ${annee} : ${money0(enveloppes[c][i])} au lieu de ${money0(budgets[c][i])}`]
             : [],
@@ -74,7 +74,7 @@ export default function ArbitragesSynthese({
               <TableHeader>
                 <TableRow>
                   <TableHead />
-                  {PSP_ANNEES.map((a) => (
+                  {ANNEES_PSP_OFFICIEL.map((a) => (
                     <TableHead key={a} className="text-right">
                       {a}
                     </TableHead>

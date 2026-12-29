@@ -83,8 +83,8 @@
 
 | ID | Fonctionnalité | Règles / comportement | À vérifier |
 | --- | --- | --- | --- |
-| NAV-01 | Barre de navigation fixe sur toutes les pages | Liens : Accueil · Budget · Préparation PSP · Arbitrages · Opérations (compteur des commandes à rapprocher) · menus « Référentiels » et « Admin ». Date du dernier import et recherche globale (Ctrl+K) à droite | [ ] Lien actif surligné |
-| NAV-02 | Menu « Référentiels » | Fournisseurs (filtres vides), Adresses (recherche vide), Données CMD | [ ] Chaque entrée ouvre la bonne page · [ ] Le menu se ferme au clic |
+| NAV-01 | Menu latéral permanent (tiroir sur mobile) et barre du haut | Accueil · Adresses · Programmation (Préparation PSP, Arbitrages) · Opérations (compteur à rapprocher) · Budget · Fournisseurs · Imports et données ; en bas : Paramètres, Modèles de mail, signalements. Barre du haut : fil d'Ariane, date des données, recherche (Ctrl+K) | [ ] Lien actif surligné · [ ] Le tiroir se ferme au clic |
+| NAV-02 | Groupes du menu | « Programmation » et « Imports et données » se déplient ; le groupe de la page ouverte reste déplié | [ ] Chaque entrée ouvre la bonne page |
 | NAV-03 | Menu « Admin » — section Import | Import Patrimoine (ISIS), Import Suivi budgétaire annuel, Import Historique CMD | [ ] Liens fonctionnels |
 | NAV-04 | Admin › Paramètres | Ouvre `ParametresDialog` : référentiel Chargés clientèle et Corps d'état | [ ] Dialogue s'ouvre / se ferme · [ ] Modifications persistées |
 | NAV-05 | Admin › « Historique de changements » | Pointe vers `/dashboard-travaux` (journal des versions et résolutions) | [ ] **Pas de page dédiée** : l'utilisateur trouve-t-il le journal ? |
@@ -149,6 +149,7 @@ Paramètres d'URL : `q`, `ville`, `tranche`, `rue`, `adresse`, `cc`, `lot` (fich
 | ADR-08 | Ouverture fiche commande en overlay | `CommandeFicheDialog` sans quitter la page (cf. DSH-12) | [ ] — |
 | ADR-09 | Retour contextuel « ← Fiche fournisseur » | Si arrivé depuis une fiche fournisseur (`retour`) | [ ] Retour au bon fournisseur |
 | ADR-10 | Réinitialiser la recherche | Bouton dans l'état « Aucun résultat » | [ ] — |
+| ADR-REP | Repères de travaux | À chaque niveau (ville, tranche, adresse, logement, recherche) : pictogramme « travaux ces 5 dernières années » et « travaux prévus cette année » (commandes non terminées, travaux saisis, programmation). Pâle quand les travaux portent sur toute la tranche (`lib/travaux/indicateurs.ts`) | [ ] Le repère suit l'année en cours |
 
 ---
 
@@ -188,12 +189,12 @@ Paramètres d'URL : `commande` (fiche ouverte), `de`, `a` (bornes d'années). Re
 | ID | Fonctionnalité | Règles | À vérifier |
 | --- | --- | --- | --- |
 | DSH-01 | Bandeau « Dernier import » | Date du dernier import de l'exercice ; bouton de vérification manuelle d'un nouvel import (toasts « Nouvelle importation détectée », « Aucune… », « L'import affiché a été supprimé ») | [ ] Détection correcte |
-| DSH-02 | Filtres | Période (slider d'années) visible ; le reste dans le menu « Filtres » : nature (GT/GE/CP), programmées ou hors programme, tranches, villes, corps d'état, états, chargés d'opération, montant, archivées. Les filtres s'appliquent aux chiffres, aux tuiles, à la liste et à l'export | [ ] Les archivées (absentes du dernier fichier de leur année) ne comptent que si « Inclure les commandes archivées » est coché |
+| DSH-02 | Filtres | Période (slider d'années), recherche et « Anomalies seulement » visibles ; le reste dans le menu « Filtres » : nature (GT/GE/CP), programmées ou hors programme, tranches, villes, corps d'état, états, chargés d'opération, montant, archivées. Tous les filtres s'appliquent aux chiffres, à la carte, aux tuiles, à la liste et à l'export | [ ] Les archivées (absentes du dernier fichier de leur année) ne comptent que si « Inclure les commandes archivées » est coché |
 | DSH-03 | Chiffres clés | Budget, engagé, reste à engager, facturé (= payé du suivi), reste à facturer (engagé non payé, commande par commande) | [ ] Formules (§12.3) · [ ] Enveloppe = somme des budgets par **ligne budgétaire distincte** |
 | DSH-04 | Avancement budgétaire par catégorie | Barres GT/GE/CP : programmé + hors programmation + reste, dépassement signalé | [ ] Dépassement > 100 % affiché |
 | DSH-05 | Répartition (`lib/travaux/repartition.ts`) | Tuiles corps d'état, lignes budgétaires, tranches, villes, adresses, logements, entreprises, chargés ; un clic ouvre le détail en fenêtre (recherche, tri, puis lignes du groupe et fiche commande). Carte des villes dans sa propre fenêtre | [ ] Totaux = chiffres clés |
 | DSH-06 | Export de facturation | Excel : reste à facturer, facturé, toutes les lignes, puis totaux par entreprise, corps d'état, nature et tranche. Suit les filtres de la page | [ ] Totaux = chiffres clés |
-| DSH-07 | Liste des lignes | Fenêtre « Toutes les lignes » : recherche, tri, anomalies seulement, pagination | [ ] Lignes « Sans commande » |
+| DSH-07 | Liste des lignes | En bas de page, 10 par page, triable ; la carte « Montant engagé par ville » est affichée à côté de la nature du budget | [ ] Lignes « Sans commande » · [ ] Un filtre ramène à la page 1 |
 | DSH-08 | États métier | Terminés · Attente validation · Annulée · En cours · Pas réalisé · Sans état (règle §12.2) | [ ] « Pas réalisé » jamais sur l'exercice courant |
 | DSH-09 | Anomalies de données | Alertes par commande (`getAlertesCommande`) : montants négatifs, payé > engagé, etc. | [ ] Liste exhaustive des contrôles |
 | DSH-10 | Conflit de version | Comparaison Version actuelle (A) / importée (B) ; « Garder l'ancienne » / « Garder la nouvelle » ; décision **réutilisée aux prochains imports** | [ ] Décision mémorisée · [ ] Traçabilité (`travaux_commandes_historique`) |

@@ -87,7 +87,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {
         rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap",
+        href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap",
       },
       { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
     ],
@@ -122,7 +122,7 @@ function RootComponent() {
       {/* Formulaire « Signaler un problème », ouvert depuis le menu Admin. */}
       <BugReportLauncher />
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <div id="contenu" tabIndex={-1} className="outline-none">
+      <div id="contenu" tabIndex={-1} className="outline-none lg:ml-60">
         <Outlet />
       </div>
       <Toaster position="bottom-right" />

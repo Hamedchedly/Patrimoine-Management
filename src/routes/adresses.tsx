@@ -62,6 +62,10 @@ import {
   rechercherPatrimoine,
   type OccupantActuel,
 } from "@/lib/adresses";
+import { LegendeReperes, RepereTravaux } from "@/components/commun/RepereTravaux";
+import { exerciceCourant } from "@/lib/dates";
+import { cleAdresse } from "@/lib/travaux/indicateurs";
+import { getReperesTravaux } from "@/lib/travaux/indicateurs.functions";
 import { formatDateCommandeFr, extraireWNotes } from "@/lib/psp/validation";
 import {
   getPspEnrichissementCommandes,
@@ -101,6 +105,14 @@ function AdressesPage() {
   const fetchAdresses = useServerFn(getAdresses);
   const fetchVilles = useServerFn(getVilles);
   const fetchCc = useServerFn(getCcParTranche);
+  const fetchReperes = useServerFn(getReperesTravaux);
+  const { data: reperesData } = useQuery({
+    queryKey: ["reperes-travaux"],
+    queryFn: () => fetchReperes(),
+    staleTime: 1000 * 60 * 5,
+  });
+  const reperes = reperesData?.reperes;
+  const exercice = reperesData?.exercice ?? exerciceCourant();
 
   const { data: villes, isLoading: isLoadingVilles } = useQuery({
     queryKey: ["villes"],
@@ -384,6 +396,7 @@ function AdressesPage() {
           />
         ) : (
           <div className="space-y-6">
+            <LegendeReperes exercice={exercice} />
             {/* Mode Recherche — résultats hiérarchiques groupés */}
             {searchMode && resultatsRecherche && (
               <div className="space-y-6">
@@ -416,6 +429,10 @@ function AdressesPage() {
                         >
                           <span className="flex items-center gap-2 font-medium text-primary">
                             <MapPin className="size-4 shrink-0" /> {row.ville}
+                            <RepereTravaux
+                              repere={reperes?.villes[row.ville]}
+                              exercice={exercice}
+                            />
                           </span>
                           <span className="text-xs text-muted-foreground">
                             {row.tranches} tranche{row.tranches > 1 ? "s" : ""} · {row.lots} lots
@@ -446,6 +463,10 @@ function AdressesPage() {
                           <span className="flex min-w-0 flex-col">
                             <span className="flex items-center gap-2 font-medium text-primary">
                               <MapPin className="size-4 shrink-0" /> {row.adresse}
+                              <RepereTravaux
+                                repere={reperes?.adresses[cleAdresse(row.tranche, row.adresse)]}
+                                exercice={exercice}
+                              />
                             </span>
                             <span className="text-xs text-muted-foreground">
                               {row.ville} · Tranche {row.tranche} · {row.lots} lots
@@ -476,6 +497,10 @@ function AdressesPage() {
                         >
                           <span className="flex items-center gap-2 font-medium text-primary">
                             <Building2 className="size-4 shrink-0" /> Tranche {row.tranche}
+                            <RepereTravaux
+                              repere={reperes?.tranches[row.tranche]}
+                              exercice={exercice}
+                            />
                           </span>
                           <span className="text-xs text-muted-foreground">
                             {row.ville ? `${row.ville} · ` : ""}
@@ -547,7 +572,10 @@ function AdressesPage() {
                         >
                           <KeyRound className="size-4 shrink-0 text-primary" />
                           <span className="flex min-w-0 flex-col">
-                            <span className="font-mono font-semibold">{row.code}</span>
+                            <span className="flex items-center gap-2 font-mono font-semibold">
+                              {row.code}
+                              <RepereTravaux repere={reperes?.lots[row.code]} exercice={exercice} />
+                            </span>
                             <span className="text-xs text-muted-foreground">
                               {row.adresse} · {row.ville} · Tranche {row.tranche}
                             </span>
@@ -620,6 +648,10 @@ function AdressesPage() {
                               className="flex w-full items-center gap-2 text-left text-primary hover:underline"
                             >
                               <MapPin className="size-4 shrink-0" /> {row.ville}
+                              <RepereTravaux
+                                repere={reperes?.villes[row.ville]}
+                                exercice={exercice}
+                              />
                             </button>
                           </td>
                           <td className="px-2.5 py-3 sm:px-4 text-muted-foreground">
@@ -669,6 +701,7 @@ function AdressesPage() {
                       <h3 className="flex items-center gap-2 text-sm font-semibold">
                         <Building2 className="size-4 text-primary" /> Tranche {t.code}
                         <EtiquetteTranche etiquette={etiquettesParTranche[t.code] ?? null} />
+                        <RepereTravaux repere={reperes?.tranches[t.code]} exercice={exercice} />
                       </h3>
                       <div className="flex items-center gap-3">
                         <span className="text-xs text-muted-foreground">
@@ -709,6 +742,10 @@ function AdressesPage() {
                         >
                           <span className="flex items-center gap-2 font-medium text-primary">
                             <MapPin className="size-4 shrink-0" /> {a.adresse}
+                            <RepereTravaux
+                              repere={reperes?.adresses[cleAdresse(t.code, a.adresse)]}
+                              exercice={exercice}
+                            />
                           </span>
                           <span className="text-xs text-muted-foreground">
                             {a.lots} lot{a.lots > 1 ? "s" : ""}
@@ -729,6 +766,7 @@ function AdressesPage() {
                     <MapPin className="size-4 text-primary" /> Adresses · {ville}
                     <span className="font-normal text-muted-foreground">· Tranche {tranche}</span>
                     <EtiquetteTranche etiquette={etiquettesParTranche[tranche] ?? null} />
+                    <RepereTravaux repere={reperes?.tranches[tranche]} exercice={exercice} />
                   </h2>
                   <div className="flex items-center gap-3">
                     <Button
@@ -767,6 +805,10 @@ function AdressesPage() {
                               className="flex w-full items-center gap-2 text-left text-primary hover:underline"
                             >
                               <MapPin className="size-4 shrink-0" /> {row.adresse}
+                              <RepereTravaux
+                                repere={reperes?.adresses[cleAdresse(tranche, row.adresse)]}
+                                exercice={exercice}
+                              />
                             </button>
                           </td>
                           <td className="px-2.5 py-3 sm:px-4 text-muted-foreground">{row.lots}</td>
@@ -830,6 +872,10 @@ function AdressesPage() {
                               className="flex w-full items-center gap-2 text-left text-primary hover:underline"
                             >
                               {lot.code_patrimoine}
+                              <RepereTravaux
+                                repere={reperes?.lots[lot.code_patrimoine]}
+                                exercice={exercice}
+                              />
                             </button>
                           </td>
                           <td className="px-2.5 py-3 sm:px-4 text-muted-foreground">

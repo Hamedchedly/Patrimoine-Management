@@ -162,16 +162,6 @@ export function libelleDateTravail(
   return "Date non précisée";
 }
 
-/** Montant fr-FR (négatifs conservés — jamais Math.abs). */
-export function formatMontantTravaux(v: number | null | undefined): string {
-  return new Intl.NumberFormat("fr-FR", {
-    style: "currency",
-    currency: "EUR",
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(v || 0);
-}
-
 /** Libellé du nombre de commandes de travaux : « 1 commande de travaux », « 3 commandes de travaux »… */
 export function libelleNbCommandesTravaux(n: number): string {
   return `${n} commande${n > 1 ? "s" : ""} de travaux`;

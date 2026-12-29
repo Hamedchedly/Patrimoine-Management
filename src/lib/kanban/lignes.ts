@@ -6,6 +6,7 @@
 import {
   LABEL_COLONNE,
   RANG_COLONNE_KANBAN,
+  colonneDepuisExecution,
   construireCarteKanban,
   derniereModificationCarte,
   groupeDeColonne,
@@ -16,8 +17,9 @@ import {
   type TriCartesKanban,
 } from "./view.ts";
 import { commandeReelleDepuisLigne, type CarteCommandeReelle } from "./reelles.ts";
-import { avancementDevis, kpiRegistreAnnuel, type LigneRegistreAnnuel } from "../psp/suivi.view.ts";
-import type { SuiviOperationVue } from "../psp/suivi.foundation.ts";
+import type { LigneRegistreAnnuel } from "../psp/suivi.view.ts";
+import { statutExecutionDepuisCommandes, type SuiviOperationVue } from "../psp/suivi.foundation.ts";
+import { totaliser } from "../travaux/suivi.stats.ts";
 
 type Commun = {
   key: string;
@@ -73,7 +75,9 @@ export function construireLignesOperations({
     if (l.type === "commande") {
       const carte = commandeReelleDepuisLigne(l);
       if (!carte) continue;
-      const terminee = carte.etat === "terminee";
+      const colonne = l.commande
+        ? colonneDepuisExecution(statutExecutionDepuisCommandes([l.commande], exercice))
+        : "commande_passee";
       lignes.push({
         kind: "cmd",
         carte,
@@ -90,12 +94,8 @@ export function construireLignesOperations({
         numero: carte.numeroCommande,
         engage: l.engage,
         paye: l.paye,
-        colonne: terminee
-          ? "fin_des_travaux"
-          : carte.etat === "en_cours"
-            ? "travaux_en_cours"
-            : "commande_passee",
-        signaleeTerminee: !terminee && cloturees.has(carte.key),
+        colonne,
+        signaleeTerminee: colonne !== "fin_des_travaux" && cloturees.has(carte.key),
       });
       continue;
     }
@@ -184,26 +184,37 @@ export function trierLignes(lignes: LigneOperation[], mode: TriCartesKanban): Li
   });
 }
 
-/** Indicateurs de l'exercice : calcul unique pour toutes les vues. */
-export function kpiExercice(registre: LigneRegistreAnnuel[]) {
-  const k = kpiRegistreAnnuel(registre);
-  const sansCommande = registre.filter(
-    (l) => l.type === "operation" && l.etat_annuel === "sans_commande",
-  );
-  const devis = (a: string) =>
-    sansCommande.filter((l) => avancementDevis(l.consultation) === a).length;
-  // Exercice à venir : pas encore de ligne budgétaire importée, on additionne le programme.
-  const programme = registre.reduce((s, l) => s + (l.programme_annee ?? 0), 0);
-  const aVenir = !registre.some((l) => l.commande);
+/**
+ * Avant l'import du suivi annuel, l'engagé d'une ligne est celui de sa commande saisie à la
+ * main ; dès l'import, seul le fichier compte.
+ */
+export const avecCommandesSaisies = (
+  registre: LigneRegistreAnnuel[],
+  commandesPassees: CommandePasseeKanban[],
+  anneeImportee: boolean,
+): LigneRegistreAnnuel[] => {
+  if (anneeImportee || commandesPassees.length === 0) return registre;
+  return registre.map((l) => {
+    const saisie = commandesPassees.find((c) => c.psp_ligne_id && c.psp_ligne_id === l.pspLigneId);
+    return saisie ? { ...l, engage: saisie.montant_prevu ?? 0 } : l;
+  });
+};
+
+/**
+ * Indicateurs de l'exercice : montants du registre (même calcul que la page Budget), avancement
+ * compté sur les lignes affichées, donc identique aux colonnes du Kanban.
+ */
+export function kpiExercice(registre: LigneRegistreAnnuel[], lignes: LigneOperation[]) {
+  const colonnes = (...c: ColonneKanban[]) =>
+    lignes.filter((l) => !l.signaleeTerminee && c.includes(l.colonne)).length;
   return {
-    totalOperations: k.operations,
-    budgetProgramme: aVenir ? programme : k.budgetProgramme,
-    engage: k.budgetEngage,
-    paye: k.budgetPaye,
-    travauxEnCours: k.travauxEnCours,
-    terminees: k.terminees,
-    devisSans: devis("sans_devis"),
-    devisAttente: devis("attente_devis"),
-    devisRecus: devis("devis_recus"),
+    ...totaliser(registre),
+    totalOperations: lignes.length,
+    enCours: lignes.filter((l) => groupeDeLigne(l) === "commande_travaux").length,
+    terminees: lignes.filter((l) => groupeDeLigne(l) === "termines").length,
+    devisSans: colonnes("sans_devis"),
+    devisAttente: colonnes("demande_devis"),
+    devisRecus: colonnes("devis_recus", "commande_a_passer"),
   };
 }
+export type KpiExercice = ReturnType<typeof kpiExercice>;

@@ -7,6 +7,7 @@
  * explicite après confirmation.
  */
 import { useState } from "react";
+import { money2 } from "@/lib/formats";
 import { useServerFn } from "@tanstack/react-start";
 import { Search } from "lucide-react";
 
@@ -17,11 +18,6 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Input } from "@/components/ui/input";
 import { createPspCommandLink, rechercherCommandes } from "@/lib/psp/prep.supabase.functions";
 import { libelleEntreprise } from "@/lib/psp/prep.v7";
-
-const fmtMontant = (v: number | null | undefined): string => {
-  if (v == null) return "—";
-  return new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(v);
-};
 
 type CommandeRecherchee = {
   id: string;
@@ -147,7 +143,7 @@ export default function PspRechercheCommandeDialog({
                 <div className="mt-0.5 grid grid-cols-2 gap-x-3 gap-y-0.5 text-xs text-muted-foreground sm:grid-cols-3">
                   <span>{libelleEntreprise(c.fournisseur, c.numero_fournisseur)}</span>
                   <span>{c.adresse ?? "Adresse —"}</span>
-                  <span>Commandé : {fmtMontant(c.budget)}</span>
+                  <span>Commandé : {money2(c.budget)}</span>
                   <span>{c.corps_etat ?? "Corps d'état —"}</span>
                   <span className="col-span-2">{c.descriptif ?? "Descriptif —"}</span>
                 </div>

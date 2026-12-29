@@ -408,7 +408,3 @@ export const parseEsquisse2027Workbook = async (
   });
   return { operations, lignes: operations.length, erreurs: r.erreurs, source: fileName };
 };
-
-/** Total programmé d'une liste (rappel pratique pour la comparaison). */
-export const totalProgrammeListe = (ops: PspOperation[]): number =>
-  ops.reduce((s, op) => s + totalOperation(op), 0);

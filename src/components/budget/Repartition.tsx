@@ -23,12 +23,11 @@ import { money0 } from "@/lib/formats";
 import {
   AXES,
   repartir,
-  resteLigne,
-  totalLignes,
   type CleAxe,
   type GroupeBudget,
   type LigneBudget,
 } from "@/lib/travaux/repartition";
+import { resteAFacturer, totaliser } from "@/lib/travaux/suivi.stats";
 import { cn } from "@/lib/utils";
 
 export type DetailOuvert = { axe: CleAxe; groupe?: string | undefined };
@@ -151,7 +150,7 @@ export function DetailRepartition({
     garde([l.numero, l.travaux, ...Object.values(l.axes)].join(" ")),
   );
   const retenues = new Set(visibles.flatMap((g) => g.lignes));
-  const total = totalLignes(groupe ? lignesVisibles : lignes.filter((l) => retenues.has(l)));
+  const total = totaliser(groupe ? lignesVisibles : lignes.filter((l) => retenues.has(l)));
   const nombre = groupe ? lignesVisibles.length : visibles.length;
 
   const trier = (cle: CleTri) =>
@@ -293,7 +292,7 @@ export function DetailRepartition({
                           {money0(l.paye ?? 0)}
                         </td>
                         <td className="tabnum whitespace-nowrap text-right">
-                          {money0(resteLigne(l))}
+                          {money0(resteAFacturer(l))}
                         </td>
                       </tr>
                     ))

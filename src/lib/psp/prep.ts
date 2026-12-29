@@ -177,10 +177,6 @@ export const construirePerimetresDepuisSaisie = (
     lotId: p.lot_id,
   }));
 
-/** Somme des montants programmés d'un ensemble d'opérations. */
-export const totalProgramme = (ops: PspOperation[]): number =>
-  ops.reduce((s, op) => s + totalOperation(op), 0);
-
 /** Somme par année d'un ensemble d'opérations (clé "2027"…"2031"). */
 export const sommeParAnnee = (ops: PspOperation[]): Record<string, number> => {
   const result: Record<string, number> = {};
@@ -255,34 +251,6 @@ export type GroupeTranche = {
   tranche: string;
   charges: SousGroupeCharge[];
   stats: StatsGroupe;
-};
-
-/** Mode « Par tranche » : TRANCHE → Chargé de clientèle → opérations. */
-export const grouperParTranche = (ops: PspOperation[]): GroupeTranche[] => {
-  const map = new Map<string, Map<string, PspOperation[]>>();
-  for (const op of ops) {
-    const parCharge = map.get(op.tranche) ?? new Map<string, PspOperation[]>();
-    const liste = parCharge.get(op.charge_clientele) ?? [];
-    liste.push(op);
-    parCharge.set(op.charge_clientele, liste);
-    map.set(op.tranche, parCharge);
-  }
-  return [...map.entries()]
-    .sort(([a], [b]) => comparerValeurs(a, b))
-    .map(([tranche, parCharge]) => {
-      const charges = [...parCharge.entries()]
-        .sort(([a], [b]) => comparerValeurs(a, b))
-        .map(([charge_clientele, liste]) => ({
-          charge_clientele,
-          operations: trierOperations(liste),
-          stats: statsOperations(liste),
-        }));
-      return {
-        tranche,
-        charges,
-        stats: statsOperations(charges.flatMap((c) => c.operations)),
-      };
-    });
 };
 
 /** Niveau 2 (par chargé de clientèle) : tranche → opérations. */
@@ -1549,24 +1517,6 @@ export const deplacerOperation = (
   return { ops: apres, deplacement };
 };
 
-/** Totaux programmés par catégorie budgétaire C (GE / GT / CP). */
-export const totauxParCategorie = (
-  ops: PspOperation[],
-): Record<PspCategorie, { total: number; nbOperations: number }> => {
-  const result: Record<PspCategorie, { total: number; nbOperations: number }> = {
-    GE: { total: 0, nbOperations: 0 },
-    GT: { total: 0, nbOperations: 0 },
-    CP: { total: 0, nbOperations: 0 },
-  };
-  for (const op of ops) {
-    const cle = result[op.categorie];
-    if (!cle) continue;
-    cle.total += totalOperation(op);
-    cle.nbOperations += 1;
-  }
-  return result;
-};
-
 /** Extrait le code « (d) » et le libellé d'un intitulé corps d'état. */
 export const extraireCorpsEtat = (
   corps: string,
@@ -1623,14 +1573,6 @@ export const extraireProgrammationsHistoriques = (
   }
   return out.sort((a, b) => a.annee - b.annee);
 };
-
-/** Années réellement programmées (montant > 0) dans un programme — indépendant de la référence. */
-export const anneesProgrammees = (programme: Record<string, number>): number[] =>
-  Object.entries(programme ?? {})
-    .map(([a, m]) => ({ annee: Number(a), montant: Number(m) || 0 }))
-    .filter((x) => Number.isFinite(x.annee) && x.montant > 0)
-    .map((x) => x.annee)
-    .sort((a, b) => a - b);
 
 /**
  * Fusionne un apport de programmation avec le programme existant SANS JAMAIS

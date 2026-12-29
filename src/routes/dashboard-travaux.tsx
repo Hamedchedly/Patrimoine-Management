@@ -7,7 +7,6 @@ import {
   ETATS_METIER,
   buildDataVilles,
   etatMetier,
-  exerciceCourant,
   formatDateImportFr,
   getAlertesCommande,
   getDernierImportExercice,
@@ -15,9 +14,10 @@ import {
   secteurDe,
   sliderYearDomain,
   villeDeCommande,
-  visibleParPerimetre,
+  visibleArchivage,
   yearRangeInitial,
 } from "@/lib/travaux";
+import { exerciceCourant } from "@/lib/dates";
 import {
   AlertTriangle,
   FilterX,
@@ -71,10 +71,11 @@ import {
 import { getVillesGeo, type VilleGeo } from "@/lib/geo/functions";
 import {
   calculerStatsSuiviAnnuel,
+  exerciceLigneSuivi,
   cleBudget,
   detecterLBIncoherentes,
 } from "@/lib/travaux/suivi.stats";
-import { AXES, lignesProgrammees, totalLignes, type LigneBudget } from "@/lib/travaux/repartition";
+import { AXES, lignesProgrammees, type LigneBudget } from "@/lib/travaux/repartition";
 import { exporterFacturation } from "@/lib/travaux/repartition.export";
 import {
   DetailRepartition,
@@ -324,17 +325,7 @@ function DashboardTravauxPage() {
       const trancheCode = l["tranche_code"] ? String(l["tranche_code"]) : null;
       const detail = tranchesDetails.find((td) => td.code === trancheCode);
       const programme = (l["programme"] as Record<string, number> | undefined) ?? {};
-      // V8.16 — année d'exercice : colonne dédiée si présente (migration V8.16), sinon
-      // dérivée des clés de `programme` (une ligne suivi matérialisée = une seule année).
-      const anneeExercice =
-        typeof l["annee_exercice"] === "number" && Number.isFinite(Number(l["annee_exercice"]))
-          ? Number(l["annee_exercice"])
-          : (() => {
-              const annees = Object.keys(programme)
-                .map(Number)
-                .filter((a) => Number.isFinite(a) && (programme[String(a)] ?? 0) > 0);
-              return annees.length ? Math.max(...annees) : null;
-            })();
+      const anneeExercice = exerciceLigneSuivi(l as Parameters<typeof exerciceLigneSuivi>[0]);
       return {
         id: String(l["id"]),
         sans_commande: true,
@@ -738,16 +729,14 @@ function DashboardTravauxPage() {
     return [...map.values()].sort((a, b) => a.label.localeCompare(b.label));
   }, [allCommandes]);
 
-  // Périmètre visible : règles d'archivage existantes (visibleArchivage) + année du slider.
-  // Le filtre d'année prime sur l'exclusion d'archivage : les commandes archivées d'une année
-  // sélectionnée entrent dans le dataset (ex. [2025,2026] → 28 archivées 2025 + 49 actives 2026),
-  // tandis que les commandes hors intervalle restent exclues. « Inclure archivées » reste actif.
+  // Une commande archivée (absente du dernier fichier de son année) ne compte que si on
+  // demande à la voir : même périmètre que la page Opérations.
   const visibleCommandes = useMemo(
     () =>
       allCommandes.filter((row) =>
-        visibleParPerimetre(row, { includeArchived, selectedEtats, yearRange, exercice }),
+        visibleArchivage(row, { includeArchived, selectedEtats, exercice }),
       ),
-    [allCommandes, includeArchived, selectedEtats, yearRange, exercice],
+    [allCommandes, includeArchived, selectedEtats, exercice],
   );
 
   // Domaine du slider : années d'exercice disponibles (y compris archivées), élargies,
@@ -894,7 +883,7 @@ function DashboardTravauxPage() {
   const alertesLB = useMemo(
     () =>
       detecterLBIncoherentes([
-        ...allCommandes.filter((c) => matchesAnnee(c, yearRange)),
+        ...allCommandes.filter((c) => c.actif && matchesAnnee(c, yearRange)),
         ...lignesSuiviRows.filter((l) => l.annee_exercice != null && matchesAnnee(l, yearRange)),
       ]),
     [allCommandes, lignesSuiviRows, yearRange],
@@ -1295,7 +1284,7 @@ function DashboardTravauxPage() {
               />
               <CarteChiffre
                 label="Reste à facturer"
-                valeur={money0(totalLignes(lignesBudget).reste)}
+                valeur={money0(statsAnm.aFacturer)}
                 note="Engagé non payé"
               />
             </div>
@@ -1823,7 +1812,6 @@ function LigneCategorie({
   surClic: () => void;
 }) {
   const echelle = Math.max(cat.budget, cat.engage, 1);
-  const nonPaye = Math.max(0, cat.engage - cat.paye);
   return (
     <button
       type="button"
@@ -1844,7 +1832,7 @@ function LigneCategorie({
           className="bg-success"
           style={{ width: `${(Math.min(cat.paye, cat.engage) / echelle) * 100}%` }}
         />
-        <span className="bg-primary" style={{ width: `${(nonPaye / echelle) * 100}%` }} />
+        <span className="bg-primary" style={{ width: `${(cat.aFacturer / echelle) * 100}%` }} />
       </span>
       <span className="mt-1.5 flex flex-wrap gap-x-3 text-xs text-muted-foreground">
         <span className="tabnum">Facturé {money0(cat.paye)}</span>

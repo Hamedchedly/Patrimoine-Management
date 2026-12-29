@@ -4,6 +4,7 @@
  * devis, des points avant travaux, de la commande et des montants importés.
  */
 import { money0 } from "../formats.ts";
+import { estSoldee, resteAFacturer } from "../travaux/suivi.stats.ts";
 import {
   STATUT_POINT_LABELS,
   type PlanningOperation,
@@ -33,12 +34,6 @@ export const ACTION_ETAPE: Record<CleEtape, string> = {
 };
 
 const jour = (iso: string) => iso.slice(0, 10).split("-").reverse().join("/");
-
-/** Écart d'arrondi toléré entre l'engagé et le payé. */
-const TOLERANCE = 1;
-
-export const resteAFacturer = (l: { engage: number | null; paye: number | null }): number =>
-  Math.max(0, (l.engage ?? 0) - (l.paye ?? 0));
 
 export function etapesLigne(
   l: LigneOperation,
@@ -98,7 +93,7 @@ export function etapesLigne(
   const facturation = (): [EtatEtape, string] => {
     const engage = l.engage ?? 0;
     const paye = l.paye ?? 0;
-    if (engage > 0 && resteAFacturer(l) <= TOLERANCE) return ["fait", money0(paye)];
+    if (estSoldee(l)) return ["fait", money0(paye)];
     if (paye > 0) return ["en_cours", `Reste ${money0(resteAFacturer(l))}`];
     return ["a_faire", engage > 0 ? `${money0(engage)} à facturer` : "Pas commencée"];
   };

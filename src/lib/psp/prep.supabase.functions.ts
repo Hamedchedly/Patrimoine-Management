@@ -53,7 +53,8 @@ import {
   type PerimetreLigne,
 } from "./prep.v7.ts";
 import { rueDe } from "../adresses.ts";
-import { anneeParis } from "@/lib/site.functions";
+import { exerciceCourant } from "@/lib/dates";
+import { exerciceLigneSuivi } from "@/lib/travaux/suivi.stats";
 import { TYPES_DEMANDE, demandeHorsProgramme, type ReferenceFigee } from "./annees.figees.ts";
 import type { ChargesClienteleReferentiel } from "./prep.data.ts";
 import { fusionnerProgramme } from "./prep.ts";
@@ -1695,7 +1696,7 @@ export const creerDemandeTravaux = createServerFn({ method: "POST" })
     if (eP) throw new Error(`Lecture de la programmation : ${eP.message}`);
     const prog = progs?.[0] ?? null;
     const horsProgramme =
-      !prog || demandeHorsProgramme(data.annee, anneeParis(), prog.annees_figees ?? []);
+      !prog || demandeHorsProgramme(data.annee, exerciceCourant(), prog.annees_figees ?? []);
 
     const { data: memeTranche, error: eD } = await db
       .from("psp_lignes")
@@ -1750,108 +1751,6 @@ export const creerDemandeTravaux = createServerFn({ method: "POST" })
     return { id: ligne.id as string, horsProgramme, doublon: false };
   });
 
-/**
- * Création d'une opération HORS PSP depuis le registre « Opérations ».
- *
- * PSP et hors PSP = UNE SEULE entité opérationnelle (psp_lignes) : aucune table
- * parallèle. Une opération hors PSP :
- *   · n'a aucune programmation / année / ligne budgétaire / enveloppe / montant
- *     obligatoire (programmation_id = NULL, programme = {}, origine = 'hors_psp') ;
- *   · peut avoir TR, sous-secteur/CC (dérivés du patrimoine), adresse/périmètre,
- *     corps d'état, catégorie, nature, priorité, statut, notes, devis, entreprises
- *     consultées (mêmes tables PSP que les opérations PSP).
- *
- * Une opération vide sans information métier exploitable est REFUSÉE (§21) :
- * la TR seule ne suffit pas — au moins un corps d'état OU une nature des travaux.
- */
-export const createPspOperationHorsPsp = createServerFn({ method: "POST" })
-  .validator((d: unknown) =>
-    z
-      .object({
-        trancheCode: z.string().min(1),
-        categorie: z.enum(["GE", "GT", "CP"]),
-        corpsEtatCode: z.string().nullish(),
-        corpsEtat: z.string().nullish(),
-        natureTravaux: z.string().nullish(),
-        remarques: z.string().nullish(),
-        statut: z
-          .enum(["a_definir", "attente_agence", "attente_confirmation"])
-          .optional()
-          .default("a_definir"),
-        priorite: z
-          .enum(["prioritaire", "normale", "non_prioritaire"])
-          .optional()
-          .default("normale"),
-        perimetres: perimetreInput.default([]),
-      })
-      .parse(d),
-  )
-  .handler(async ({ data }) => {
-    const { supabaseAdmin } = await import("@/integrations/supabase-ext/client.server");
-    const db = supabaseAdmin as any;
-
-    const corps = (data.corpsEtat ?? "").trim();
-    const nature = (data.natureTravaux ?? "").trim();
-    if (!corps && !nature) {
-      throw new Error(
-        "Opération refusée : renseignez au moins un corps d'état ou une nature des travaux.",
-      );
-    }
-
-    // V8.6.1.1 §6 — GARDE ANTI-DOUBLON : si une opération existe déjà avec la même
-    // TR ET le même corps d'état ET la même nature, on refuse la création (utilisez
-    // l'opération existante — jamais de deuxième copie). Une TR peut porter
-    // plusieurs opérations de natures différentes (cas légitimes conservés).
-    const { data: existantes } = await db
-      .from("psp_lignes")
-      .select("id, tranche_code, corps_etat, nature_travaux, origine")
-      .eq("tranche_code", data.trancheCode);
-    const doublon = (existantes ?? []).find(
-      (l: any) =>
-        (l.corps_etat ?? "").trim().toLowerCase() === corps.toLowerCase() &&
-        (l.nature_travaux ?? "").trim().toLowerCase() === nature.toLowerCase(),
-    );
-    if (corps && nature && doublon) {
-      throw new Error(
-        `Opération refusée : une opération existe déjà sur la TR ${data.trancheCode} avec le même corps d'état et la même nature (${doublon.origine === "hors_psp" ? "hors PSP" : "préparation PSP"}). Utilisez l'opération existante ou modifiez la nature.`,
-      );
-    }
-
-    const { data: ligne, error } = await db
-      .from("psp_lignes")
-      .insert({
-        programmation_id: null,
-        tranche_code: data.trancheCode,
-        categorie: data.categorie,
-        corps_etat_code: data.corpsEtatCode ?? null,
-        corps_etat: corps || null,
-        nature_travaux: nature || null,
-        programme: {},
-        ligne_budget: null,
-        remarques: data.remarques ?? null,
-        statut: data.statut,
-        priorite: data.priorite,
-        origine: "hors_psp",
-      })
-      .select("*")
-      .single();
-    if (error) throw new Error(`Création de l'opération hors PSP : ${error.message}`);
-
-    const perimetres = (data.perimetres ?? []).map((p) => ({
-      psp_ligne_id: (ligne as any).id,
-      tranche_code: data.trancheCode,
-      niveau: p.niveau,
-      rue: p.rue ?? null,
-      numero: p.numero ?? null,
-      lot_id: p.lotId ?? null,
-    }));
-    if (perimetres.length > 0) {
-      const { error: perErr } = await db.from("psp_ligne_patrimoine").insert(perimetres);
-      if (perErr) throw new Error(`Enregistrement du périmètre : ${perErr.message}`);
-    }
-
-    return ligne as PspLignePersist;
-  });
 // ── V8.1 — SOCLE SUIVI : lecture agrégée + recommandation d'entreprises ──────
 
 /**
@@ -2422,29 +2321,6 @@ export const getPspSuiviOperations = createServerFn({ method: "POST" })
   });
 
 /**
- * V8.8.3 — EXERCICE DE MATÉRIALISATION d'une ligne 'suivi' (fichier annuel N).
- * Projection stricte : une ligne annuelle sans commande est suivie UNIQUEMENT sur
- * l'exercice N du fichier qui l'a matérialisée. Dérivation sans état stocké :
- *  · clé de `programme` dont le montant est > 0 (cas normal : programme[N]=budget) ;
- *  · sinon parse de la remarque « import annuel NNNN » écrite par la matérialisation ;
- *  · sinon aucun (ligne orpheline → invisible des années futures).
- */
-export const exerciceLigneSuivi = (ligne: {
-  origine?: string | null;
-  programme?: Record<string, number> | null;
-  remarques?: string | null;
-}): number | null => {
-  if (ligne.origine !== "suivi") return null;
-  const prog = ligne.programme ?? {};
-  const annees = Object.keys(prog)
-    .map(Number)
-    .filter((a) => Number.isFinite(a) && (prog[String(a)] ?? 0) > 0);
-  if (annees.length > 0) return Math.max(...annees);
-  const m = /import annuel\s+(\d{4})/i.exec(ligne.remarques ?? "");
-  return m ? Number(m[1]) : null;
-};
-
-/**
  * V8.6.1 §4-§8 — REGISTRE OPÉRATIONNEL ANNUEL.
  *
  * Pour une année N, construit les lignes du registre à partir des données
@@ -2691,7 +2567,13 @@ export const getPspSuiviAnnuel = createServerFn({ method: "POST" })
     const commandeIdParLigne = new Map(
       liens.filter((l: any) => l.psp_ligne_id).map((l: any) => [l.psp_ligne_id, l.commande_id]),
     );
-    const commandesLieesId = new Set(liens.map((l: any) => l.commande_id));
+    // Commandes portées par une ligne d'opération ; toutes les autres ont leur propre ligne.
+    const commandesPortees = new Set<string>();
+    // Une année est importée dès qu'elle a une commande ou une ligne de suivi. Avant cela, son
+    // budget est celui de la programmation (même règle que la page Budget).
+    const anneeImportee =
+      commandes.length > 0 ||
+      lignes.some((l: any) => l.origine === "suivi" && exerciceLigneSuivi(l) === annee);
     const lignesRegistre: LigneRegistreAnnuel[] = [];
     const perimPar: Record<string, unknown[]> = {};
     for (const p of perim) (perimPar[p.psp_ligne_id] ??= []).push(p);
@@ -2738,6 +2620,7 @@ export const getPspSuiviAnnuel = createServerFn({ method: "POST" })
         }
       }
       if (!visibleAnnee) continue;
+      if (commandeLiee) commandesPortees.add(commandeLiee.id);
 
       const tranche: any = tranchePar.get(ligne.tranche_code);
       const vue = construireSuiviOperation({
@@ -2817,13 +2700,16 @@ export const getPspSuiviAnnuel = createServerFn({ method: "POST" })
               return d.fournisseur_id ? (numeroParFournisseur.get(d.fournisseur_id) ?? nom) : nom;
             })
             .filter(Boolean),
-          ligneBudget: ligne.ligne_budget,
-          budget: commandeLiee?.budget ?? null,
+          ligneBudget: commandeLiee ? commandeLiee.ligne_budget : ligne.ligne_budget,
+          // Hors programme : le montant estimé ne grossit pas le budget de l'année.
+          cleBudget: anneeImportee || horsPsp ? null : ligne.id,
+          budget:
+            commandeLiee?.budget ?? (origineSuivi || !anneeImportee ? progAnnee || null : null),
           programmeAnnee: progAnnee || null,
           commande: (commandeLiee ?? null) as CommandeAnnuelle | null,
           // V8.16 — engagé/payé de la ligne suivi sans commande (colonnes migration V8.16).
-          engage: ligne.montant_engage ?? null,
-          paye: ligne.montant_paye ?? null,
+          engage: (commandeLiee ? commandeLiee.engage : ligne.montant_engage) ?? null,
+          paye: (commandeLiee ? commandeLiee.paye : ligne.montant_paye) ?? null,
           consultation: {
             nb_demandes: vue.consultation.nb_demandes,
             nb_devis_recus: vue.consultation.nb_devis_recus,
@@ -2838,7 +2724,7 @@ export const getPspSuiviAnnuel = createServerFn({ method: "POST" })
     //    (données réelles du fichier annuel importé ; origine dérivée de la
     //    ligne budgétaire : présente = PSP, absente = Hors PSP).
     for (const c of commandesAnnuelle) {
-      if (commandesLieesId.has(c.id)) continue;
+      if (commandesPortees.has(c.id)) continue;
       const tranche: any = tranchePar.get(c.tranche_code);
       const lb = (c.ligne_budget ?? "").trim();
       lignesRegistre.push(
@@ -2869,6 +2755,7 @@ export const getPspSuiviAnnuel = createServerFn({ method: "POST" })
 
     return {
       annee,
+      anneeImportee,
       anneesDisponibles,
       lignes: lignesRegistre,
       // Nombre de lignes annuelles SANS commande vues dans les imports (données
@@ -3507,7 +3394,7 @@ export const getPspRevueAnciennes = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z
       .object({ anneeReference: z.number().int().min(2000).max(2100) })
-      .parse(d ?? { anneeReference: new Date().getFullYear() }),
+      .parse(d ?? { anneeReference: exerciceCourant() }),
   )
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase-ext/client.server");

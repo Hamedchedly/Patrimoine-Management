@@ -188,7 +188,7 @@ Paramètres d'URL : `commande` (fiche ouverte), `de`, `a` (bornes d'années). Re
 | ID | Fonctionnalité | Règles | À vérifier |
 | --- | --- | --- | --- |
 | DSH-01 | Bandeau « Dernier import » | Date du dernier import de l'exercice ; bouton de vérification manuelle d'un nouvel import (toasts « Nouvelle importation détectée », « Aucune… », « L'import affiché a été supprimé ») | [ ] Détection correcte |
-| DSH-02 | Filtres | Période (slider d'années) visible ; le reste dans le menu « Filtres » : nature (GT/GE/CP), programmées ou hors programme, tranches, villes, corps d'état, états, chargés d'opération, montant, archivées. Les filtres s'appliquent aux chiffres, aux tuiles, à la liste et à l'export | [ ] Le slider inclut les archivées de l'année sélectionnée (règle `visibleParPerimetre`) |
+| DSH-02 | Filtres | Période (slider d'années) visible ; le reste dans le menu « Filtres » : nature (GT/GE/CP), programmées ou hors programme, tranches, villes, corps d'état, états, chargés d'opération, montant, archivées. Les filtres s'appliquent aux chiffres, aux tuiles, à la liste et à l'export | [ ] Les archivées (absentes du dernier fichier de leur année) ne comptent que si « Inclure les commandes archivées » est coché |
 | DSH-03 | Chiffres clés | Budget, engagé, reste à engager, facturé (= payé du suivi), reste à facturer (engagé non payé, commande par commande) | [ ] Formules (§12.3) · [ ] Enveloppe = somme des budgets par **ligne budgétaire distincte** |
 | DSH-04 | Avancement budgétaire par catégorie | Barres GT/GE/CP : programmé + hors programmation + reste, dépassement signalé | [ ] Dépassement > 100 % affiché |
 | DSH-05 | Répartition (`lib/travaux/repartition.ts`) | Tuiles corps d'état, lignes budgétaires, tranches, villes, adresses, logements, entreprises, chargés ; un clic ouvre le détail en fenêtre (recherche, tri, puis lignes du groupe et fiche commande). Carte des villes dans sa propre fenêtre | [ ] Totaux = chiffres clés |
@@ -212,7 +212,7 @@ Paramètres d'URL : `commande` (fiche ouverte), `de`, `a` (bornes d'années). Re
 
 | ID | Fonctionnalité | Règles | À vérifier |
 | --- | --- | --- | --- |
-| SUI-01 | Onglets « Suivi annuel {année} » et « PSP {année+1} » | KPI du haut dynamiques selon l'onglet : barres Engagé/Reste, Travaux En cours/Terminées/Autres, Devis Sans/Demande faite/Reçus | [ ] Années non codées en dur |
+| SUI-01 | Onglets « Suivi annuel {année} » et « PSP {année+1} » | KPI du haut dynamiques selon l'onglet : barres Engagé/Reste, Travaux En cours/Terminées/Autres, Devis Sans/Demande faite/Reçus | [ ] Années non codées en dur (`lib/dates.ts › exerciceCourant`, heure de Paris) |
 | SUI-02 | Tableau des demandes de devis (`TableauDemandesDevis`) | Colonnes : adresse, ville, opération, catégorie · corps d'état, budget prévu, avancement devis ; tri ; filtres recherche / origine (PSP, hors PSP) / étape (consultation, commande, travaux en cours, terminés, à rapprocher) ; mention « Hors programme » | [ ] Filtres purs, sans écriture |
 | SUI-03 | Envoi groupé de demandes de devis | Sélection multiple → entreprises suggérées (1ʳᵉ opération) → ajout d'autres entreprises → mail (sujet, corps, modèle réinitialisable) → Copier / Ouvrir dans ma messagerie (`mailto:`) → « Demande groupée envoyée ? Oui, marquer comme envoyée » | [ ] **Aucun envoi réel** : l'app ne fait qu'ouvrir le client mail · [ ] Enregistrement uniquement après confirmation · [ ] Longueur max d'URL `mailto:` |
 | SUI-04 | Fiche opération (`SuiviOperationFiche`) | Identité, origine, sous-secteur, adresse, corps d'état, nature, périmètre, programmation (répartition par année, estimation), budget / reste estimatif, commandé / engagé / payé / solde (lecture seule depuis commandes liées) | [ ] Programmation jamais confondue avec un montant de commande |
@@ -364,7 +364,12 @@ Priorité : 1) « Terminés » (ou « Close ») ; 2) « Attente validation » ; 
 
 ### 12.3 Statistiques budgétaires (`lib/travaux/suivi.stats.ts`)
 - Programmé = ligne portant une ligne budgétaire (LB) ; hors programmation = sans LB.
-- Enveloppe = somme des budgets par **LB distincte**.
+- Une seule définition par notion, utilisée par Opérations, Budget, la liste de contrôle, la fiche et l'export (`totaliser`) :
+  - **Budget** = somme des budgets par **LB distincte** ; si une LB porte plusieurs montants, le plus élevé est retenu et l'alerte « montants différents » s'affiche.
+  - **Reste à facturer** = engagé − payé, ligne par ligne, jamais négatif. **Soldée** = engagé et reste à facturer d'au plus 1 €.
+  - **Travaux terminés** = « Terminés » dans le fichier, ou commande soldée.
+  - **Année importée** = au moins une commande ou une ligne de suivi. Avant : budget de la programmation (demandes hors programme exclues) et engagé des commandes saisies.
+  - Une ligne de suivi rattachée à une commande n'est comptée qu'une fois ; une commande archivée ne compte pas.
 - % engagé programmé = engagé programmé ÷ enveloppe ; % engagé total = (programmé + hors) ÷ enveloppe ; % payé = payé ÷ engagé ; % hors budget = engagé hors prog ÷ enveloppe.
 - Reste = budget − engagé total ; dépassement = engagé au-delà de l'enveloppe.
 
@@ -450,6 +455,7 @@ BAN (data.gouv) puis Photon ; requête assainie (début alphanumérique) ; la vi
 | 2026-12-29 | UI/UX | Refonte de toutes les pages : en-tête, états vides, erreurs et chiffres communs ; textes sans jargon ; une action principale par page ; recherche Ctrl+K ; adaptation au téléphone | Majeur | — | Fait |
 | 2026-12-29 | SUI-*, KAN-* | Suivi et Pilotage réunis dans `/operations` ; compteurs calculés une seule fois | Majeur | — | Fait |
 | 2026-12-29 | PSP-05 | L'ordre des lignes d'une même tranche changeait après chaque enregistrement | Mineur | Tri stable par date de création | Fait |
+| 2026-12-29 | DSH-03, SUI-01 | Opérations et Budget calculaient chacune le budget, l'engagé et le reste à facturer : formules réunies dans `lib/travaux/suivi.stats.ts` (§12.3), test commun `tests/formules.test.ts` | Majeur | — | Fait |
 | 2026-12-29 | DB-* | Migrations du schéma de base écrites (`20260601000000`, `20260811000000`, `20261228`). Sur une base vierge, l'ordre alphabétique bloque trois anciens fichiers (`20260811_add_report_travaux`, `20260813_fournisseurs_activites`, `20260813_fournisseurs_favoris`) : les rejouer une seconde fois suffit | Mineur | — | Connu |
 
 ---
@@ -462,11 +468,11 @@ BAN (data.gouv) puis Photon ; requête assainie (début alphanumérique) ; la vi
 | `lib/geo/functions.ts` | `getAdressesGeo`, `getVillesGeo`, `geocodeAdresses` |
 | `lib/fournisseurs/functions.ts` | `getFournisseursList`, `getFournisseurDetail`, `getFournisseursPourCommandes`, `createFournisseur`, `creerFournisseurDepuisRef`, `updateFournisseur`, `saveActivitesManuelles`, `getFournisseurFavoris`, `toggleFournisseurFavori` |
 | `lib/travaux/functions.ts` | `createTravauxImport`, `importTravauxBatch`, `finalizeTravauxImport`, `failTravauxImport` |
-| `lib/travaux/dashboard.functions.ts` | `getTravauxDashboard`, `getTravauxStats`, `getTravauxImportDetails`, `checkTravauxLatestImport`, `getCommandeHistorique`, `getPspEnrichissementCommandes`, `updateCommandeTravaux`, `resolveHistoriqueTravaux`, `resoudreConflitsImport` |
+| `lib/travaux/dashboard.functions.ts` | `getTravauxDashboard`, `getTravauxImportDetails`, `checkTravauxLatestImport`, `getCommandeHistorique`, `getPspEnrichissementCommandes`, `updateCommandeTravaux`, `resolveHistoriqueTravaux`, `resoudreConflitsImport` |
 | `lib/psp/functions.ts` | `createPspImport`, `importPspBatch`, `finalizePspImport`, `failPspImport`, `savePspCommandAnalysis`, `savePspPatrimoineContext`, `savePspFeedback` |
 | `lib/psp/validation.functions.ts` | `getPspValidationApercu`, `getPspValidationDetail`, `getPspDecision`, `savePspDecision`, `resoudreDecisionPsp` |
 | `lib/psp/prep.data.functions.ts` | `getPspReferencePatrimoine`, `getPspChargesClientele`, `getPspFichiers2026`, `getSousSecteursConnus` |
-| `lib/psp/prep.supabase.functions.ts` | Programmation : `getPspBrouillon`, `createPspProgrammation`, `getPspEnveloppes`, `savePspEnveloppes` · Opérations : `createPspLigne`, `updatePspLigne`, `deletePspLigne`, `createPspOperationComplete`, `updatePspOperationComplete`, `createPspOperationHorsPsp`, `updatePspLigneStatutPriorite`, `updatePspLigneEtatPilotage`, `getPspLignesHistorique`, `createPspPerimetres`, `getPspPerimetres` · Devis : `createPspDevis`, `updatePspDevis`, `deletePspDevis`, `enregistrerRelanceDevis`, `getPspEntreprisesSuggestions`, `rechercherFournisseursDevis` · Reports/décisions : `createPspReport`, `saveDecisionPsp`, `getPspRevueAnciennes` · Suivi : `getPspSuiviAnnuel`, `getPspSuiviOperations`, `getPspSuiviOperation`, `getPspCorrespondances`, `getPspCommandesARapprocher`, `createPspCommandLink`, `deletePspCommandLink`, `rechercherCommandes`, `rechercherOperationsPourCommande` · Recherche patrimoine : `rechercherTranches`, `rechercherRuesTranche`, `rechercherNumerosRue`, `rechercherLotsAdresse`, `rechercherLotsV7`, `rechercherPatrimoineGlobal`, `getLotsParRefsEr` · Référentiels : `getCorpsEtats`, `savePspCorpsEtat`, `savePspChargeClientele` |
+| `lib/psp/prep.supabase.functions.ts` | Programmation : `getPspBrouillon`, `createPspProgrammation`, `getPspEnveloppes`, `savePspEnveloppes` · Opérations : `createPspLigne`, `updatePspLigne`, `deletePspLigne`, `createPspOperationComplete`, `updatePspOperationComplete`, `updatePspLigneStatutPriorite`, `updatePspLigneEtatPilotage`, `getPspLignesHistorique`, `createPspPerimetres`, `getPspPerimetres` · Devis : `createPspDevis`, `updatePspDevis`, `deletePspDevis`, `enregistrerRelanceDevis`, `getPspEntreprisesSuggestions`, `rechercherFournisseursDevis` · Reports/décisions : `createPspReport`, `saveDecisionPsp`, `getPspRevueAnciennes` · Suivi : `getPspSuiviAnnuel`, `getPspSuiviOperations`, `getPspSuiviOperation`, `getPspCorrespondances`, `getPspCommandesARapprocher`, `createPspCommandLink`, `deletePspCommandLink`, `rechercherCommandes`, `rechercherOperationsPourCommande` · Recherche patrimoine : `rechercherTranches`, `rechercherRuesTranche`, `rechercherNumerosRue`, `rechercherLotsAdresse`, `rechercherLotsV7`, `rechercherPatrimoineGlobal`, `getLotsParRefsEr` · Référentiels : `getCorpsEtats`, `savePspCorpsEtat`, `savePspChargeClientele` |
 | `lib/psp/devis.lots.functions.ts` | `getLotsPourDevis` |
 | `lib/psp/mail.functions.ts` | `getMailModeles`, `saveMailModele` |
 | `lib/kanban/functions.ts` | `getKanbanCommandesPassees`, `creerCommandePassee`, `supprimerCommandePassee`, `marquerEcartCommandePassee`, `confronterKanbanCommandesPassees`, `getKanbanClotures`, `declarerTerminee`, `retirerCloture`, `ajouterFichierCloture`, `supprimerFichierCloture`, `getUrlFichierCloture` |

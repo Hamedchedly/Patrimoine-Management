@@ -3,6 +3,7 @@
  * Tableau, Kanban et compteurs partagent la même liste (voir lib/kanban/lignes).
  */
 import { useEffect, useMemo, useState } from "react";
+import { exerciceCourant } from "@/lib/dates";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Link } from "@tanstack/react-router";
@@ -58,6 +59,7 @@ import {
   construireLignesOperations,
   correspondRecherche,
   groupeDeLigne,
+  avecCommandesSaisies,
   kpiExercice,
   trierLignes,
   type LigneOperation,
@@ -140,7 +142,7 @@ export default function OperationsPage({
     (etatSite.data || etatSite.isError
       ? etatSite.data && !etatSite.data.anneeProgrammee && etatSite.data.exercice
         ? etatSite.data.exercice
-        : new Date().getFullYear()
+        : exerciceCourant()
       : null);
   const pret = exercice != null;
 
@@ -185,13 +187,18 @@ export default function OperationsPage({
 
   const operations = useMemo(() => (ops.data?.operations ?? []) as SuiviOperationVue[], [ops.data]);
   const parId = useMemo(() => new Map(operations.map((o) => [o.identite.id, o])), [operations]);
-  const lignesRegistre = useMemo(
-    () => (registre.data?.lignes ?? []) as LigneRegistreAnnuel[],
-    [registre.data],
-  );
   const commandesPassees = useMemo(
     () => (passees.data ?? []) as CommandePasseeKanban[],
     [passees.data],
+  );
+  const lignesRegistre = useMemo(
+    () =>
+      avecCommandesSaisies(
+        (registre.data?.lignes ?? []) as LigneRegistreAnnuel[],
+        commandesPassees,
+        registre.data?.anneeImportee ?? true,
+      ),
+    [registre.data, commandesPassees],
   );
   const clotureParCle = useMemo(() => {
     const m = new Map<string, ClotureKanban>();
@@ -271,7 +278,7 @@ export default function OperationsPage({
       );
   }, [operations, toutes]);
   const nbDevisRecus = preparation.data?.devisRecus.length ?? 0;
-  const kpi = useMemo(() => kpiExercice(lignesRegistre), [lignesRegistre]);
+  const kpi = useMemo(() => kpiExercice(lignesRegistre, toutes), [lignesRegistre, toutes]);
 
   // Saisie locale, reportée dans l'adresse de la page avec un léger délai.
   const [q, setQ] = useState(recherche.q ?? "");

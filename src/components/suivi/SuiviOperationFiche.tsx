@@ -8,6 +8,7 @@
  * éditeur de mail, mailto:, enregistrement de la demande).
  */
 import { useState } from "react";
+import { totaliser } from "@/lib/travaux/suivi.stats";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -254,10 +255,10 @@ export default function SuiviOperationFiche({
                   value={cmd.budget_commande > 0 ? money0(cmd.budget_commande) : "—"}
                 />
                 <Cell label="Engagé" value={cmd.engage > 0 ? money0(cmd.engage) : "—"} />
-                <Cell label="Payé" value={cmd.paye > 0 ? money0(cmd.paye) : "—"} />
+                <Cell label="Facturé" value={cmd.paye > 0 ? money0(cmd.paye) : "—"} />
                 <Cell
-                  label="Solde"
-                  value={cmd.paye > 0 ? money0(cmd.engage - cmd.paye) : "—"}
+                  label="Reste à facturer"
+                  value={cmd.engage > 0 ? money0(totaliser(cmd.liees).reste) : "—"}
                   strong
                 />
               </div>

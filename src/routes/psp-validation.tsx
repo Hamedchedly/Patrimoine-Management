@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { money0 } from "@/lib/formats";
 import {
   AlertCircle,
   CheckCircle2,
@@ -151,13 +152,6 @@ function BadgePerimetre({
     </Badge>
   );
 }
-
-const fmtEuro = (v: number) =>
-  new Intl.NumberFormat("fr-FR", {
-    style: "currency",
-    currency: "EUR",
-    maximumFractionDigits: 0,
-  }).format(v);
 
 const fmtConf = (c: number) => c.toFixed(2);
 
@@ -529,8 +523,8 @@ function PspValidationPage() {
           />
           <CarteChiffre
             label="Montant concerné par la programmation"
-            valeur={fmtEuro(apercu.stats.montant_psp)}
-            note={`sur ${fmtEuro(apercu.stats.montant_total)} au total`}
+            valeur={money0(apercu.stats.montant_psp)}
+            note={`sur ${money0(apercu.stats.montant_total)} au total`}
           />
           <CarteChiffre
             label="Dans la programmation"
@@ -770,7 +764,7 @@ function PspValidationPage() {
                           <p className="text-xs text-muted-foreground">règle {g.regle_appliquee}</p>
                         </TableCell>
                         <TableCell className="text-right">{g.occurrences}</TableCell>
-                        <TableCell className="text-right">{fmtEuro(g.montant_total)}</TableCell>
+                        <TableCell className="text-right">{money0(g.montant_total)}</TableCell>
                         <TableCell>
                           <Badge variant="secondary">{g.type_intervention}</Badge>{" "}
                           <Badge variant="outline">{g.domaine_technique}</Badge>
@@ -853,7 +847,7 @@ function PspValidationPage() {
                         {c.type_intervention} / {c.domaine_technique}
                       </TableCell>
                       <TableCell className="text-right text-xs">
-                        {fmtEuro(c.montant_engage ?? 0)}
+                        {money0(c.montant_engage ?? 0)}
                       </TableCell>
                       <TableCell className="text-right">
                         <Button size="sm" variant="ghost" onClick={() => void ouvrirCommande(c)}>
@@ -971,7 +965,7 @@ function GroupeDialog({
           <DialogTitle>Groupe — {groupe?.libelle_normalise ?? ""}</DialogTitle>
           <DialogDescription>
             {groupe
-              ? `${groupe.occurrences} commande(s) · ${fmtEuro(groupe.montant_total)} · proposition ${groupe.type_intervention} / ${groupe.domaine_technique} · confiance ${fmtConf(groupe.confiance_moyenne)} · priorité ${groupe.niveau_priorite}`
+              ? `${groupe.occurrences} commande(s) · ${money0(groupe.montant_total)} · proposition ${groupe.type_intervention} / ${groupe.domaine_technique} · confiance ${fmtConf(groupe.confiance_moyenne)} · priorité ${groupe.niveau_priorite}`
               : ""}
           </DialogDescription>
         </DialogHeader>
@@ -1181,11 +1175,11 @@ function DetailCommandeDialog({
             <Ligne label="Budget" value={c.naac ?? "—"} />
             <Ligne
               label="Montant budget"
-              value={c.montant_budget != null ? fmtEuro(c.montant_budget) : "—"}
+              value={c.montant_budget != null ? money0(c.montant_budget) : "—"}
             />
             <Ligne
               label="Montant engagé"
-              value={c.montant_engage != null ? fmtEuro(c.montant_engage) : "—"}
+              value={c.montant_engage != null ? money0(c.montant_engage) : "—"}
             />
             <Ligne label="Fournisseur" value={c.fournisseur ?? "—"} />
             <Ligne label="Date commande" value={c.date_commande ?? "—"} />
@@ -1449,7 +1443,7 @@ function ConfirmationDialog({
               commande(s).
             </p>
             <p>
-              Montant total : <strong>{fmtEuro(confirmation.groupe.montant_total)}</strong>
+              Montant total : <strong>{money0(confirmation.groupe.montant_total)}</strong>
             </p>
             <p>
               Classification appliquée : <strong>{confirmation.groupe.type_intervention}</strong> /{" "}
@@ -1468,7 +1462,7 @@ function ConfirmationDialog({
               <strong>{confirmation.groupe.occurrences}</strong> commande(s).
             </p>
             <p>
-              Montant total : <strong>{fmtEuro(confirmation.groupe.montant_total)}</strong>
+              Montant total : <strong>{money0(confirmation.groupe.montant_total)}</strong>
             </p>
             <p>
               Nouvelle classification :{" "}

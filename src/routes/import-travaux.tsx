@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useMemo, useRef, useState } from "react";
+import { money0 } from "@/lib/formats";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { ChevronRight, FileSpreadsheet, Upload, Calendar } from "lucide-react";
@@ -37,11 +38,11 @@ import { Label } from "@/components/ui/label";
 import {
   CATEGORIE_CONFLIT_LABELS,
   categoriserConflit,
-  exerciceCourant,
   parseTravauxWorkbook,
   type CategorieConflit,
   type ParsedTravaux,
 } from "@/lib/travaux";
+import { exerciceCourant } from "@/lib/dates";
 import {
   createTravauxImport,
   failTravauxImport,
@@ -371,15 +372,6 @@ const DETAILS_LABELS: Record<ImportDetailsType, string> = {
   report: "Reports d'exercice",
 };
 
-const money = (value: unknown) =>
-  typeof value === "number"
-    ? new Intl.NumberFormat("fr-FR", {
-        style: "currency",
-        currency: "EUR",
-        maximumFractionDigits: 0,
-      }).format(value)
-    : "—";
-
 const txt = (value: unknown) =>
   value === null || value === undefined || value === "" ? "—" : String(value);
 
@@ -689,7 +681,7 @@ function ImportDetailsDialog({
                       <TableCell>{cell(row, "fournisseur")}</TableCell>
                     ) : null}
                     {type === "creee" || type === "archivee" ? (
-                      <TableCell>{money(detailOf(row)["montant"])}</TableCell>
+                      <TableCell>{money0(detailOf(row)["montant"])}</TableCell>
                     ) : null}
                     {type === "conflit" || type === "report" ? (
                       <TableCell>

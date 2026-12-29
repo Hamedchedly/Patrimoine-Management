@@ -2,7 +2,7 @@ import { toutLire } from "@/lib/lecture";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
-import { exerciceCourant } from "@/lib/travaux";
+import { exerciceCourant } from "@/lib/dates";
 import { extraireChargePsp } from "../psp/validation";
 import { rattacherLotsACommandes } from "../commande/rattachement.supabase.functions";
 import type { CommandeSaisie, LigneProgrammation } from "./repartition";
@@ -324,6 +324,7 @@ export const getTravauxDashboard = createServerFn({ method: "GET", strict: false
       lignesPspResult,
       programmationResult,
       commandesSaisiesResult,
+      liensResult,
     ] = await Promise.all([
       toutLire(() =>
         db
@@ -356,6 +357,7 @@ export const getTravauxDashboard = createServerFn({ method: "GET", strict: false
         .from("kanban_commandes_passees")
         .select("psp_ligne_id, exercice, montant_prevu, entreprise, numero_commande")
         .neq("statut", "confirme"),
+      toutLire(() => db.from("psp_command_links").select("id, psp_ligne_id, commande_id")),
     ]);
     const lignesPsp = (lignesPspResult.data ?? []) as Record<string, unknown>[];
     const programmationId = programmationResult.data?.[0]?.id;
@@ -415,6 +417,14 @@ export const getTravauxDashboard = createServerFn({ method: "GET", strict: false
     // V8.17 — lot résolu (Historique CMD puis ER ligne suivi) pour la fiche commande.
     await attacherLotsResolus(db, commandes);
 
+    // Une ligne de suivi rattachée à une commande est déjà comptée par cette commande.
+    const actives = new Set(commandes.filter((c) => c.actif).map((c) => c.id));
+    const lignesRattachees = new Set(
+      ((liensResult.data ?? []) as Record<string, string | null>[])
+        .filter((l) => actives.has(l["commande_id"] ?? ""))
+        .map((l) => l["psp_ligne_id"]),
+    );
+
     return {
       commandes,
       historique: (historiqueResult.data ?? []) as (HistoriqueTravaux & {
@@ -423,7 +433,9 @@ export const getTravauxDashboard = createServerFn({ method: "GET", strict: false
       imports: (importsResult.data ?? []) as ImportTravaux[],
       tranchesDetails: (tranchesResult.data ?? []) as TrancheDetail[],
       adresseRuesParTranche,
-      lignesSuivi: lignesPsp.filter((l) => l["origine"] === "suivi"),
+      lignesSuivi: lignesPsp.filter(
+        (l) => l["origine"] === "suivi" && !lignesRattachees.has(String(l["id"])),
+      ),
       lignesProgrammation: programmationId
         ? (lignesPsp.filter(
             (l) => l["programmation_id"] === programmationId || l["origine"] === "hors_psp",
@@ -593,23 +605,6 @@ export const getTravauxImportDetails = createServerFn({ method: "POST" })
     if (error) throw new Error(`Lecture des détails : ${error.message}`);
     return { rows: (rows ?? []) as any[], total: count ?? 0 };
   });
-
-export const getTravauxStats = createServerFn({ method: "GET" }).handler(async () => {
-  const { supabaseAdmin } = await import("@/integrations/supabase-ext/client.server");
-  const db = supabaseAdmin as any;
-
-  // Agrégation par ville, secteur, programmation, etc.
-  // Note: Comme on ne peut pas modifier le schéma, on fait l'agrégation sur les données brutes
-  // mais on pourrait utiliser des fonctions RPC Supabase pour plus d'efficacité si besoin.
-  const { data, error } = await db
-    .from("travaux_commandes")
-    .select(
-      "engage, budget, paye, ligne_budget, corps_etat, secteur, adresse, date_demarrage, date_fin_travaux, date_communication, annee_exercice",
-    )
-    .eq("actif", true);
-  if (error) throw new Error(error.message);
-  return data;
-});
 
 export const resolveHistoriqueTravaux = createServerFn({ method: "POST" })
   .validator((d: unknown) => {

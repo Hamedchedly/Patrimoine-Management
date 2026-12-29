@@ -127,17 +127,6 @@ export type CalculEnveloppe = {
   depassement: boolean;
 };
 
-export function calculEnveloppe(enveloppe: number, programme: number): CalculEnveloppe {
-  const restant = enveloppe - programme;
-  return {
-    enveloppe,
-    programme,
-    restant,
-    pourcentage: enveloppe > 0 ? programme / enveloppe : null,
-    depassement: enveloppe > 0 && restant < 0,
-  };
-}
-
 const CATEGORIES_BUDGET = ["GE", "GT", "CP"] as const;
 
 /**

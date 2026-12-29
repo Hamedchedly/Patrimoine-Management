@@ -7,10 +7,9 @@ import {
   lignesProgrammees,
   repartir,
   situationFacturation,
-  totalLignes,
   type LigneBudget,
 } from "../src/lib/travaux/repartition.ts";
-import { calculerStatsSuiviAnnuel } from "../src/lib/travaux/suivi.stats.ts";
+import { calculerStatsSuiviAnnuel, totaliser } from "../src/lib/travaux/suivi.stats.ts";
 
 const ligne = (id: string, corps: string | null, p: Partial<LigneBudget> = {}): LigneBudget => ({
   id,
@@ -52,12 +51,12 @@ test("répartition : une ligne budgétaire partagée compte une fois, le non ren
       ["Corps d'état non renseigné", 5000, 9000, 400, 8600],
     ],
   );
-  assert.equal(totalLignes(lignes).budget, 5000);
+  assert.equal(totaliser(lignes).budget, 5000);
 });
 
 test("un trop-payé ne réduit pas le reste à facturer des autres commandes", () => {
   const lignes = [ligne("1", "a", { paye: 1500 }), ligne("2", "a", { paye: 0 })];
-  assert.equal(totalLignes(lignes).reste, 1000);
+  assert.equal(totaliser(lignes).reste, 1000);
 });
 
 test("export : soldées, partielles et sans commande dans les bonnes feuilles", () => {
@@ -127,7 +126,7 @@ test("budget : une ligne programmée sans numéro compte dans l'enveloppe", () =
   assert.equal(s.engHors, 700);
 });
 
-test("nature du budget : la valeur importée prime sur les mots-clés du corps d'état", () => {
+test("nature du budget : la valeur importée prime sur la règle du corps d'état", () => {
   assert.equal(secteurDe({ nature_analytique: "CP", corps_etat: "Electricite" }), "CP");
-  assert.equal(secteurDe({ nature_analytique: null, corps_etat: "Electricite" }), "GE");
+  assert.equal(secteurDe({ nature_analytique: null, corps_etat: "(u) Étanchéité" }), "CP");
 });

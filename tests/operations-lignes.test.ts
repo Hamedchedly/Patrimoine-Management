@@ -63,8 +63,8 @@ test("tris : tranche numérique puis état, sans modifier la liste d'origine", (
 });
 
 test("indicateurs d'un exercice vide : zéro partout", () => {
-  const k = kpiExercice([]);
+  const k = kpiExercice([], []);
   assert.equal(k.totalOperations, 0);
-  assert.equal(k.budgetProgramme, 0);
+  assert.equal(k.budget, 0);
   assert.equal(k.devisSans, 0);
 });

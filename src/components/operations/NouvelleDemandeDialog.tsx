@@ -40,7 +40,7 @@ import { construireReferencePatrimoine } from "@/lib/psp/prep.data";
 import { getPspReferencePatrimoine } from "@/lib/psp/prep.data.functions";
 import { creerDemandeTravaux } from "@/lib/psp/prep.supabase.functions";
 import { extraireCodeCorpsEtat } from "@/lib/psp/prep.v7";
-import { anneeParis } from "@/lib/site.functions";
+import { exerciceCourant } from "@/lib/dates";
 
 export default function NouvelleDemandeDialog({
   exercice,
@@ -76,7 +76,7 @@ export default function NouvelleDemandeDialog({
   const { categorieDe } = useReferentielCorpsEtats();
   const figees = useAnneesFigees();
 
-  const enCours = anneeParis();
+  const enCours = exerciceCourant();
   const annees = useMemo(
     () =>
       [...new Set([enCours, exercice, ...PSP_ANNEES])]

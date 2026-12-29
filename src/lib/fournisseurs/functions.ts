@@ -52,6 +52,7 @@ import {
   type ProfilNiveau,
 } from "./analyse.ts";
 import { villeDeCommande, type TrancheGeo, type VilleGeoPure } from "../travaux/index.ts";
+import { toutLire } from "@/lib/lecture";
 import { extraireWNotes } from "../psp/validation";
 
 /** Colonnes lues sur la vue de rapprochement pour les commandes d'un fournisseur. */
@@ -151,6 +152,19 @@ export interface LigneFournisseurListe {
   rang_commandes: number | null;
 }
 
+/** Marché global par année : montant engagé de toutes les commandes, tous fournisseurs. */
+const marcheParAnnee = async (db: any): Promise<Map<number, number>> => {
+  const { data } = await toutLire(() =>
+    db.from("travaux_commandes").select("annee_exercice, engage"),
+  );
+  const marche = new Map<number, number>();
+  for (const m of (data ?? []) as { annee_exercice: number | null; engage: number | null }[]) {
+    if (m.annee_exercice == null) continue;
+    marche.set(m.annee_exercice, (marche.get(m.annee_exercice) ?? 0) + (m.engage ?? 0));
+  }
+  return marche;
+};
+
 // getFournisseursList — remplacé par la version analytique (insérée ci-dessous).
 /**
  * Liste analytique du référentiel : KPIs par année, profil d'activité, familles
@@ -221,20 +235,7 @@ export const getFournisseursList = createServerFn({ method: "POST", strict: fals
       }
 
       // Marché global par année (toutes commandes, indépendamment du référentiel).
-      const { data: marcheRows } = await db
-        .from("travaux_commandes")
-        .select("annee_exercice, engage");
-      const marcheAnnee = new Map<number, number>();
-      for (const m of (marcheRows ?? []) as {
-        annee_exercice: number | null;
-        engage: number | null;
-      }[]) {
-        if (m.annee_exercice == null) continue;
-        marcheAnnee.set(
-          m.annee_exercice,
-          (marcheAnnee.get(m.annee_exercice) ?? 0) + (m.engage ?? 0),
-        );
-      }
+      const marcheAnnee = await marcheParAnnee(db);
       const annees = [...marcheAnnee.keys()].sort((a, b) => a - b);
       const anneeMin = annees[0] ?? null;
       const anneeMax = annees[annees.length - 1] ?? null;
@@ -736,20 +737,7 @@ export const getFournisseurDetail = createServerFn({ method: "POST", strict: fal
       );
 
       // Marché global par année (toutes commandes, indépendamment du référentiel).
-      const { data: marcheRows } = await db
-        .from("travaux_commandes")
-        .select("annee_exercice, engage");
-      const marcheAnnee = new Map<number, number>();
-      for (const m of (marcheRows ?? []) as {
-        annee_exercice: number | null;
-        engage: number | null;
-      }[]) {
-        if (m.annee_exercice == null) continue;
-        marcheAnnee.set(
-          m.annee_exercice,
-          (marcheAnnee.get(m.annee_exercice) ?? 0) + (m.engage ?? 0),
-        );
-      }
+      const marcheAnnee = await marcheParAnnee(db);
 
       // Historique annuel (commandes, montant, part de marché par année).
       // Tri PAR DÉFAUT : année décroissante (2026 → 2023), jamais inversé au chargement.

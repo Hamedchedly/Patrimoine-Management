@@ -4,7 +4,7 @@
  *
  * « Facturé » = montant payé du suivi annuel, seule donnée de facturation importée.
  */
-import { enveloppeBudgetaireSuivi, type LigneStatsSuivi } from "./suivi.stats.ts";
+import { estSoldee, resteAFacturer, totaliser, type LigneStatsSuivi } from "./suivi.stats.ts";
 
 export const AXES = [
   { cle: "nature", label: "Nature du budget", vide: "Nature non renseignée" },
@@ -42,18 +42,6 @@ export type GroupeBudget = {
   lignes: LigneBudget[];
 };
 
-export const resteLigne = (l: Pick<LigneStatsSuivi, "engage" | "paye">): number =>
-  Math.max(0, (l.engage ?? 0) - (l.paye ?? 0));
-
-const totaux = (lignes: LigneBudget[]) => ({
-  budget: enveloppeBudgetaireSuivi(lignes),
-  engage: lignes.reduce((s, l) => s + (l.engage ?? 0), 0),
-  facture: lignes.reduce((s, l) => s + (l.paye ?? 0), 0),
-  reste: lignes.reduce((s, l) => s + resteLigne(l), 0),
-});
-
-export const totalLignes = totaux;
-
 /** Groupes d'un axe, du plus gros au plus petit ; le groupe « non renseigné » ferme la liste. */
 export const repartir = (lignes: LigneBudget[], axe: CleAxe): GroupeBudget[] => {
   const vide = AXES.find((a) => a.cle === axe)?.vide ?? "Non renseigné";
@@ -63,7 +51,7 @@ export const repartir = (lignes: LigneBudget[], axe: CleAxe): GroupeBudget[] => 
     groupes.set(cle, [...(groupes.get(cle) ?? []), l]);
   }
   return [...groupes]
-    .map(([cle, liste]) => ({ cle, label: cle || vide, ...totaux(liste), lignes: liste }))
+    .map(([cle, liste]) => ({ cle, label: cle || vide, ...totaliser(liste), lignes: liste }))
     .sort(
       (a, b) =>
         Number(!a.cle) - Number(!b.cle) ||
@@ -122,7 +110,7 @@ export const lignesProgrammees = (
 
 export const situationFacturation = (l: LigneBudget): string => {
   if (!l.engage) return "Pas de commande";
-  if (resteLigne(l) <= 1) return "Soldée";
+  if (estSoldee(l)) return "Soldée";
   return l.paye ? "Facturée en partie" : "À facturer";
 };
 
@@ -173,7 +161,7 @@ const ligneDetail = (l: LigneBudget): Array<string | number | null> => [
   l.budget ?? null,
   l.engage ?? 0,
   l.paye ?? 0,
-  resteLigne(l),
+  resteAFacturer(l),
 ];
 
 export const feuillesFacturation = (lignes: LigneBudget[]): FeuilleExport[] => {
@@ -199,11 +187,11 @@ export const feuillesFacturation = (lignes: LigneBudget[]): FeuilleExport[] => {
     totaux: [1, 2, 3, 4],
   });
   const commandees = lignes.filter((l) => (l.engage ?? 0) > 0);
-  const parReste = [...commandees].sort((a, b) => resteLigne(b) - resteLigne(a));
+  const parReste = [...commandees].sort((a, b) => resteAFacturer(b) - resteAFacturer(a));
   return [
     detail(
       "Reste à facturer",
-      parReste.filter((l) => resteLigne(l) > 1),
+      parReste.filter((l) => !estSoldee(l)),
     ),
     detail(
       "Facturé",

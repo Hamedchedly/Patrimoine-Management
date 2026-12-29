@@ -1,3 +1,6 @@
+import { exerciceCourant } from "../dates.ts";
+import { money2 } from "../formats.ts";
+import { categorieDepuisCorpsEtat } from "../psp/prep.v7.ts";
 import { chargerXlsx, xlsxCharge } from "../xlsx.ts";
 
 import type { ImportTravaux } from "@/lib/travaux/dashboard.functions";
@@ -763,9 +766,6 @@ export const decisionImportCommande = (params: {
   return "conflit";
 };
 
-/** Année d'exercice courante — jamais codée en dur ; avance automatiquement chaque année. */
-export const exerciceCourant = (now: Date = new Date()): number => now.getFullYear();
-
 /**
  * États métier réels de l'application.
  * « Planifiés » est normalisé vers « En cours » et « Close » vers « Terminés » (clôturée) :
@@ -856,39 +856,6 @@ export const visibleArchivage = (
   return false;
 };
 
-/**
- * Périmètre visible d'une commande du Dashboard Travaux :
- * - règles d'archivage existantes (visibleArchivage) — inchangées ;
- * - OU son année d'exercice est explicitement incluse dans le slider d'années (matchesAnnee).
- * Le filtre d'année devient ainsi prioritaire sur l'exclusion d'archivage : les commandes
- * archivées d'une année sélectionnée dans le slider entrent dans le dataset filtré
- * (ex. [2025,2026] → 28 archivées 2025 + 49 actives 2026), tandis que les commandes
- * hors intervalle restent exclues.
- */
-export const visibleParPerimetre = (
-  row: Record<string, unknown>,
-  opts: {
-    includeArchived: boolean;
-    selectedEtats: readonly string[];
-    yearRange: [number, number];
-    exercice: number;
-  },
-): boolean =>
-  visibleArchivage(row, {
-    includeArchived: opts.includeArchived,
-    selectedEtats: opts.selectedEtats,
-    exercice: opts.exercice,
-  }) || matchesAnnee(row, opts.yearRange);
-
-/** Format monétaire fr-FR à 2 décimales (signe négatif conservé — jamais Math.abs). */
-const formatMontantAlerte = (v: number) =>
-  new Intl.NumberFormat("fr-FR", {
-    style: "currency",
-    currency: "EUR",
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(v);
-
 /** Format numérique fr-FR à 2 décimales. */
 const formatNombreAlerte = (v: number) =>
   new Intl.NumberFormat("fr-FR", {
@@ -911,7 +878,7 @@ export const getAlertesCommande = (row: Record<string, unknown>): string[] => {
   // 1. Engagement négatif → alerte (signe conservé, valeur originale intacte).
   const engage = row["engage"];
   if (typeof engage === "number" && engage < 0) {
-    alertes.push(`⚠️ Engagé négatif : ${formatMontantAlerte(engage)}`);
+    alertes.push(`⚠️ Engagé négatif : ${money2(engage)}`);
   }
 
   // 2. etat_commande strictement numérique (ce champ est censé contenir un état/libellé).
@@ -1021,42 +988,12 @@ export const formatDateImportFr = (iso: string): string => {
 export const SECTEURS = ["GT", "GE", "CP"] as const;
 export type Secteur = (typeof SECTEURS)[number];
 
-/** Secteur patrimonial (GT/GE/CP) dérivé du corps d'état. */
+/** Nature GT/GE/CP d'une ligne : celle du fichier, sinon celle de son corps d'état. */
 export const secteurDe = (row: Record<string, unknown>): Secteur => {
-  // La nature importée fait foi ; les mots-clés ne servent que si elle manque.
   const nature = row["nature_analytique"];
   if (nature === "GT" || nature === "GE" || nature === "CP") return nature;
-  const corps_etat = String(row["corps_etat"] ?? "").toLowerCase();
-  if (["maconnerie", "isolation", "divers", "espaces ext"].some((k) => corps_etat.includes(k)))
-    return "GT";
-  if (["electricite", "couvertures", "halls", "cages"].some((k) => corps_etat.includes(k)))
-    return "GE";
-  if (
-    ["plomberie", "menuiseries", "toitures", "fermetures", "etancheite"].some((k) =>
-      corps_etat.includes(k),
-    )
-  )
-    return "CP";
-  return "GT"; // Par défaut
+  return categorieDepuisCorpsEtat(row["corps_etat"] as string | null | undefined);
 };
-
-/**
- * Répartition des commandes par secteur = NOMBRE de commandes (jamais une somme d'engage).
- * `engage` = somme réelle des montants engagés (conservée telle quelle, y compris négative).
- * Un secteur est présent dès qu'il possède au moins une commande, même si la somme engage
- * est négative ou nulle. Un secteur sans commande n'apparaît pas.
- */
-export const repartitionCommandesParSecteur = (
-  commandes: Record<string, unknown>[],
-): { name: string; value: number; engage: number }[] =>
-  SECTEURS.map((s) => {
-    const rows = commandes.filter((r) => secteurDe(r) === s);
-    return {
-      name: s,
-      value: rows.length,
-      engage: rows.reduce((sum, r) => sum + (Number(r["engage"]) || 0), 0),
-    };
-  }).filter((d) => d.value > 0);
 
 /** Normalisation : majuscules, sans accents ni ponctuation, espaces resserrés. */
 const normalizeVillePure = (value: string) =>
@@ -1084,15 +1021,6 @@ export type DataVille = {
   value: number;
   count: number;
   paye: number;
-};
-
-/** Ville extraite d'une adresse (dernier segment après « , »). */
-export const villeDepuisAdresse = (adresse: string): string => {
-  const parts = adresse
-    .split(",")
-    .map((p) => p.trim())
-    .filter(Boolean);
-  return parts.at(-1) ?? "";
 };
 
 /**

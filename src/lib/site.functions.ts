@@ -2,6 +2,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
+import { exerciceCourant } from "@/lib/dates";
 import { nettoyerRecherche, toutLire } from "@/lib/lecture";
 
 export type EtatSite = {
@@ -15,15 +16,11 @@ export type EtatSite = {
   aRapprocher: number;
 };
 
-/** Année en cours à Paris (le serveur est en UTC). */
-export const anneeParis = (): number =>
-  Number(new Date().toLocaleDateString("sv", { timeZone: "Europe/Paris" }).slice(0, 4));
-
 export const getEtatSite = createServerFn({ method: "GET" }).handler(
   async (): Promise<EtatSite> => {
     const { supabaseAdmin } = await import("@/integrations/supabase-ext/client.server");
     const db = supabaseAdmin as any;
-    const annee = anneeParis();
+    const annee = exerciceCourant();
     const [importR, exerciceR, liensR, programmeR] = await Promise.all([
       db
         .from("import_travaux")

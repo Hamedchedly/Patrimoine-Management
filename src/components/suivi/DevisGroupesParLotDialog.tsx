@@ -34,6 +34,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
+  LONGUEUR_MAX_MAILTO,
   compterDemandes,
   grouperParLot,
   listeOperationsMail,
@@ -89,6 +90,8 @@ export default function DevisGroupesParLotDialog({
   const [mailsOuverts, setMailsOuverts] = useState<Record<string, boolean>>({});
   const [textes, setTextes] = useState<Record<string, { sujet: string; corps: string }>>({});
   const [enCours, setEnCours] = useState(false);
+  /** Date limite choisie (AAAA-MM-JJ) ; null = délai du modèle de mail. */
+  const [limiteChoisie, setLimiteChoisie] = useState<string | null>(null);
 
   const fetchSuggestions = useServerFn(getPspSuggestionsParCorpsEtat);
   const creerDevis = useServerFn(createPspDevis);
@@ -118,6 +121,7 @@ export default function DevisGroupesParLotDialog({
     setOuverts({});
     setMailsOuverts({});
     setTextes({});
+    setLimiteChoisie(null);
   }, [ouvert]);
 
   // Pré-sélection automatique dès que les suggestions arrivent (une seule fois par lot).
@@ -160,11 +164,19 @@ export default function DevisGroupesParLotDialog({
       corps: "",
       delai_jours: JOURS_REPONSE_DEFAUT_MAIL,
     };
+  const limiteParDefaut = dateRetourParDefaut(
+    new Date(),
+    modele.delai_jours ?? JOURS_REPONSE_DEFAUT_MAIL,
+  )
+    .split("/")
+    .reverse()
+    .join("-");
+  const limite = limiteChoisie || limiteParDefaut;
   const texteParDefaut = (g: GroupeLot) => {
     const vars = {
       N_OPERATIONS: String(g.operations.length),
       LISTE_OPERATIONS: listeOperationsMail(g.operations),
-      DATE_RETOUR: dateRetourParDefaut(new Date(), modele.delai_jours ?? JOURS_REPONSE_DEFAUT_MAIL),
+      DATE_RETOUR: limite.split("-").reverse().join("/"),
     };
     const { sujet, corps } = composerMail(modele, vars);
     return {
@@ -199,6 +211,7 @@ export default function DevisGroupesParLotDialog({
                   statut: "demande_envoyee",
                   commentaire: e.fournisseur_id ? null : e.email ? `E-mail : ${e.email}` : null,
                   documentReference: null,
+                  dateLimiteReponse: limite,
                 },
               });
               ok += 1;
@@ -252,15 +265,31 @@ export default function DevisGroupesParLotDialog({
 
         {etape === "envoi" && (
           <div className="space-y-3">
+            <label className="flex flex-wrap items-center gap-2 text-xs">
+              Réponse souhaitée avant le
+              <Input
+                type="date"
+                value={limite}
+                onChange={(e) => setLimiteChoisie(e.target.value)}
+                className="h-8 w-40 text-xs"
+              />
+              <span className="text-muted-foreground">
+                Sert aussi à signaler les entreprises à relancer.
+              </span>
+            </label>
             {groupesAEnvoyer.map((g) => {
               const t = texteDe(g);
-              const emails = g.entreprises.map((e) => e.email ?? "").filter((e) => e !== "");
+              const emails = [...new Set(g.entreprises.flatMap((e) => (e.email ? [e.email] : [])))];
               const sansEmail = g.entreprises.filter((e) => !e.email);
-              const mailto = construireMailto({
+              const complet = construireMailto({
                 bcc: emails.join(","),
                 sujet: t.sujet,
                 corps: t.corps,
               });
+              const tropLong = complet.length > LONGUEUR_MAX_MAILTO;
+              const mailto = tropLong
+                ? construireMailto({ bcc: emails.join(","), sujet: t.sujet, corps: "" })
+                : complet;
               return (
                 <div key={g.cle} className="space-y-2 rounded-lg border p-3">
                   <div className="flex flex-wrap items-center gap-2">
@@ -307,7 +336,13 @@ export default function DevisGroupesParLotDialog({
                       aria-disabled={emails.length === 0}
                       onClick={(e) => {
                         if (emails.length === 0) e.preventDefault();
-                        else setMailsOuverts((p) => ({ ...p, [g.cle]: true }));
+                        else {
+                          if (tropLong) {
+                            void navigator.clipboard?.writeText(t.corps);
+                            toast.info("Texte copié : collez-le dans le mail avec Ctrl+V.");
+                          }
+                          setMailsOuverts((p) => ({ ...p, [g.cle]: true }));
+                        }
                       }}
                       className={
                         emails.length === 0
@@ -315,7 +350,8 @@ export default function DevisGroupesParLotDialog({
                           : "inline-flex h-7 items-center gap-1 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground hover:bg-primary/90"
                       }
                     >
-                      <Mail className="size-3" /> Ouvrir le mail
+                      <Mail className="size-3" />{" "}
+                      {tropLong ? "Ouvrir le mail et copier le texte" : "Ouvrir le mail"}
                     </a>
                     <Button
                       variant="outline"

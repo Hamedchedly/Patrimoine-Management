@@ -55,7 +55,7 @@
 | `/fournisseurs/$fournisseurId` | Fiche fournisseur | `src/routes/fournisseurs.$fournisseurId.tsx` |
 | `/psp-validation` | Référentiels › Historique des commandes | `src/routes/psp-validation.tsx` |
 | `/dashboard-travaux` | Budget | `src/routes/dashboard-travaux.tsx` |
-| `/operations` | Opérations (tableau, Kanban, à rapprocher) | `src/routes/operations.tsx` → `components/operations/OperationsPage.tsx` |
+| `/operations` | Opérations (tableau, Kanban, préparer, devis reçus, à rapprocher) | `src/routes/operations.tsx` → `components/operations/OperationsPage.tsx` |
 | `/suivi`, `/pilotage` | Anciennes adresses, redirigées vers `/operations` | `src/routes/suivi.tsx`, `src/routes/pilotage.tsx` |
 | `/acces` | Saisie du code d'accès (si `SITE_ACCESS_CODE` est défini) | `src/lib/acces.ts` |
 | `/preparation-psp` | Préparation PSP | `src/routes/preparation-psp.tsx` |
@@ -228,6 +228,21 @@ Paramètres d'URL : `commande` (fiche ouverte), `de`, `a` (bornes d'années). Re
 
 ---
 
+### 7.1 Préparation des travaux et devis reçus
+
+| Réf. | Fonction | Règles | À vérifier |
+| --- | --- | --- | --- |
+| TRX-01 | Vue « Préparer » (`?vue=preparer`) | Opérations par mois de début prévu, dates modifiables sur place, points avant travaux, mise à jour de plusieurs opérations à la fois | [ ] Filtres Urgent / À prévoir |
+| TRX-02 | Points avant travaux (`lib/psp/chantier.ts`) | Plan de prévention et repérage amiante suivis d'office ; plomb, SPS, copropriété, locataires, accès, réseaux ou sujet libre à ajouter ; état, échéance, note | [ ] Aussi dans la fiche opération |
+| TRX-03 | Alertes | Urgent : point non clos alors que la commande est passée, que le début est à 15 jours ou moins, ou que l'échéance est dépassée. À prévoir : début à 60 jours ou moins, devis retenu, ou repérage amiante non vérifié pendant la consultation. L'application ne dit jamais qu'un document est obligatoire | [ ] Bandeau, tableau, Kanban |
+| TRX-04 | Vue « Devis reçus » (`?vue=devis-recus`) | Devis déposés par l'agent mail dans `psp_devis_recus` ou importés par fichier ; opération proposée par référence, ou par tranche et entreprise ; rien n'est écrit dans `psp_devis` sans validation | [ ] Un même mail n'est importé qu'une fois |
+| TRX-05 | Demande groupée | Référence `S11-XXXXXX` par opération, date limite enregistrée, texte copié si le mail est trop long pour un lien | [ ] Relances selon la date limite |
+
+Limite : les commandes importées sans opération rattachée n'ont pas de suivi avant travaux.
+
+Format du fichier de l'agent : `{"format":"devis-recus","devis":[{"source_ref":"…","entreprise":"…"}]}`,
+une entrée par opération chiffrée. Champs facultatifs : voir `devisRecuEntreeSchema`.
+
 ## 8. Préparation PSP (`/preparation-psp`)
 
 Programmation pluriannuelle **2027 → 2031** (`PSP_ANNEES`). Statuts : brouillon / **figée** (gel défendu par triggers en base).
@@ -260,7 +275,7 @@ Programmation pluriannuelle **2027 → 2031** (`PSP_ANNEES`). Statuts : brouillo
 | ARB-01 | Reprise des arbitrages (.json) | Ajoute seulement ce qui manque ; une ligne déjà présente n'est jamais écrasée. Le fichier de données n'est pas dans le dépôt (public) | [ ] Relancer l'import ne perd aucune décision |
 | ARB-02 | Synthèse | Budget, programmation fournie, retenu et écart par catégorie et par année ; signale les enveloppes PSP différentes | [ ] Sécurité « à programmer » comptée dans le retenu |
 | ARB-03 | Décision par opération | Valider, ajuster, garder la fournie, retirer, hors périmètre, à clarifier ; montants retenus toujours calculés ; chaque décision est ajoutée au journal | [ ] Accès non restreint (cf. §14) |
-| ARB-04 | Écarts avec la PSP | Comparaison en lecture seule avec le brouillon (`psp_lignes`) ; aucune correspondance ambiguë retenue | [ ] Rapprochements « à vérifier » |
+| ARB-04 | Écarts avec la PSP | Comparaison avec le brouillon (`psp_lignes`), puis « Reporter dans la PSP » après aperçu : montants, intitulés, opérations absentes, budgets annuels ; une opération écartée est remise à zéro, jamais supprimée ; aucune correspondance ambiguë retenue | [ ] Rapprochements « à vérifier » |
 
 ---
 

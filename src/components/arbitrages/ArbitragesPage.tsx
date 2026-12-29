@@ -1,7 +1,7 @@
 /**
  * V9.1 — ARBITRAGES de la programmation PSP (page « Arbitrages »).
  * Budget retenu, décisions par opération, constats de sécurité, écarts avec la
- * Préparation PSP (lecture seule) et journal.
+ * Préparation PSP (avec report) et journal.
  */
 import { useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -91,7 +91,7 @@ export default function ArbitragesPage() {
       <PageHeader
         largeur="large"
         title="Arbitrages 2027-2031"
-        subtitle="Décisions prises sur la programmation du secteur. Une décision enregistrée ici ne modifie pas la Préparation PSP."
+        subtitle="Décisions prises sur la programmation du secteur. La Préparation PSP ne change que si vous reportez vos décisions."
       >
         {data?.disponible ? (
           <>

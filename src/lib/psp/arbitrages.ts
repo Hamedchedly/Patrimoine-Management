@@ -306,7 +306,7 @@ export const comparerAvecPsp = (lignes: ArbitrageLigne[], psp: LignePspComparee[
     const programmePsp = paire ? annuel(paire.psp) : vide();
     const statut: StatutEcart = !paire
       ? "absente_psp"
-      : ecartee
+      : ecartee && somme(programmePsp) > 0
         ? "a_retirer_psp"
         : retenu.join() === programmePsp.join()
           ? "identique"
@@ -332,6 +332,72 @@ export const comparerAvecPsp = (lignes: ArbitrageLigne[], psp: LignePspComparee[
       programmePsp: annuel(p),
     });
   return ecarts;
+};
+
+// ── Report des arbitrages dans la Préparation PSP ───────────────────────────────
+
+export type ReportPsp = {
+  /** Lignes existantes à corriger : montants, intitulé ou corps d'état retenus. */
+  majs: Array<{
+    id: string;
+    programme: Record<string, number>;
+    nature_travaux?: string;
+    corps_etat?: string;
+  }>;
+  ajouts: Array<{
+    tranche_code: string;
+    corps_etat: string;
+    nature_travaux: string;
+    programme: Record<string, number>;
+  }>;
+  /** Opérations écartées : remises à zéro, jamais supprimées (leurs devis restent). */
+  retraits: string[];
+  /** Rapprochements incertains non cochés : laissés tels quels. */
+  ignores: number;
+};
+
+const enProgramme = (valeurs: number[], base: Record<string, number> = {}) => ({
+  ...base,
+  ...Object.fromEntries(PSP_ANNEES.map((a, i) => [String(a), valeurs[i] ?? 0])),
+});
+
+/** Prépare le report. Un rapprochement « à vérifier » n'est repris que s'il est confirmé. */
+export const preparerReport = (
+  ecarts: EcartPsp[],
+  confirmes: ReadonlySet<string> = new Set(),
+): ReportPsp => {
+  const r: ReportPsp = { majs: [], ajouts: [], retraits: [], ignores: 0 };
+  for (const e of ecarts) {
+    const l = e.arbitrage;
+    if (!l) continue;
+    if (!e.psp) {
+      if (e.statut === "absente_psp")
+        r.ajouts.push({
+          tranche_code: l.tranche_code,
+          corps_etat: corpsRetenu(l),
+          nature_travaux: operationRetenue(l),
+          programme: enProgramme(e.retenu),
+        });
+      continue;
+    }
+    const nature = l.operation_modifiee ?? e.psp.nature_travaux;
+    const corps = l.corps_etat_modifie ?? e.psp.corps_etat;
+    const memeTexte = nature === e.psp.nature_travaux && corps === e.psp.corps_etat;
+    if (e.statut === "identique" && (memeTexte || somme(e.retenu) === 0)) continue;
+    if (e.aVerifier && !confirmes.has(e.cle)) {
+      r.ignores += 1;
+      continue;
+    }
+    if (e.statut === "a_retirer_psp") r.retraits.push(e.psp.id);
+    else
+      r.majs.push({
+        id: e.psp.id,
+        programme: enProgramme(e.retenu, e.psp.programme),
+        ...(nature && nature !== e.psp.nature_travaux ? { nature_travaux: nature } : {}),
+        ...(corps && corps !== e.psp.corps_etat ? { corps_etat: corps } : {}),
+      });
+  }
+  return r;
 };
 
 /** Texte du journal pour une décision. */

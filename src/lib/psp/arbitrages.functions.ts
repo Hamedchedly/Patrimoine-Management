@@ -3,10 +3,13 @@
  * Server functions service_role. Tables : migration `20261222_psp_arbitrages.sql`.
  */
 import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
 
 import {
+  comparerAvecPsp,
   decisionArbitrageSchema,
   fichierArbitragesSchema,
+  preparerReport,
   resumeDecision,
   type ArbitrageJournal,
   type ArbitrageLigne,
@@ -14,7 +17,9 @@ import {
   type BudgetsArbitrage,
   type LignePspComparee,
 } from "./arbitrages";
+import { normaliserCodeTranche } from "./import.programmation";
 import { PSP_ANNEES } from "./prep";
+import { categorieDepuisCorpsEtat, extraireCodeCorpsEtat } from "./prep.v7";
 
 export type ArbitragesComplet = {
   /** false : la migration n'est pas encore appliquée. */
@@ -23,6 +28,8 @@ export type ArbitragesComplet = {
   securite: ArbitrageSecurite[];
   journal: ArbitrageJournal[];
   budgets: BudgetsArbitrage;
+  /** Brouillon qui reçoit le report des arbitrages. */
+  programmationId: string | null;
   /** Brouillon de la Préparation PSP, pour la comparaison (null = aucun brouillon). */
   psp: LignePspComparee[] | null;
   /** Enveloppes de la Préparation PSP (null = non définies). */
@@ -40,69 +47,164 @@ const enBudgets = (lignes: Montant[]): BudgetsArbitrage => {
   return { GT: de("GT"), GE: de("GE"), CP: de("CP") };
 };
 
-export const getArbitrages = createServerFn({ method: "GET", strict: false }).handler(
-  async (): Promise<ArbitragesComplet> => {
+const lireArbitrages = async (): Promise<ArbitragesComplet> => {
+  const { supabaseAdmin } = await import("@/integrations/supabase-ext/client.server");
+  const db = supabaseAdmin as any;
+  const [lignes, securite, journal, budgets, prog] = await Promise.all([
+    db.from("psp_arbitrages").select("*").order("tranche_code").order("id"),
+    db.from("psp_arbitrages_securite").select("*").order("id"),
+    db
+      .from("psp_arbitrages_journal")
+      .select("*")
+      .order("survenu_le", { ascending: false })
+      .limit(500),
+    db.from("psp_arbitrages_budgets").select("*"),
+    db
+      .from("psp_programmations")
+      .select("id")
+      .eq("type", "officielle")
+      .eq("statut", "brouillon")
+      .eq("annee_debut", PSP_ANNEES[0])
+      .order("version", { ascending: false })
+      .limit(1),
+  ]);
+  if (lignes.error && TABLE_ABSENTE.includes(lignes.error.code))
+    return {
+      disponible: false,
+      lignes: [],
+      securite: [],
+      journal: [],
+      budgets: enBudgets([]),
+      programmationId: null,
+      psp: null,
+      enveloppes: null,
+    };
+  for (const r of [lignes, securite, journal, budgets, prog])
+    if (r.error) throw new Error(`Lecture des arbitrages : ${r.error.message}`);
+
+  let psp: LignePspComparee[] | null = null;
+  let enveloppes: BudgetsArbitrage | null = null;
+  const pid = prog.data?.[0]?.id;
+  if (pid) {
+    const [l, e] = await Promise.all([
+      db
+        .from("psp_lignes")
+        .select("id, tranche_code, corps_etat, nature_travaux, programme")
+        .eq("programmation_id", pid)
+        .order("tranche_code"),
+      db.from("psp_enveloppes").select("categorie, annee, montant").eq("programmation_id", pid),
+    ]);
+    if (l.error || e.error)
+      throw new Error(`Lecture de la Préparation PSP : ${(l.error ?? e.error).message}`);
+    psp = l.data;
+    if (e.data.length > 0) enveloppes = enBudgets(e.data);
+  }
+  return {
+    disponible: true,
+    lignes: lignes.data,
+    securite: securite.data,
+    journal: journal.data,
+    budgets: enBudgets(budgets.data),
+    programmationId: pid ?? null,
+    psp,
+    enveloppes,
+  };
+};
+
+export const getArbitrages = createServerFn({ method: "GET", strict: false }).handler(() =>
+  lireArbitrages(),
+);
+
+/**
+ * Reporte les arbitrages dans le brouillon PSP : montants, opérations absentes, opérations
+ * écartées (remises à zéro) et enveloppes. Tout est recalculé ici ; relancer ne crée pas
+ * de doublon.
+ */
+export const reporterArbitragesDansPsp = createServerFn({ method: "POST" })
+  .validator((d: unknown) => z.object({ confirmes: z.array(z.string()).max(2000) }).parse(d))
+  .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase-ext/client.server");
     const db = supabaseAdmin as any;
-    const [lignes, securite, journal, budgets, prog] = await Promise.all([
-      db.from("psp_arbitrages").select("*").order("tranche_code").order("id"),
-      db.from("psp_arbitrages_securite").select("*").order("id"),
-      db
-        .from("psp_arbitrages_journal")
-        .select("*")
-        .order("survenu_le", { ascending: false })
-        .limit(500),
-      db.from("psp_arbitrages_budgets").select("*"),
-      db
-        .from("psp_programmations")
-        .select("id")
-        .eq("type", "officielle")
-        .eq("statut", "brouillon")
-        .eq("annee_debut", PSP_ANNEES[0])
-        .order("version", { ascending: false })
-        .limit(1),
-    ]);
-    if (lignes.error && TABLE_ABSENTE.includes(lignes.error.code))
-      return {
-        disponible: false,
-        lignes: [],
-        securite: [],
-        journal: [],
-        budgets: enBudgets([]),
-        psp: null,
-        enveloppes: null,
-      };
-    for (const r of [lignes, securite, journal, budgets, prog])
-      if (r.error) throw new Error(`Lecture des arbitrages : ${r.error.message}`);
+    const a = await lireArbitrages();
+    if (!a.programmationId || !a.psp || a.lignes.length === 0)
+      throw new Error("Aucun arbitrage ou aucun brouillon PSP à mettre à jour.");
+    const programmation_id = a.programmationId;
+    const r = preparerReport(comparerAvecPsp(a.lignes, a.psp), new Set(data.confirmes));
 
-    let psp: LignePspComparee[] | null = null;
-    let enveloppes: BudgetsArbitrage | null = null;
-    const pid = prog.data?.[0]?.id;
-    if (pid) {
-      const [l, e] = await Promise.all([
-        db
-          .from("psp_lignes")
-          .select("id, tranche_code, corps_etat, nature_travaux, programme")
-          .eq("programmation_id", pid)
-          .order("tranche_code"),
-        db.from("psp_enveloppes").select("categorie, annee, montant").eq("programmation_id", pid),
-      ]);
-      if (l.error || e.error)
-        throw new Error(`Lecture de la Préparation PSP : ${(l.error ?? e.error).message}`);
-      psp = l.data;
-      if (e.data.length > 0) enveloppes = enBudgets(e.data);
+    const { data: tr, error: eT } = await db.from("tranches").select("code");
+    if (eT) throw new Error(`Lecture des tranches : ${eT.message}`);
+    const codes = new Map<string, string>(
+      (tr as { code: string }[]).map((t) => [normaliserCodeTranche(t.code), t.code]),
+    );
+    const champsCorps = (corps: string) => ({
+      corps_etat: corps,
+      corps_etat_code: extraireCodeCorpsEtat(corps)?.toLowerCase() ?? null,
+      categorie: categorieDepuisCorpsEtat(corps),
+    });
+    const ajouts = r.ajouts.flatMap((l) => {
+      const tranche_code = codes.get(normaliserCodeTranche(l.tranche_code));
+      return tranche_code
+        ? [
+            {
+              programmation_id,
+              tranche_code,
+              ...champsCorps(l.corps_etat),
+              nature_travaux: l.nature_travaux,
+              programme: l.programme,
+              origine: "preparation",
+              remarques: "Report des arbitrages",
+            },
+          ]
+        : [];
+    });
+    const zero = Object.fromEntries(PSP_ANNEES.map((an) => [String(an), 0]));
+    const parId = new Map(a.psp.map((l) => [l.id, l]));
+    const majs = [
+      ...r.majs.map(({ id, corps_etat, ...m }) => ({
+        id,
+        patch: { ...m, ...(corps_etat ? champsCorps(corps_etat) : {}) },
+      })),
+      ...r.retraits.map((id) => ({
+        id,
+        patch: { programme: { ...parId.get(id)?.programme, ...zero } },
+      })),
+    ];
+    for (let i = 0; i < majs.length; i += 10) {
+      const reponses = await Promise.all(
+        majs.slice(i, i + 10).map((m) => db.from("psp_lignes").update(m.patch).eq("id", m.id)),
+      );
+      const echec = reponses.find((x) => x.error);
+      if (echec)
+        throw new Error(
+          `Report interrompu, vous pouvez le relancer sans risque : ${echec.error.message}`,
+        );
+    }
+    if (ajouts.length > 0) {
+      const { error } = await db.from("psp_lignes").insert(ajouts);
+      if (error) throw new Error(`Ajout des opérations : ${error.message}`);
+    }
+    const enveloppes = Object.entries(a.budgets).flatMap(([categorie, valeurs]) =>
+      PSP_ANNEES.map((annee, i) => ({
+        programmation_id,
+        annee,
+        categorie,
+        montant: valeurs[i] ?? 0,
+      })),
+    );
+    if (enveloppes.some((e) => e.montant > 0)) {
+      const { error } = await db
+        .from("psp_enveloppes")
+        .upsert(enveloppes, { onConflict: "programmation_id,annee,categorie" });
+      if (error) throw new Error(`Mise à jour des enveloppes : ${error.message}`);
     }
     return {
-      disponible: true,
-      lignes: lignes.data,
-      securite: securite.data,
-      journal: journal.data,
-      budgets: enBudgets(budgets.data),
-      psp,
-      enveloppes,
+      corrigees: r.majs.length,
+      ajoutees: ajouts.length,
+      retirees: r.retraits.length,
+      ignorees: r.ignores,
+      tranchesInconnues: r.ajouts.length - ajouts.length,
     };
-  },
-);
+  });
 
 /**
  * Reprend le fichier d'arbitrages. N'ajoute que ce qui manque : une ligne déjà

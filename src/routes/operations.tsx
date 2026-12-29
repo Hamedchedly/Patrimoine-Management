@@ -1,6 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import OperationsPage, { type RechercheOperations } from "@/components/operations/OperationsPage";
+import OperationsPage, {
+  VUES_OPERATIONS,
+  type RechercheOperations,
+} from "@/components/operations/OperationsPage";
 import { GROUPES_KANBAN } from "@/lib/kanban/view";
 
 const texte = (v: unknown): string | undefined =>
@@ -10,7 +13,7 @@ export const Route = createFileRoute("/operations")({
   validateSearch: (s: Record<string, unknown>): RechercheOperations => {
     const annee = Number(s["exercice"]);
     return {
-      vue: (["tableau", "kanban", "rapprocher"] as const).find((v) => v === s["vue"]),
+      vue: VUES_OPERATIONS.find((v) => v === s["vue"]),
       exercice: annee >= 2000 && annee <= 2100 ? annee : undefined,
       etat: GROUPES_KANBAN.find((g) => g.code === s["etat"])?.code,
       q: texte(s["q"]),

@@ -12,6 +12,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
   Building2,
+  ClipboardCheck,
   Copy,
   FileSearch,
   FileText,
@@ -25,6 +26,7 @@ import {
   Workflow,
 } from "lucide-react";
 
+import AvantTravaux from "@/components/operations/AvantTravaux";
 import PspDemandeDevisWorkflow from "@/components/preparation-psp/PspDemandeDevisWorkflow";
 import PspCorrespondancesSection from "@/components/suivi/PspCorrespondancesSection";
 import PspRechercheCommandeDialog from "@/components/suivi/PspRechercheCommandeDialog";
@@ -402,6 +404,9 @@ export default function SuiviOperationFiche({
               )}
             </Section>
             {/* ── COMMANDES (données importées) ── */}
+            <Section title="Avant travaux" icon={ClipboardCheck}>
+              <AvantTravaux pspLigneId={operation.identite.id} />
+            </Section>
             <Section title="Commandes" icon={GitBranch}>
               {cmd.liees.length === 0 ? (
                 <p className="text-xs text-muted-foreground">

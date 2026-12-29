@@ -6,6 +6,7 @@ import {
   comparerAvecPsp,
   decisionArbitrageSchema,
   montantsRetenus,
+  preparerReport,
   resumeDecision,
   syntheseBudget,
   type ArbitrageLigne,
@@ -125,6 +126,48 @@ test("comparerAvecPsp : une correspondance ambiguë n'est jamais retenue", () =>
     ecarts.map((e) => e.statut),
     ["absente_psp", "absente_psp", "sans_arbitrage"],
   );
+});
+
+test("preparerReport : corrige, ajoute, remet à zéro, et attend la confirmation des doutes", () => {
+  const arbitrages = [
+    ligne({ choix: "valider", operation_modifiee: "Toiture neuve" }),
+    ligne({ id: "L2", tranche_code: "1001", choix: "retirer" }),
+    ligne({ id: "L3", tranche_code: "1002", choix: "valider" }),
+    ligne({ id: "L4", tranche_code: "1003", choix: "valider", operation: "Réfection" }),
+  ];
+  const lignes = [
+    psp({ programme: { "2026": 7, "2027": 1000 } }),
+    psp({ id: "p2", tranche_code: "1001" }),
+    psp({ id: "p4", tranche_code: "1003" }),
+    psp({ id: "p9", tranche_code: "2000" }),
+  ];
+  const ecarts = comparerAvecPsp(arbitrages, lignes);
+  const r = preparerReport(ecarts);
+  const retenu = { "2027": 0, "2028": 2000, "2029": 0, "2030": 0, "2031": 0 };
+  assert.deepEqual(r.majs, [
+    { id: "p1", programme: { "2026": 7, ...retenu }, nature_travaux: "Toiture neuve" },
+  ]);
+  assert.deepEqual(
+    r.ajouts.map((a) => a.tranche_code),
+    ["1002"],
+  );
+  assert.deepEqual(r.retraits, ["p2"]);
+  assert.equal(r.ignores, 1);
+  assert.deepEqual(
+    preparerReport(ecarts, new Set(["L4"])).majs.map((m) => m.id),
+    ["p1", "p4"],
+  );
+  // Une fois reportées, les opérations écartées et corrigées ne réapparaissent plus.
+  const apres = comparerAvecPsp(
+    arbitrages.slice(0, 2),
+    lignes.slice(0, 2).map((l, i) => ({
+      ...l,
+      programme: i === 0 ? retenu : {},
+      nature_travaux: i === 0 ? "Toiture neuve" : l.nature_travaux,
+    })),
+  );
+  const vide = preparerReport(apres);
+  assert.deepEqual([vide.majs, vide.ajouts, vide.retraits], [[], [], []]);
 });
 
 test("schémas : ajuster exige des montants positifs", () => {

@@ -834,6 +834,21 @@ Date souhaitée de retour :
 Cordialement,`,
   },
   {
+    id: "relance_groupee",
+    libelle: "Relance groupée par entreprise",
+    delai_jours: JOURS_REPONSE_DEFAUT_MAIL,
+    sujet: "Relance – devis en attente ({N_OPERATIONS} opération(s))",
+    corps: `Bonjour,
+
+Sauf erreur de notre part, nous n'avons pas encore reçu votre proposition pour :
+
+{LISTE_OPERATIONS}
+
+Merci de nous l'adresser avant le {DATE_RETOUR}.
+
+Cordialement,`,
+  },
+  {
     id: "demande_devis_groupe",
     libelle: "Demande de devis groupée",
     delai_jours: JOURS_REPONSE_DEFAUT_MAIL,

@@ -130,6 +130,8 @@
 | ACC-06 | Adresses non localisées + « Relancer le géocodage » | Liste les adresses sans coordonnées ; relance BAN → Photon ; « Toutes les adresses sont localisées ✓ » si aucune | [ ] Géocodage ne place jamais une adresse dans une autre ville (contrôle de correspondance de ville) · [ ] Limites de débit API |
 | ACC-07 | Recherches récentes | 5 dernières adresses consultées (stockage `localStorage`), lien vers `/adresses?ville=…` | [ ] Persistance par navigateur uniquement · [ ] Message si vide |
 | ACC-08 | Fond de carte absent | Message après 8 s si aucune image OpenStreetMap n'arrive ; message après 15 s si aucune adresse n'est localisée | [ ] — |
+| ACC-SEM | « À faire cette semaine » | Devis à relancer, points urgents avant travaux, commandes à passer sur ISIS, travaux en retard, factures en attente, devis reçus ; exercice courant ou suivant | [ ] Chaque carte mène à l'écran concerné |
+| ACC-REL | Relances groupées | Un mail par entreprise (modèle « Relance groupée »), brouillon à envoyer soi-même, puis « Marquer comme relancée » ; une entreprise relancée depuis moins de 7 jours n'est pas reproposée | [ ] — |
 
 ---
 
@@ -226,6 +228,9 @@ Paramètres d'URL : `commande` (fiche ouverte), `de`, `a` (bornes d'années). Re
 | SUI-11 | Modèles de mail (`ModeleMailEditor`) | Sujet, corps, délai de réponse (défaut 7 jours), variables, Enregistrer / Réinitialiser ; table `mail_modeles` (repli constantes si absente) | [ ] Variables remplacées correctement · [ ] Partagé entre envoi unitaire et groupé |
 | SUI-12 | Historique de l'opération | Événements historisés | [ ] — |
 | SUI-13 | Liens Préparation PSP / Dashboard travaux | Boutons d'en-tête | [ ] — |
+| OPS-PLN | Vue « Planning » | Frise de l'année par opération datée, dates à poser pour les autres | [ ] Retards en rouge |
+| OPS-VUE | Vues enregistrées (Opérations et Budget) | Filtres nommés, gardés dans le navigateur utilisé | [ ] — |
+| CMD-PAN | Fiche commande | S'ouvre en panneau latéral | [ ] — |
 
 ---
 

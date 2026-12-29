@@ -3,12 +3,12 @@
  * Tableau, Kanban et compteurs partagent la même liste (voir lib/kanban/lignes).
  */
 import { useEffect, useMemo, useState } from "react";
-import { exerciceCourant } from "@/lib/dates";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Link } from "@tanstack/react-router";
 import {
   AlertTriangle,
+  CalendarRange,
   ClipboardCheck,
   Columns3,
   Inbox,
@@ -23,7 +23,7 @@ import { toast } from "sonner";
 import { EtatChargement, EtatErreur, EtatVide } from "@/components/commun/Etats";
 import { KpiOperations } from "@/components/commun/Indicateurs";
 import { Segments } from "@/components/commun/Segments";
-import { CLE_PREPARATION, usePreparationTravaux } from "@/components/operations/AvantTravaux";
+import { CLE_PREPARATION } from "@/components/operations/AvantTravaux";
 import CarteOperation, { type ActionsLigne } from "@/components/operations/CarteOperation";
 import CommandesARapprocher from "@/components/operations/CommandesARapprocher";
 import DeclarerTermineeDialog from "@/components/operations/DeclarerTermineeDialog";
@@ -31,8 +31,11 @@ import DevisRecus from "@/components/operations/DevisRecus";
 import EtapeSuivanteDialog from "@/components/operations/EtapeSuivanteDialog";
 import NouvelleDemandeDialog from "@/components/operations/NouvelleDemandeDialog";
 import ListeControle from "@/components/operations/ListeControle";
+import PlanningAnnee from "@/components/operations/PlanningAnnee";
 import TableauOperations from "@/components/operations/TableauOperations";
+import { useLignesOperations } from "@/components/operations/useLignesOperations";
 import PageHeader, { LARGEUR_PAGE } from "@/components/PageHeader";
+import { VuesEnregistrees } from "@/components/commun/VuesEnregistrees";
 import DevisGroupesParLotDialog from "@/components/suivi/DevisGroupesParLotDialog";
 import SuiviOperationFiche from "@/components/suivi/SuiviOperationFiche";
 import { Button } from "@/components/ui/button";
@@ -48,18 +51,13 @@ import { extraireErTexte } from "@/lib/commande/rattachement.lots";
 import { messageErreur } from "@/lib/erreurs";
 import {
   confronterKanbanCommandesPassees,
-  getKanbanClotures,
-  getKanbanCommandesPassees,
   retirerCloture,
   supprimerCommandePassee,
-  type ClotureKanban,
 } from "@/lib/kanban/functions";
 import {
   cleLigne,
-  construireLignesOperations,
   correspondRecherche,
   groupeDeLigne,
-  avecCommandesSaisies,
   kpiExercice,
   trierLignes,
   type LigneOperation,
@@ -67,27 +65,19 @@ import {
 import {
   GROUPES_KANBAN,
   anneesKanban,
-  type CommandePasseeKanban,
   type GroupeKanban,
   type TriCartesKanban,
 } from "@/lib/kanban/view";
 import { ROUTES } from "@/lib/navigation";
-import {
-  getLotsParRefsEr,
-  getPspSuiviAnnuel,
-  getPspSuiviOperations,
-} from "@/lib/psp/prep.supabase.functions";
-import { alertesChantier, type PointAvantTravaux } from "@/lib/psp/chantier";
+import { getLotsParRefsEr } from "@/lib/psp/prep.supabase.functions";
 import type { OperationCandidate } from "@/lib/psp/devis.recus";
 import type { SuiviOperationVue } from "@/lib/psp/suivi.foundation";
 import {
   appliquerErAdresse,
   indexerLotsParCode,
   ligneDemandeDevisDepuisOperation,
-  type LigneRegistreAnnuel,
   type LotErLeger,
 } from "@/lib/psp/suivi.view";
-import { getEtatSite } from "@/lib/site.functions";
 import { useEtiquettesTranches } from "@/lib/tranches/etiquettes.hooks";
 import { cn } from "@/lib/utils";
 
@@ -95,6 +85,7 @@ export const VUES_OPERATIONS = [
   "tableau",
   "kanban",
   "preparer",
+  "planning",
   "devis-recus",
   "rapprocher",
 ] as const;
@@ -128,129 +119,28 @@ export default function OperationsPage({
   const queryClient = useQueryClient();
   const vue = recherche.vue ?? "tableau";
 
-  const etatFn = useServerFn(getEtatSite);
-  const etatSite = useQuery({
-    queryKey: ["etat-site"],
-    queryFn: () => etatFn(),
-    staleTime: 1000 * 60 * 5,
-    retry: 1,
-  });
-  // Exercice par défaut : l'année en cours dès qu'elle est programmée (au 1er janvier, les
-  // commandes à passer), sinon le dernier exercice qui contient des commandes.
-  const exercice =
-    recherche.exercice ??
-    (etatSite.data || etatSite.isError
-      ? etatSite.data && !etatSite.data.anneeProgrammee && etatSite.data.exercice
-        ? etatSite.data.exercice
-        : exerciceCourant()
-      : null);
-  const pret = exercice != null;
-
-  const opsFn = useServerFn(getPspSuiviOperations);
-  const registreFn = useServerFn(getPspSuiviAnnuel);
-  const passeesFn = useServerFn(getKanbanCommandesPassees);
-  const cloturesFn = useServerFn(getKanbanClotures);
-  const lotsErFn = useServerFn(getLotsParRefsEr);
+  const {
+    etatSite,
+    exercice,
+    ops,
+    registre,
+    preparation,
+    operations,
+    parId,
+    commandesPassees,
+    lignesRegistre,
+    clotureParCle,
+    toutes,
+    pointsParOp,
+    planningParOp,
+    alertes,
+  } = useLignesOperations(recherche.exercice);
   const confronterFn = useServerFn(confronterKanbanCommandesPassees);
   const supprimerFn = useServerFn(supprimerCommandePassee);
   const retirerFn = useServerFn(retirerCloture);
-
-  const ops = useQuery({
-    queryKey: ["psp-suivi-operations"],
-    queryFn: () => opsFn(),
-    staleTime: 60_000,
-    retry: 1,
-  });
-  const registre = useQuery({
-    queryKey: ["psp-suivi-annuel", exercice],
-    queryFn: () => registreFn({ data: { annee: exercice as number } }),
-    enabled: pret,
-    staleTime: 30_000,
-    retry: 1,
-  });
-  const passees = useQuery({
-    queryKey: ["kanban-commandes-passees", exercice],
-    queryFn: () => passeesFn({ data: { exercice: exercice as number } }),
-    enabled: pret,
-    staleTime: 30_000,
-    retry: false,
-  });
-  const clotures = useQuery({
-    queryKey: ["kanban-clotures", exercice],
-    queryFn: () => cloturesFn({ data: { exercice: exercice as number } }),
-    enabled: pret,
-    staleTime: 30_000,
-    retry: false,
-  });
-  const preparation = usePreparationTravaux();
+  const lotsErFn = useServerFn(getLotsParRefsEr);
   const { etiquettesParTranche } = useEtiquettesTranches();
 
-  const operations = useMemo(() => (ops.data?.operations ?? []) as SuiviOperationVue[], [ops.data]);
-  const parId = useMemo(() => new Map(operations.map((o) => [o.identite.id, o])), [operations]);
-  const commandesPassees = useMemo(
-    () => (passees.data ?? []) as CommandePasseeKanban[],
-    [passees.data],
-  );
-  const lignesRegistre = useMemo(
-    () =>
-      avecCommandesSaisies(
-        (registre.data?.lignes ?? []) as LigneRegistreAnnuel[],
-        commandesPassees,
-        registre.data?.anneeImportee ?? true,
-      ),
-    [registre.data, commandesPassees],
-  );
-  const clotureParCle = useMemo(() => {
-    const m = new Map<string, ClotureKanban>();
-    for (const c of (clotures.data ?? []) as ClotureKanban[]) {
-      const cle = c.psp_ligne_id ? `psp:${c.psp_ligne_id}` : `cmd:${c.commande_id}`;
-      if (!m.has(cle)) m.set(cle, c);
-    }
-    return m;
-  }, [clotures.data]);
-
-  const toutes = useMemo(
-    () =>
-      construireLignesOperations({
-        registre: lignesRegistre,
-        operations: parId,
-        exercice: exercice ?? 0,
-        commandesPassees,
-        cloturees: new Set(clotureParCle.keys()),
-      }),
-    [lignesRegistre, parId, exercice, commandesPassees, clotureParCle],
-  );
-  const pointsParOp = useMemo(() => {
-    const m = new Map<string, PointAvantTravaux[]>();
-    for (const p of preparation.data?.points ?? [])
-      m.set(p.psp_ligne_id, [...(m.get(p.psp_ligne_id) ?? []), p]);
-    return m;
-  }, [preparation.data]);
-  const planningParOp = useMemo(
-    () => new Map((preparation.data?.planning ?? []).map((p) => [p.psp_ligne_id, p])),
-    [preparation.data],
-  );
-  const alertes = useMemo(() => {
-    const aujourdhui = new Date().toLocaleDateString("sv", { timeZone: "Europe/Paris" });
-    return new Map(
-      (preparation.data?.disponible ? toutes : []).flatMap((l) =>
-        l.kind === "op"
-          ? [
-              [
-                l.key,
-                alertesChantier({
-                  colonne: l.colonne,
-                  terminee: l.signaleeTerminee,
-                  points: pointsParOp.get(l.key) ?? [],
-                  planning: planningParOp.get(l.key) ?? null,
-                  aujourdhui,
-                }),
-              ] as const,
-            ]
-          : [],
-      ),
-    );
-  }, [toutes, preparation.data, pointsParOp, planningParOp]);
   const nbUrgentes = [...alertes.values()].filter((a) =>
     a.some((x) => x.niveau === "urgent"),
   ).length;
@@ -443,6 +333,14 @@ export default function OperationsPage({
                   ...(nbUrgentes > 0 ? { compte: nbUrgentes } : {}),
                 },
                 {
+                  valeur: "planning",
+                  label: (
+                    <>
+                      <CalendarRange aria-hidden /> Planning
+                    </>
+                  ),
+                },
+                {
                   valeur: "devis-recus",
                   label: (
                     <>
@@ -514,6 +412,19 @@ export default function OperationsPage({
           </div>
         }
       >
+        <VuesEnregistrees
+          cle="operations"
+          actuelle={{
+            vue: recherche.vue,
+            etat: recherche.etat,
+            cc: recherche.cc,
+            q: recherche.q,
+          }}
+          surAppliquer={(v) => {
+            setQ(v.q ?? "");
+            surRecherche({ vue: v.vue ?? "tableau", etat: v.etat, cc: v.cc, q: v.q });
+          }}
+        />
         <Select
           value={exercice ? String(exercice) : ""}
           onValueChange={(v) => {
@@ -583,6 +494,15 @@ export default function OperationsPage({
           <DevisRecus
             devis={preparation.data?.devisRecus ?? []}
             operations={candidates}
+            surChangement={rafraichir}
+          />
+        ) : vue === "planning" ? (
+          <PlanningAnnee
+            exercice={exercice as number}
+            lignes={filtrees}
+            planning={planningParOp}
+            disponible={preparation.data?.disponible ?? false}
+            actions={actions}
             surChangement={rafraichir}
           />
         ) : vue === "preparer" ? (

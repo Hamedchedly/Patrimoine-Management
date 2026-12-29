@@ -14,6 +14,7 @@
  *    (psp_ligne_patrimoine) — la chaîne n'est jamais stockée.
  */
 import {
+  ANNEES_PSP_OFFICIEL,
   PSP_ANNEES,
   totalOperation,
   type PspAnnee,
@@ -159,7 +160,7 @@ export function budgetDisponibleTotalReel(
   enveloppes: EnveloppeMap,
   defautParAnnee: Record<string, number> = {},
 ): number {
-  return PSP_ANNEES.reduce(
+  return ANNEES_PSP_OFFICIEL.reduce(
     (s, a) => s + budgetDisponibleParAnnee(a, enveloppes, defautParAnnee),
     0,
   );

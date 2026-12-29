@@ -10,7 +10,7 @@ test("extraireCodeCorpsEtat valide et catégorise correctement", () => {
   assert.equal(categorieDepuisCorpsEtat("(u) Étanchéité"), "CP");
 });
 
-test("construireProgrammeDepuisMontants garde les 5 années PSP", () => {
+test("construireProgrammeDepuisMontants garde toutes les années PSP", () => {
   const programme = construireProgrammeDepuisMontants({
     "2027": 1250,
     "2029": "450" as unknown as number,
@@ -23,5 +23,6 @@ test("construireProgrammeDepuisMontants garde les 5 années PSP", () => {
     "2029": 450,
     "2030": 0,
     "2031": 0,
+    "2032": 0,
   });
 });

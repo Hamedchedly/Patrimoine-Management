@@ -33,13 +33,14 @@ import {
 } from "@/lib/psp/arbitrages";
 import { reporterArbitragesDansPsp } from "@/lib/psp/arbitrages.functions";
 import { messageErreur } from "@/lib/erreurs";
-import { PSP_ANNEES } from "@/lib/psp/prep";
+import { ANNEES_PSP_OFFICIEL } from "@/lib/psp/prep";
 
 const ORDRE = Object.keys(STATUT_ECART_LABELS) as StatutEcart[];
 
 const montantsTexte = (valeurs: number[]): string =>
-  PSP_ANNEES.flatMap((a, i) => (valeurs[i] ? [`${a} : ${money0(valeurs[i])}`] : [])).join(" · ") ||
-  "aucun montant";
+  ANNEES_PSP_OFFICIEL.flatMap((a, i) => (valeurs[i] ? [`${a} : ${money0(valeurs[i])}`] : [])).join(
+    " · ",
+  ) || "aucun montant";
 
 /** Comparaison avec la Préparation PSP, et report en un clic après aperçu. */
 export default function ArbitragesEcarts({ ecarts }: { ecarts: EcartPsp[] | null }) {

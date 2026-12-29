@@ -12,6 +12,7 @@ import {
   Columns3,
   Inbox,
   Link2,
+  Plus,
   Search,
   Send,
   Table2,
@@ -27,6 +28,7 @@ import CommandesARapprocher from "@/components/operations/CommandesARapprocher";
 import DeclarerTermineeDialog from "@/components/operations/DeclarerTermineeDialog";
 import DevisRecus from "@/components/operations/DevisRecus";
 import EtapeSuivanteDialog from "@/components/operations/EtapeSuivanteDialog";
+import NouvelleDemandeDialog from "@/components/operations/NouvelleDemandeDialog";
 import ListeControle from "@/components/operations/ListeControle";
 import TableauOperations from "@/components/operations/TableauOperations";
 import PageHeader, { LARGEUR_PAGE } from "@/components/PageHeader";
@@ -309,6 +311,7 @@ export default function OperationsPage({
   const [declaree, setDeclaree] = useState<LigneOperation | null>(null);
   const [selection, setSelection] = useState<Set<string> | null>(null);
   const [devisGroupes, setDevisGroupes] = useState(false);
+  const [demande, setDemande] = useState(false);
 
   // Adresse exacte du logement quand l'opération cite un ER (mails de demande de devis).
   const refsEr = useMemo(() => {
@@ -522,6 +525,9 @@ export default function OperationsPage({
             ))}
           </SelectContent>
         </Select>
+        <Button variant="outline" onClick={() => setDemande(true)}>
+          <Plus className="size-4" /> Nouvelle demande
+        </Button>
         <Button
           disabled={sansDevis.length === 0}
           title="Un mail par lot de travaux, aux entreprises habituelles. Vous relisez tout avant l'envoi."
@@ -761,6 +767,13 @@ export default function OperationsPage({
           operation={ficheOp}
           onClose={() => surRecherche({ op: undefined })}
           onRefresh={rafraichir}
+        />
+      ) : null}
+      {demande && exercice ? (
+        <NouvelleDemandeDialog
+          exercice={exercice}
+          onClose={() => setDemande(false)}
+          surCreee={rafraichir}
         />
       ) : null}
       <DevisGroupesParLotDialog

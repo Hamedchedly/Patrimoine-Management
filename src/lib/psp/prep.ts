@@ -19,8 +19,10 @@
 
 // ── Constantes de programmation ─────────────────────────────────────────────
 
-/** Années couvertes par la programmation pluriannuelle (2027 → 2031). */
-export const PSP_ANNEES = [2027, 2028, 2029, 2030, 2031] as const;
+/** Programmation officielle : export direction, arbitrages et totaux sur cinq ans. */
+export const ANNEES_PSP_OFFICIEL = [2027, 2028, 2029, 2030, 2031] as const;
+/** Années que l'on peut saisir : la programmation, plus la suivante à préparer. */
+export const PSP_ANNEES = [...ANNEES_PSP_OFFICIEL, 2032] as const;
 export type PspAnnee = (typeof PSP_ANNEES)[number];
 
 /** Catégorie budgétaire (colonne « C » du fichier de programmation) : GE / GT / CP. */
@@ -129,13 +131,13 @@ export type AncienneProgrammationItem = {
 export const montantAnnee = (op: PspOperation, annee: string | number): number =>
   op.programme[String(annee)] ?? 0;
 
-/** Total programmé d'une opération (somme des 5 années, jamais saisi). */
+/** Total programmé d'une opération (somme des années saisies, jamais saisi). */
 export const totalOperation = (op: PspOperation): number =>
   PSP_ANNEES.reduce((s, a) => s + montantAnnee(op, a), 0);
 
 /**
  * Construit un programme annuel normalisé depuis un état local de saisie.
- * Les cinq années PSP restent toujours présentes, même à 0.
+ * Les années PSP restent toujours présentes, même à 0.
  */
 export const construireProgrammeDepuisMontants = (
   montants: Record<string, number>,
@@ -463,7 +465,7 @@ export const construireCsvProgrammation = (ops: PspOperation[]): string => {
     "Corps d'état",
     "Adresse",
     "Nature des travaux",
-    ...PSP_ANNEES.map(String),
+    ...ANNEES_PSP_OFFICIEL.map(String),
     "Total",
   ];
   const cell = (v: string | number): string => `"${String(v).replace(/"/g, '""')}"`;
@@ -477,8 +479,8 @@ export const construireCsvProgrammation = (ops: PspOperation[]): string => {
       op.corps_etat,
       `${op.adresse}, ${op.ville}`,
       op.nature_travaux,
-      ...PSP_ANNEES.map((a) => String(montantAnnee(op, a))),
-      String(totalOperation(op)),
+      ...ANNEES_PSP_OFFICIEL.map((a) => String(montantAnnee(op, a))),
+      String(ANNEES_PSP_OFFICIEL.reduce((s, a) => s + montantAnnee(op, a), 0)),
     ]
       .map(cell)
       .join(";"),
@@ -501,7 +503,7 @@ export const ENTETES_EXPORT_XLSX: string[] = [
   "Ch. Op.",
   "Ligne budgétaire",
   "NATURE TRAVAUX",
-  ...PSP_ANNEES.map(String),
+  ...ANNEES_PSP_OFFICIEL.map(String),
 ];
 
 export type DonneesExportXlsx = {
@@ -543,7 +545,7 @@ export const construireDonneesExportXlsx = (
       op.charge_operation || chOpDefaut,
       op.ligne_budget ?? "",
       (op.nature_travaux ?? "").trim(),
-      ...PSP_ANNEES.map((a) => montantAnnee(op, a)),
+      ...ANNEES_PSP_OFFICIEL.map((a) => montantAnnee(op, a)),
     ];
   });
   return { entetes: ENTETES_EXPORT_XLSX, lignes };
@@ -1404,7 +1406,7 @@ export type SaisieOperation = {
   ville: string;
   nature_travaux: string;
   annee: PspAnnee;
-  /** 5 montants pour 2027→2031. */
+  /** Un montant par année de PSP_ANNEES. */
   programme: number[];
   remarques: string | null;
   /** Périmètre patrimonial structuré (V7.2) — optionnel (reste l'existant sinon). */

@@ -426,7 +426,7 @@ export const getTravauxDashboard = createServerFn({ method: "GET", strict: false
       lignesSuivi: lignesPsp.filter((l) => l["origine"] === "suivi"),
       lignesProgrammation: programmationId
         ? (lignesPsp.filter(
-            (l) => l["programmation_id"] === programmationId,
+            (l) => l["programmation_id"] === programmationId || l["origine"] === "hors_psp",
           ) as unknown as LigneProgrammation[])
         : [],
       commandesSaisies: (commandesSaisiesResult.data ?? []) as CommandeSaisie[],

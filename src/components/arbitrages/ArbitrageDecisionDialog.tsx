@@ -29,7 +29,7 @@ import {
   type ChoixArbitrage,
 } from "@/lib/psp/arbitrages";
 import { enregistrerDecisionArbitrage } from "@/lib/psp/arbitrages.functions";
-import { PSP_ANNEES } from "@/lib/psp/prep";
+import { ANNEES_PSP_OFFICIEL } from "@/lib/psp/prep";
 
 export default function ArbitrageDecisionDialog({
   ligne,
@@ -170,7 +170,7 @@ export default function ArbitrageDecisionDialog({
             </select>
           </div>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-            {PSP_ANNEES.map((a, i) => {
+            {ANNEES_PSP_OFFICIEL.map((a, i) => {
               const calcule = montantsRetenus({ ...ligne, choix: choix || null, montants: null });
               return (
                 <div key={a} className="space-y-1">

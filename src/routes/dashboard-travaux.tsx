@@ -391,7 +391,8 @@ function DashboardTravauxPage() {
         ({
           id: `${l.id}-${l.annee}`,
           sans_commande: true,
-          cle_budget: l.id,
+          // Hors programme : le montant estimé ne grossit pas le budget de l'année.
+          ...(l.origine === "hors_psp" ? {} : { cle_budget: l.id }),
           numero_commande: l.commande?.numero_commande ?? "",
           tranche_code: l.tranche_code,
           adresse: adresseRuesParTranche[l.tranche_code ?? ""] ?? null,

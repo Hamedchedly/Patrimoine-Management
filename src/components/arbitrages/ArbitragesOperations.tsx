@@ -25,7 +25,7 @@ import {
   totalMontants,
   type ArbitrageLigne,
 } from "@/lib/psp/arbitrages";
-import { PSP_ANNEES } from "@/lib/psp/prep";
+import { ANNEES_PSP_OFFICIEL } from "@/lib/psp/prep";
 
 const SELECT = "h-9 rounded-md border border-input bg-background px-2 text-sm";
 const sansAccents = (v: string) =>
@@ -47,7 +47,7 @@ export default function ArbitragesOperations({
   const [choix, setChoix] = useState("");
   const visibles = useMemo(() => {
     const cherche = sansAccents(q.trim());
-    const i = PSP_ANNEES.findIndex((a) => String(a) === annee);
+    const i = ANNEES_PSP_OFFICIEL.findIndex((a) => String(a) === annee);
     return lignes.filter(
       (l) =>
         (!cherche ||
@@ -61,7 +61,7 @@ export default function ArbitragesOperations({
         (!choix || (l.choix ?? "aucun") === choix),
     );
   }, [lignes, q, categorie, annee, choix]);
-  const totaux = PSP_ANNEES.map((_, i) =>
+  const totaux = ANNEES_PSP_OFFICIEL.map((_, i) =>
     visibles.reduce((s, l) => s + (montantsRetenus(l)[i] ?? 0), 0),
   );
 
@@ -94,7 +94,7 @@ export default function ArbitragesOperations({
           onChange={(e) => setAnnee(e.target.value)}
         >
           <option value="">Toutes les années</option>
-          {PSP_ANNEES.map((a) => (
+          {ANNEES_PSP_OFFICIEL.map((a) => (
             <option key={a}>{a}</option>
           ))}
         </select>
@@ -119,7 +119,7 @@ export default function ArbitragesOperations({
             <TableRow>
               <TableHead>Tranche</TableHead>
               <TableHead>Opération</TableHead>
-              {PSP_ANNEES.map((a) => (
+              {ANNEES_PSP_OFFICIEL.map((a) => (
                 <TableHead key={a} className="text-right">
                   {a}
                 </TableHead>

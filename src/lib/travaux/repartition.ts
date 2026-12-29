@@ -83,6 +83,7 @@ export type LigneProgrammation = {
   nature_travaux: string | null;
   ligne_budget: string | null;
   programme: Record<string, number> | null;
+  origine?: string | null;
 };
 export type CommandeSaisie = {
   psp_ligne_id: string | null;
@@ -110,9 +111,9 @@ export const lignesProgrammees = (
     Object.entries(l.programme ?? {}).flatMap(([a, montant]) => {
       const annee = Number(a);
       const budget = Number(montant) || 0;
-      if (budget <= 0 || anneesImportees.has(annee)) return [];
       const commande =
         commandes.find((c) => c.psp_ligne_id === l.id && c.exercice === annee) ?? null;
+      if ((budget <= 0 && !commande) || anneesImportees.has(annee)) return [];
       return [{ ...l, annee, budget, commande }];
     }),
   );

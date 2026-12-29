@@ -18,7 +18,7 @@ import {
   type LignePspComparee,
 } from "./arbitrages";
 import { normaliserCodeTranche } from "./import.programmation";
-import { PSP_ANNEES } from "./prep";
+import { ANNEES_PSP_OFFICIEL } from "./prep";
 import { categorieDepuisCorpsEtat, extraireCodeCorpsEtat } from "./prep.v7";
 
 export type ArbitragesComplet = {
@@ -41,7 +41,7 @@ const TABLE_ABSENTE = ["42P01", "PGRST205"];
 
 const enBudgets = (lignes: Montant[]): BudgetsArbitrage => {
   const de = (c: string) =>
-    PSP_ANNEES.map((a) =>
+    ANNEES_PSP_OFFICIEL.map((a) =>
       Number(lignes.find((l) => l.categorie === c && l.annee === a)?.montant ?? 0),
     );
   return { GT: de("GT"), GE: de("GE"), CP: de("CP") };
@@ -64,7 +64,7 @@ const lireArbitrages = async (): Promise<ArbitragesComplet> => {
       .select("id")
       .eq("type", "officielle")
       .eq("statut", "brouillon")
-      .eq("annee_debut", PSP_ANNEES[0])
+      .eq("annee_debut", ANNEES_PSP_OFFICIEL[0])
       .order("version", { ascending: false })
       .limit(1),
   ]);
@@ -129,6 +129,16 @@ export const reporterArbitragesDansPsp = createServerFn({ method: "POST" })
     if (!a.programmationId || !a.psp || a.lignes.length === 0)
       throw new Error("Aucun arbitrage ou aucun brouillon PSP à mettre à jour.");
     const programmation_id = a.programmationId;
+    const { data: prog, error: eF } = await db
+      .from("psp_programmations")
+      .select("*")
+      .eq("id", programmation_id)
+      .single();
+    if (eF) throw new Error(`Lecture de la programmation : ${eF.message}`);
+    if (prog.annees_figees?.length > 0)
+      throw new Error(
+        `L'année ${prog.annees_figees[0]} est figée : libérez-la dans la Préparation PSP avant de reporter les arbitrages.`,
+      );
     const r = preparerReport(comparerAvecPsp(a.lignes, a.psp), new Set(data.confirmes));
 
     const { data: tr, error: eT } = await db.from("tranches").select("code");
@@ -157,7 +167,7 @@ export const reporterArbitragesDansPsp = createServerFn({ method: "POST" })
           ]
         : [];
     });
-    const zero = Object.fromEntries(PSP_ANNEES.map((an) => [String(an), 0]));
+    const zero = Object.fromEntries(ANNEES_PSP_OFFICIEL.map((an) => [String(an), 0]));
     const parId = new Map(a.psp.map((l) => [l.id, l]));
     const majs = [
       ...r.majs.map(({ id, corps_etat, ...m }) => ({
@@ -184,7 +194,7 @@ export const reporterArbitragesDansPsp = createServerFn({ method: "POST" })
       if (error) throw new Error(`Ajout des opérations : ${error.message}`);
     }
     const enveloppes = Object.entries(a.budgets).flatMap(([categorie, valeurs]) =>
-      PSP_ANNEES.map((annee, i) => ({
+      ANNEES_PSP_OFFICIEL.map((annee, i) => ({
         programmation_id,
         annee,
         categorie,
@@ -225,7 +235,7 @@ export const importerArbitrages = createServerFn({ method: "POST" })
       return creees.length;
     };
     const budgets = Object.entries(data.budgets).flatMap(([categorie, valeurs]) =>
-      PSP_ANNEES.map((annee, i) => ({ categorie, annee, montant: valeurs[i] ?? 0 })),
+      ANNEES_PSP_OFFICIEL.map((annee, i) => ({ categorie, annee, montant: valeurs[i] ?? 0 })),
     );
     // Les lignes en dernier : si une étape échoue, l'import peut être relancé.
     await ajouter("psp_arbitrages_budgets", budgets, "categorie,annee");

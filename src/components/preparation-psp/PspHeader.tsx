@@ -12,7 +12,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { PSP_ANNEES } from "@/lib/psp/prep";
+import { ANNEES_PSP_OFFICIEL } from "@/lib/psp/prep";
 
 const COLONNES_FICHIER = [
   "TR (numéro de tranche)",
@@ -25,7 +25,7 @@ const COLONNES_FICHIER = [
   "Ligne budgétaire",
   "NATURE TRAVAUX",
   "Remarques",
-  ...PSP_ANNEES.map(String),
+  ...ANNEES_PSP_OFFICIEL.map(String),
 ];
 
 /** En-tête de la préparation : une action principale, le reste dans le menu « Fichier ». */
@@ -59,11 +59,11 @@ export default function PspHeader({
         largeur="large"
         title={
           <>
-            Préparation PSP {PSP_ANNEES[0]}-{PSP_ANNEES[PSP_ANNEES.length - 1]}
+            Préparation PSP {ANNEES_PSP_OFFICIEL[0]}-{ANNEES_PSP_OFFICIEL.at(-1)}
             <Badge variant={figee ? "secondary" : "outline"}>{figee ? "Figée" : "Brouillon"}</Badge>
           </>
         }
-        subtitle="Programmation des travaux sur cinq ans, à ajuster aux enveloppes."
+        subtitle="Programmation des travaux sur cinq ans, et préparation de l'année suivante."
         bas={bas}
       >
         <input

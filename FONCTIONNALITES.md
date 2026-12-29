@@ -237,6 +237,7 @@ Paramètres d'URL : `commande` (fiche ouverte), `de`, `a` (bornes d'années). Re
 | TRX-03 | Alertes | Urgent : point non clos alors que la commande est passée, que le début est à 15 jours ou moins, ou que l'échéance est dépassée. À prévoir : début à 60 jours ou moins, devis retenu, ou repérage amiante non vérifié pendant la consultation. L'application ne dit jamais qu'un document est obligatoire | [ ] Bandeau, tableau, Kanban |
 | TRX-04 | Vue « Devis reçus » (`?vue=devis-recus`) | Devis déposés par l'agent mail dans `psp_devis_recus` ou importés par fichier ; opération proposée par référence, ou par tranche et entreprise ; rien n'est écrit dans `psp_devis` sans validation | [ ] Un même mail n'est importé qu'une fois |
 | TRX-06 | Commande ISIS | Informations à copier dans ISIS, numéro et date à enregistrer ; rappel si le plan de prévention ou l'amiante ne sont pas réglés, sans bloquer | [ ] Confirmée au prochain import |
+| TRX-07 | Nouvelle demande (`NouvelleDemandeDialog`) | Chargé de clientèle, urgence ou rachat. Année en cours ou figée : opération hors programme, visible sur cette année seulement. Année suivante : ligne ajoutée à la programmation. Urgence = priorité « prioritaire » | [ ] Même travaux, même tranche, même année : refusé |
 | TRX-05 | Demande groupée | Référence `S11-XXXXXX` par opération, date limite enregistrée, texte copié si le mail est trop long pour un lien | [ ] Relances selon la date limite |
 
 Limite : les commandes importées sans opération rattachée n'ont pas de suivi avant travaux.
@@ -246,7 +247,8 @@ une entrée par opération chiffrée. Champs facultatifs : voir `devisRecuEntree
 
 ## 8. Préparation PSP (`/preparation-psp`)
 
-Programmation pluriannuelle **2027 → 2031** (`PSP_ANNEES`). Statuts : brouillon / **figée** (gel défendu par triggers en base).
+Programmation pluriannuelle **2027 → 2031** (`ANNEES_PSP_OFFICIEL` : export, arbitrages, totaux). La saisie va jusqu'à **2032** (`PSP_ANNEES`), hors totaux et hors export.
+Une année peut être figée seule (`annees_figees`, triggers en base) : ses montants, tranches et enveloppes ne bougent plus, les devis et commandes continuent. Une copie est gardée à ce moment-là pour afficher les tranches gardées les années suivantes (`lib/psp/annees.figees.ts`). Statuts : brouillon / **figée** (gel défendu par triggers en base).
 
 | ID | Fonctionnalité | Règles | À vérifier |
 | --- | --- | --- | --- |

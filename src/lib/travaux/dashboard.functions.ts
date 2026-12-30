@@ -155,6 +155,7 @@ export type TrancheDetail = {
   code: string;
   libelle: string | null;
   localite: string | null;
+  sous_secteur?: string | null;
   nb_logements: number;
   lat?: number;
   lng?: number;
@@ -336,7 +337,10 @@ export const getTravauxDashboard = createServerFn({ method: "GET", strict: false
       // Tous les imports (tous exercices) : l'en-tête affiche la date du dernier import de
       // l'exercice courant, qui ne figurerait pas forcément dans les 5 plus récents.
       db.from("import_travaux").select("*").order("demarre_at", { ascending: false }).limit(500),
-      db.from("tranches").select("code, libelle, localite, nb_logements").eq("actif", true),
+      db
+        .from("tranches")
+        .select("code, libelle, localite, sous_secteur, nb_logements")
+        .eq("actif", true),
       // V8.16x — rues réelles par tranche (mode des lots actifs) pour afficher une
       // adresse lisible dans le journal (au lieu d'un « LOT … » ou d'une ville).
       toutLire(() => db.from("lots").select("tranche_code, adresse").eq("actif", true)),

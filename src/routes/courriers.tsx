@@ -1,9 +1,9 @@
-/** Courriers au chargé de clientèle de chaque sous-secteur, et bilan de l'année à exporter. */
+/** Courriers au chargé de clientèle de chaque sous-secteur. */
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { Copy, Download, Mail } from "lucide-react";
+import { Copy, Mail } from "lucide-react";
 import { toast } from "sonner";
 
 import PageHeader from "@/components/PageHeader";
@@ -20,12 +20,11 @@ import {
 } from "@/lib/pilotage/courriers";
 import { getDestinataires } from "@/lib/pilotage/courriers.functions";
 import { getPspChargesClientele } from "@/lib/psp/prep.data.functions";
-import { datesDe, PASTILLES } from "@/lib/pilotage/pastille";
+import { datesDe } from "@/lib/pilotage/pastille";
 import type { LigneRegistreAnnuel } from "@/lib/psp/suivi.view";
-import { chargerXlsx } from "@/lib/xlsx";
 
 export const Route = createFileRoute("/courriers")({
-  head: () => ({ meta: [{ title: "Courriers et bilan · Patrimoine S11" }] }),
+  head: () => ({ meta: [{ title: "Courriers · Patrimoine S11" }] }),
   component: CourriersPage,
 });
 
@@ -76,59 +75,13 @@ function CourriersPage() {
     return [...m].sort((a, b) => a[0].localeCompare(b[0], "fr", { numeric: true }));
   }, [lignes, pastilles]);
 
-  const exporter = async () => {
-    const XLSX = await chargerXlsx();
-    const entetes = [
-      "Sous-secteur",
-      "Chargé de clientèle",
-      "Tranche",
-      "Adresse",
-      "Ville",
-      "Travaux",
-      "Ligne budget",
-      "Budget",
-      "Entreprise",
-      "N° commande",
-      "Engagé",
-      "Payé",
-      "Suivi",
-      "Début",
-      "Fin",
-    ];
-    const feuille = XLSX.utils.aoa_to_sheet([
-      entetes,
-      ...lignes.map(({ ligne: l, ...x }) => [
-        x.sousSecteur,
-        x.cc,
-        x.tranche,
-        x.adresse,
-        x.ville,
-        x.nature,
-        l.ligne_budget,
-        l.montant,
-        l.entreprise,
-        l.numero,
-        l.engage,
-        l.paye,
-        PASTILLES.find((p) => p.code === pastilles.get(l.key)?.couleur)?.label,
-        x.debut,
-        x.fin,
-      ]),
-    ]);
-    feuille["!autofilter"] = { ref: `A1:O${lignes.length + 1}` };
-    feuille["!cols"] = entetes.map((e) => ({ wch: Math.max(14, e.length + 2) }));
-    const classeur = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(classeur, feuille, `Bilan ${annee}`);
-    XLSX.writeFile(classeur, `bilan-travaux-${annee}.xlsx`);
-  };
-
   const erreur = ops.error ?? registre.error;
   const parSousSecteur = new Map((destinataires.data ?? []).map((d) => [d.sous_secteur, d]));
 
   return (
     <div className="pb-12">
       <PageHeader
-        title="Courriers et bilan"
+        title="Courriers"
         subtitle="Un courrier par sous-secteur, au chargé de clientèle avec sa responsable en copie. Il s'ouvre dans votre messagerie : rien ne part sans vous."
       >
         <select
@@ -141,9 +94,6 @@ function CourriersPage() {
             <option key={a}>{a}</option>
           ))}
         </select>
-        <Button disabled={lignes.length === 0} onClick={() => void exporter()}>
-          <Download className="size-4" /> Exporter le bilan {annee}
-        </Button>
       </PageHeader>
       <main className="w-full space-y-4 px-4 py-6 sm:px-6">
         {erreur || destinataires.error ? (

@@ -1,4 +1,4 @@
-/** Courrier au chargé de clientèle et bilan exportable (module pur). */
+/** Courrier au chargé de clientèle (module pur). */
 export type LigneCourrier = {
   sousSecteur: string;
   cc: string | null;

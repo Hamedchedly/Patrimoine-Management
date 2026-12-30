@@ -1,8 +1,8 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
-import ArbitragesPage from "@/components/arbitrages/ArbitragesPage";
-
+/** Ancienne adresse, conservée pour les favoris. */
 export const Route = createFileRoute("/arbitrages")({
-  head: () => ({ meta: [{ title: "Arbitrages — Programmation PSP 2027-2031" }] }),
-  component: ArbitragesPage,
+  beforeLoad: () => {
+    throw redirect({ to: "/preparation-psp" });
+  },
 });

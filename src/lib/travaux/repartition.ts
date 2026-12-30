@@ -29,6 +29,11 @@ export type LigneBudget = LigneStatsSuivi & {
   travaux: string | null;
   etat: string | null;
   axes: Record<CleAxe, string | null>;
+  /** Repris du suivi des opérations, pour l'export. */
+  sous_secteur?: string | null;
+  suivi?: string | null;
+  debut?: string | null;
+  fin?: string | null;
 };
 
 export type GroupeBudget = {
@@ -141,6 +146,10 @@ const ENTETES_DETAIL = [
   "Engagé",
   "Facturé",
   "Reste à facturer",
+  "Sous-secteur",
+  "Suivi",
+  "Début",
+  "Fin",
 ];
 
 const ligneDetail = (l: LigneBudget): Array<string | number | null> => [
@@ -162,6 +171,10 @@ const ligneDetail = (l: LigneBudget): Array<string | number | null> => [
   l.engage ?? 0,
   l.paye ?? 0,
   resteAFacturer(l),
+  l.sous_secteur ?? null,
+  l.suivi ?? null,
+  l.debut ?? null,
+  l.fin ?? null,
 ];
 
 export const feuillesFacturation = (lignes: LigneBudget[]): FeuilleExport[] => {

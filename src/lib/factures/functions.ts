@@ -42,8 +42,25 @@ export const importerFactures = createServerFn({ method: "POST" })
     return bilan;
   });
 
+/** Classe des factures à la main (« syndic » = appels de fonds), ou retire le classement. */
+export const classerFactures = createServerFn({ method: "POST" })
+  .validator((d: unknown) =>
+    z.object({ ids: z.array(z.string().uuid()).min(1).max(1000), syndic: z.boolean() }).parse(d),
+  )
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase-ext/client.server");
+    const db = supabaseAdmin as any;
+    const { error } = await db
+      .from("travaux_factures")
+      .update({ categorie: data.syndic ? "syndic" : null })
+      .in("id", data.ids);
+    if (error) throw new Error(`Classement des factures : ${error.message}`);
+    return { nombre: data.ids.length };
+  });
+
 export type FactureSuivie = Facture & {
   id: string;
+  categorie?: string | null;
   /** Commande connue du suivi annuel : tranche et objet. */
   commande: { tranche_code: string | null; descriptif: string | null } | null;
 };

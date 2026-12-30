@@ -81,7 +81,7 @@ function AlertesPage() {
     }
   };
 
-  const sansReponse = alertes.filter((a) => !parCle.has(a.cle));
+  const sansReponse = alertes.filter((a) => a.persiste || !parCle.has(a.cle));
   const annees = [...new Set(sansReponse.flatMap((a) => (a.annee ? [a.annee] : [])))].sort(
     (a, b) => b - a,
   );
@@ -166,7 +166,13 @@ function AlertesPage() {
             ) : (
               <ul className="grid grid-cols-1 gap-3 xl:grid-cols-2">
                 {ouvertes.map((a) => (
-                  <CarteAlerte key={a.cle} alerte={a} actif={actif} envoyer={envoyer} />
+                  <CarteAlerte
+                    key={a.cle}
+                    alerte={a}
+                    reponse={parCle.get(a.cle)}
+                    actif={actif}
+                    envoyer={envoyer}
+                  />
                 ))}
               </ul>
             )}
@@ -181,10 +187,12 @@ function AlertesPage() {
 
 function CarteAlerte({
   alerte,
+  reponse,
   actif,
   envoyer,
 }: {
   alerte: Alerte;
+  reponse?: ReponseAlerte | undefined;
   actif: boolean;
   envoyer: (e: Envoi) => Promise<boolean>;
 }) {
@@ -196,6 +204,11 @@ function CarteAlerte({
       <p className="text-xs text-muted-foreground">{TYPES_ALERTE[alerte.type]}</p>
       <p className="text-sm font-semibold">{alerte.titre}</p>
       <p className="text-sm">{alerte.detail}</p>
+      {reponse ? (
+        <p className="text-sm font-medium">
+          Votre réponse : {[reponse.choix, reponse.commentaire].filter(Boolean).join(" · ")}
+        </p>
+      ) : null}
       <div className="flex flex-wrap gap-2">
         {alerte.choix.map((c) => (
           <Button

@@ -14,6 +14,7 @@ const l = (champs: Record<string, unknown>) =>
     numero_commande: null,
     budget: 0,
     engage: 0,
+    paye: 1,
     ...champs,
   }) as never;
 
@@ -60,5 +61,27 @@ test("factures à viser et commandes inconnues", () => {
   assert.deepEqual(
     a.map((x) => x.cle),
     ["a_viser:1", "sans_commande:2"],
+  );
+});
+
+test("une commande sans facture reste en alerte, même ancienne si elle est encore engagée", () => {
+  const sans = (id: string, champs: Record<string, unknown>) =>
+    l({ id, numero_commande: id, paye: 0, libelle: id, ...champs });
+  const a = calculerAlertes(
+    [
+      sans("1", { engage: 500 }),
+      sans("2", { annee: 2023 }),
+      sans("3", { annee: 2023, engage: 100 }),
+      sans("4", { annee: 2027, engage: 100 }),
+    ],
+    [],
+    2026,
+  );
+  assert.deepEqual(
+    a.map((x) => [x.cle, x.persiste]),
+    [
+      ["sans_facture:1", true],
+      ["sans_facture:3", true],
+    ],
   );
 });

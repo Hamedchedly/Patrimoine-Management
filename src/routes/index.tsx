@@ -76,26 +76,17 @@ function Index() {
         </Button>
       </PageHeader>
 
-      <main className={cn(LARGEUR_PAGE.normale, "space-y-5 py-6")}>
+      <main className={cn(LARGEUR_PAGE.normale, "space-y-4 py-4")}>
         <VueDEnsemble choix={exercice} setChoix={setExercice} />
         <ASemaine choix={exercice} setChoix={setExercice} />
-        {error ? (
-          <EtatErreur
-            titre="Impossible de charger le patrimoine"
-            erreur={error}
-            surReessayer={() => void refetch()}
-          />
-        ) : (
-          <Link to="/adresses" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <CarteChiffre label="Villes" valeur={chiffre(totaux.villes)} />
-            <CarteChiffre label="Adresses" valeur={chiffre(totaux.adresses)} />
-            <CarteChiffre label="Lots" valeur={chiffre(totaux.lots)} />
-            <CarteChiffre label="Logements" valeur={chiffre(totaux.logements)} />
-          </Link>
-        )}
-
-        <section className="grid gap-5 lg:grid-cols-[2fr_1fr]">
-          {error ? null : isPending ? (
+        <section className="grid gap-3 xl:grid-cols-[2fr_1fr]">
+          {error ? (
+            <EtatErreur
+              titre="Impossible de charger le patrimoine"
+              erreur={error}
+              surReessayer={() => void refetch()}
+            />
+          ) : isPending ? (
             <div
               role="status"
               className="flex h-[420px] animate-pulse items-center justify-center rounded-xl border bg-card text-sm text-muted-foreground"
@@ -106,34 +97,42 @@ function Index() {
             <PatrimoineHomeMap lots={lots} />
           )}
 
-          <div className="self-start rounded-xl border bg-card">
-            <h2 className="border-b px-4 py-3 text-sm font-semibold">Dernières adresses vues</h2>
-            {recents.length === 0 ? (
-              <p className="p-4 text-sm text-muted-foreground">
-                Les adresses que vous ouvrez apparaîtront ici.
-              </p>
-            ) : (
-              <ul className="divide-y">
-                {recents.map((r) => (
-                  <li key={`${r.rue}|${r.ville}`}>
-                    <Link
-                      to="/adresses"
-                      search={{ q: r.rue, ville: r.ville }}
-                      className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-accent/50"
-                    >
-                      <MapPin className="size-4 shrink-0 text-primary" aria-hidden />
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-medium">{r.rue}</span>
-                        <span className="block truncate text-xs text-muted-foreground">
-                          {r.ville} · {r.lots} lots
+          <div className="space-y-3 self-start">
+            <Link to="/adresses" className="grid grid-cols-2 gap-3">
+              <CarteChiffre label="Villes" valeur={chiffre(totaux.villes)} />
+              <CarteChiffre label="Adresses" valeur={chiffre(totaux.adresses)} />
+              <CarteChiffre label="Lots" valeur={chiffre(totaux.lots)} />
+              <CarteChiffre label="Logements" valeur={chiffre(totaux.logements)} />
+            </Link>
+            <div className="rounded-xl border bg-card">
+              <h2 className="border-b px-4 py-3 text-sm font-semibold">Dernières adresses vues</h2>
+              {recents.length === 0 ? (
+                <p className="p-4 text-sm text-muted-foreground">
+                  Les adresses que vous ouvrez apparaîtront ici.
+                </p>
+              ) : (
+                <ul className="divide-y">
+                  {recents.map((r) => (
+                    <li key={`${r.rue}|${r.ville}`}>
+                      <Link
+                        to="/adresses"
+                        search={{ q: r.rue, ville: r.ville }}
+                        className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-accent/50"
+                      >
+                        <MapPin className="size-4 shrink-0 text-primary" aria-hidden />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-medium">{r.rue}</span>
+                          <span className="block truncate text-xs text-muted-foreground">
+                            {r.ville} · {r.lots} lots
+                          </span>
                         </span>
-                      </span>
-                      <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
+                        <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           </div>
         </section>
       </main>

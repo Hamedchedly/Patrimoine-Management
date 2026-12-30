@@ -21,7 +21,6 @@ import { exerciceCourant } from "@/lib/dates";
 import {
   AlertTriangle,
   FilterX,
-  Search,
   Upload,
   History,
   AlertCircle,
@@ -36,6 +35,8 @@ import {
 import { toast } from "sonner";
 import PageHeader, { LARGEUR_PAGE } from "@/components/PageHeader";
 import { EtatChargement, EtatErreur, EtatVide } from "@/components/commun/Etats";
+import { ChampRecherche } from "@/components/commun/ChampRecherche";
+import { suggestions } from "@/lib/pilotage/suggestions";
 import { CarteChiffre } from "@/components/commun/Indicateurs";
 import PspSecteurBadge from "@/components/preparation-psp/PspSecteurBadge";
 import { messageErreur } from "@/lib/erreurs";
@@ -800,6 +801,17 @@ function DashboardTravauxPage() {
     [filtered, suiviAnnee],
   );
 
+  const propositions = useMemo(() => {
+    const toutes = [...(data?.commandes ?? []), ...(data ? lignesSansCommandeDe(data).suivi : [])];
+    return suggestions([
+      ...toutes.map((r): [string, string | null] => ["Tranche", r.tranche_code]),
+      ...toutes.map((r): [string, string | null] => ["Entreprise", r.fournisseur]),
+      ...toutes.map((r): [string, string | null] => ["Adresse", r.adresse]),
+      ...toutes.map((r): [string, string | null] => ["Travaux", r.descriptif]),
+      ...toutes.map((r): [string, string | null] => ["Commande", r.numero_commande]),
+    ]);
+  }, [data]);
+
   // Même ligne vue par tous les axes de répartition (tuiles, fenêtres, export).
   const lignesBudget = useMemo<LigneBudget[]>(
     () =>
@@ -1078,16 +1090,14 @@ function DashboardTravauxPage() {
                 Réinitialiser
               </Button>
             ) : null}
-            <div className="relative min-w-52 max-w-md flex-1">
-              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Commande, adresse, travaux, entreprise…"
-                aria-label="Filtrer le budget"
-                className="h-9 bg-card pl-9"
-              />
-            </div>
+            <ChampRecherche
+              className="min-w-52 max-w-md flex-1"
+              label="Filtrer le budget"
+              placeholder="Commande, adresse, travaux, entreprise…"
+              valeur={search}
+              surChange={setSearch}
+              propositions={propositions}
+            />
             <Bascule actif={actFilter} onClick={() => setActFilter((v) => !v)}>
               Anomalies seulement
             </Bascule>

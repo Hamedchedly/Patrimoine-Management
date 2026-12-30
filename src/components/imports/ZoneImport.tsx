@@ -1,8 +1,10 @@
-/** Dépôt d'un fichier Excel, commun aux trois imports : étapes, clic ou glisser-déposer. */
+/** Dépôt d'un fichier Excel, commun aux imports : étapes, clic ou glisser-déposer. */
 import { useRef, useState, type ReactNode } from "react";
+import { useRouterState } from "@tanstack/react-router";
 import { FileSpreadsheet, Upload } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { fichierEnAttente, oublierFichier } from "@/lib/imports/detecter";
 import { cn } from "@/lib/utils";
 
 export default function ZoneImport({
@@ -22,6 +24,9 @@ export default function ZoneImport({
 }) {
   const champ = useRef<HTMLInputElement>(null);
   const [survol, setSurvol] = useState(false);
+  const chemin = useRouterState({ select: (r) => r.location.pathname });
+  // Fichier venu de « Déposer un fichier » : proposé ici, lancé seulement sur demande.
+  const [pret, setPret] = useState(() => (chemin === "/imports" ? null : fichierEnAttente()));
   return (
     <div className="space-y-3">
       <ol className="grid gap-2 sm:grid-cols-3">
@@ -55,6 +60,24 @@ export default function ZoneImport({
         )}
       >
         {children}
+        {pret ? (
+          <div className="flex flex-wrap items-center justify-center gap-2 rounded-lg border border-primary bg-primary/5 p-3 text-sm">
+            <span>
+              Fichier prêt : <strong>{pret.name}</strong>
+            </span>
+            <Button
+              size="sm"
+              disabled={occupe}
+              onClick={() => {
+                oublierFichier();
+                setPret(null);
+                surFichier(pret);
+              }}
+            >
+              Lancer l'import
+            </Button>
+          </div>
+        ) : null}
         <FileSpreadsheet className="mx-auto size-8 text-muted-foreground" aria-hidden />
         <p className="text-sm text-muted-foreground">{aide}</p>
         <input

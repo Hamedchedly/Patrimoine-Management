@@ -7,11 +7,17 @@ import PageHeader from "@/components/PageHeader";
 import { EtatErreur, EtatVide } from "@/components/commun/Etats";
 import { CarteChiffre } from "@/components/commun/Indicateurs";
 import { Segments } from "@/components/commun/Segments";
+import { Button } from "@/components/ui/button";
 import ZoneImport from "@/components/imports/ZoneImport";
 import SuiviEntreprises from "@/components/pilotage/SuiviEntreprises";
 import { estEchue } from "@/lib/pilotage/entreprises";
 import { etatFacture, LIBELLE_ETAT, parseFacturesWorkbook } from "@/lib/factures";
-import { getFactures, importerFactures, type FactureSuivie } from "@/lib/factures/functions";
+import {
+  classerFactures,
+  getFactures,
+  importerFactures,
+  type FactureSuivie,
+} from "@/lib/factures/functions";
 import { money2 } from "@/lib/formats";
 
 export const Route = createFileRoute("/factures")({
@@ -24,7 +30,7 @@ export const Route = createFileRoute("/factures")({
   component: FacturesPage,
 });
 
-type Vue = "a_suivre" | "payees" | "toutes";
+type Vue = "a_suivre" | "payees" | "syndic" | "toutes";
 
 const jour = (d: string | null) => (d ? d.split("-").reverse().join("/") : "");
 const somme = (liste: FactureSuivie[]) => liste.reduce((t, f) => t + (f.montant ?? 0), 0);
@@ -40,6 +46,8 @@ function FacturesPage() {
   const [erreur, setErreur] = useState<string | null>(null);
   const [vue, setVue] = useState<Vue>("a_suivre");
   const [secteurSeul, setSecteurSeul] = useState(false);
+  const classer = useServerFn(classerFactures);
+  const [coches, setCoches] = useState<ReadonlySet<string>>(new Set());
 
   const deposer = async (fichier: File) => {
     setOccupe(true);
@@ -59,6 +67,23 @@ function FacturesPage() {
     }
   };
 
+  const classerSelection = async (syndic: boolean) => {
+    setOccupe(true);
+    setErreur(null);
+    try {
+      const r = await classer({ data: { ids: choisies.map((f) => f.id), syndic } });
+      setBilan(
+        `${r.nombre} facture(s) ${syndic ? "classée(s) en Syndic" : "retirée(s) de Syndic"}.`,
+      );
+      setCoches(new Set());
+      await cache.invalidateQueries({ queryKey: ["factures"] });
+    } catch (e) {
+      setErreur(e instanceof Error ? e.message : "Classement impossible.");
+    } finally {
+      setOccupe(false);
+    }
+  };
+
   // Filtre facultatif : la commande figure dans le suivi annuel.
   const perimetre = useMemo(
     () => (factures.data ?? []).filter((f) => !secteurSeul || f.commande),
@@ -71,16 +96,29 @@ function FacturesPage() {
   const payees = de("payee");
   const aujourdhui = new Date().toLocaleDateString("sv", { timeZone: "Europe/Paris" });
   const echues = perimetre.filter((f) => estEchue(f, aujourdhui));
+  const syndic = perimetre.filter((f) => f.categorie === "syndic");
   const affichees = useMemo(() => {
     const liste =
       vue === "toutes"
         ? [...perimetre]
-        : perimetre.filter((f) => {
-            const e = etatFacture(f);
-            return vue === "payees" ? e === "payee" : e === "a_viser" || e === "en_validation";
-          });
+        : vue === "syndic"
+          ? perimetre.filter((f) => f.categorie === "syndic")
+          : perimetre.filter((f) => {
+              const e = etatFacture(f);
+              return vue === "payees" ? e === "payee" : e === "a_viser" || e === "en_validation";
+            });
     return liste.sort((a, b) => (a.date_echeance ?? "").localeCompare(b.date_echeance ?? ""));
   }, [perimetre, vue]);
+  const choisies = affichees.filter((f) => coches.has(f.id));
+  const toutCoche = affichees.length > 0 && choisies.length === affichees.length;
+  const cocher = (ids: string[], oui: boolean) =>
+    setCoches((avant) => {
+      const apres = new Set(avant);
+      for (const id of ids)
+        if (oui) apres.add(id);
+        else apres.delete(id);
+      return apres;
+    });
 
   return (
     <div className="min-h-screen bg-background">
@@ -143,7 +181,10 @@ function FacturesPage() {
                 ton="succes"
               />
             </section>
-            <SuiviEntreprises factures={perimetre} aujourdhui={aujourdhui} />
+            <SuiviEntreprises
+              factures={perimetre.filter((f) => f.categorie !== "syndic")}
+              aujourdhui={aujourdhui}
+            />
             <div className="flex flex-wrap items-center gap-3">
               <Segments<Vue>
                 label="Factures affichées"
@@ -156,6 +197,7 @@ function FacturesPage() {
                     compte: aViser.length + enAttente.length,
                   },
                   { valeur: "payees", label: "Payées", compte: payees.length },
+                  { valeur: "syndic", label: "Syndic", compte: syndic.length },
                   { valeur: "toutes", label: "Toutes", compte: perimetre.length },
                 ]}
               />
@@ -168,10 +210,49 @@ function FacturesPage() {
                 Seulement les commandes du suivi
               </label>
             </div>
+            {choisies.length > 0 ? (
+              <div
+                role="status"
+                className="flex flex-wrap items-center gap-2 rounded-lg border bg-card p-3 text-sm"
+              >
+                <span className="font-medium">
+                  {choisies.length} facture(s) cochée(s), {money2(somme(choisies))}
+                </span>
+                <Button size="sm" disabled={occupe} onClick={() => void classerSelection(true)}>
+                  Classer en Syndic
+                </Button>
+                {choisies.some((f) => f.categorie === "syndic") ? (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={occupe}
+                    onClick={() => void classerSelection(false)}
+                  >
+                    Retirer de Syndic
+                  </Button>
+                ) : null}
+                <Button size="sm" variant="ghost" onClick={() => setCoches(new Set())}>
+                  Tout décocher
+                </Button>
+              </div>
+            ) : null}
             <div className="overflow-x-auto rounded-xl border bg-card">
               <table className="w-full text-sm">
                 <thead className="border-b text-left text-xs text-muted-foreground">
                   <tr>
+                    <th className="w-10 px-3 py-2">
+                      <input
+                        type="checkbox"
+                        aria-label="Cocher toutes les factures affichées"
+                        checked={toutCoche}
+                        onChange={(e) =>
+                          cocher(
+                            affichees.map((f) => f.id),
+                            e.target.checked,
+                          )
+                        }
+                      />
+                    </th>
                     {[
                       "Facture",
                       "Commande",
@@ -190,15 +271,28 @@ function FacturesPage() {
                 <tbody>
                   {affichees.map((f) => (
                     <tr key={f.id} className="border-b last:border-0">
+                      <td className="px-3 py-2">
+                        <input
+                          type="checkbox"
+                          aria-label={`Cocher la facture ${f.reference ?? f.numero_facture}`}
+                          checked={coches.has(f.id)}
+                          onChange={(e) => cocher([f.id], e.target.checked)}
+                        />
+                      </td>
                       <td className="whitespace-nowrap px-3 py-2">
                         {f.reference ?? f.numero_facture}
                       </td>
                       <td className="tabnum px-3 py-2">{f.numero_commande}</td>
                       <td className="px-3 py-2">
+                        {f.categorie === "syndic" ? (
+                          <span className="mr-2 rounded border px-1.5 text-xs">Syndic</span>
+                        ) : null}
                         {f.commande ? (
                           `${f.commande.tranche_code ?? ""} ${f.commande.descriptif ?? ""}`
                         ) : (
-                          <span className="text-muted-foreground">Commande hors suivi</span>
+                          <span className="text-muted-foreground">
+                            {f.categorie === "syndic" ? "Appel de fonds" : "Commande hors suivi"}
+                          </span>
                         )}
                       </td>
                       <td className="px-3 py-2">{f.fournisseur}</td>

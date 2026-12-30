@@ -1,0 +1,92 @@
+/**
+ * Une ligne budget garde toute l'année son numéro, sa tranche et sa nature (GE, GT, CP).
+ * Le descriptif, le budget et le corps d'état peuvent changer. Les imports retrouvent donc une
+ * ligne par ces trois repères, jamais par son texte quand le numéro est connu.
+ */
+export const cleLigneBudget = (
+  tranche: string | null | undefined,
+  ligneBudget: string | null | undefined,
+  nature: string | null | undefined,
+): string | null => {
+  const t = (tranche ?? "").trim();
+  const l = (ligneBudget ?? "").trim();
+  const n = (nature ?? "").trim().toUpperCase();
+  return t && l && n ? `${t}|${l}|${n}` : null;
+};
+
+export type LigneRattachable = {
+  id: string;
+  origine?: string | null;
+  tranche_code?: string | null;
+  categorie?: string | null;
+  corps_etat?: string | null;
+  nature_travaux?: string | null;
+  ligne_budget?: string | null;
+  programme?: Record<string, number> | null;
+  annee_exercice?: number | null;
+};
+
+const texte = (v: string | null | undefined) => (v ?? "").trim().toLowerCase();
+
+/**
+ * Ligne de la programmation qui correspond à une ligne « sans commande » du suivi annuel :
+ * d'abord par numéro de ligne, sinon par le même texte sur une ligne encore sans numéro.
+ * Une ligne déjà suivie sur une autre année n'est pas reprise.
+ */
+export const trouverLigneDuSuivi = <T extends LigneRattachable>(
+  lignes: T[],
+  issue: {
+    tranche_code: string;
+    ligne_budget: string | null;
+    nature: string;
+    corps_etat: string | null;
+    descriptif: string | null;
+  },
+  annee: number,
+  dejaPrises: ReadonlySet<string>,
+): T | null => {
+  const candidates = lignes.filter(
+    (l) =>
+      !dejaPrises.has(l.id) &&
+      l.origine !== "hors_psp" &&
+      texte(l.tranche_code) === texte(issue.tranche_code) &&
+      Number(l.programme?.[String(annee)] ?? 0) > 0 &&
+      (l.annee_exercice == null || Number(l.annee_exercice) === annee),
+  );
+  const cle = cleLigneBudget(issue.tranche_code, issue.ligne_budget, issue.nature);
+  return (
+    (cle
+      ? candidates.find((l) => cleLigneBudget(l.tranche_code, l.ligne_budget, l.categorie) === cle)
+      : undefined) ??
+    candidates.find(
+      (l) =>
+        !(l.ligne_budget ?? "").trim() &&
+        texte(l.corps_etat) === texte(issue.corps_etat) &&
+        texte(l.nature_travaux) === texte(issue.descriptif),
+    ) ??
+    null
+  );
+};
+
+/** Ligne prise en compte dans le suivi d'une année déjà importée, hors commandes liées. */
+export const ligneSuivieSansCommande = (
+  ligne: LigneRattachable,
+  commandes: Array<{
+    annee_exercice?: number | null;
+    tranche_code?: string | null;
+    ligne_budget?: string | null;
+    nature_analytique?: string | null;
+    actif?: boolean | null;
+  }>,
+): boolean => {
+  if (ligne.origine === "suivi") return true;
+  if (!ligne.annee_exercice) return false;
+  const cle = cleLigneBudget(ligne.tranche_code, ligne.ligne_budget, ligne.categorie);
+  return !commandes.some(
+    (c) =>
+      c.actif !== false &&
+      Number(c.annee_exercice) === Number(ligne.annee_exercice) &&
+      cle !== null &&
+      cleLigneBudget(c.tranche_code, c.ligne_budget, c.nature_analytique) === cle,
+  );
+};

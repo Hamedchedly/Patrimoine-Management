@@ -55,6 +55,7 @@ import {
 import { rueDe } from "../adresses.ts";
 import { exerciceCourant } from "@/lib/dates";
 import { exerciceLigneSuivi } from "@/lib/travaux/suivi.stats";
+import { cleLigneBudget } from "@/lib/travaux/rattachement";
 import { TYPES_DEMANDE, demandeHorsProgramme, type ReferenceFigee } from "./annees.figees.ts";
 import type { ChargesClienteleReferentiel } from "./prep.data.ts";
 import { fusionnerProgramme } from "./prep.ts";
@@ -2573,7 +2574,11 @@ export const getPspSuiviAnnuel = createServerFn({ method: "POST" })
     // budget est celui de la programmation (même règle que la page Budget).
     const anneeImportee =
       commandes.length > 0 ||
-      lignes.some((l: any) => l.origine === "suivi" && exerciceLigneSuivi(l) === annee);
+      lignes.some(
+        (l: any) =>
+          Number(l.annee_exercice) === annee ||
+          (l.origine === "suivi" && exerciceLigneSuivi(l) === annee),
+      );
     const lignesRegistre: LigneRegistreAnnuel[] = [];
     const perimPar: Record<string, unknown[]> = {};
     for (const p of perim) (perimPar[p.psp_ligne_id] ??= []).push(p);
@@ -2583,6 +2588,15 @@ export const getPspSuiviAnnuel = createServerFn({ method: "POST" })
     // A. Opérations PAT S11 : programmées sur l'année, hors PSP, liées à une
     //    commande de l'exercice, ou matérialisées par l'import (origine='suivi',
     //    V8.6.2 — une seule ligne, jamais de doublon).
+    // Commandes sans lien explicite, retrouvées par tranche, n° de ligne et nature.
+    const commandesLiees = new Set(commandeIdParLigne.values());
+    const commandesParLigneBudget = new Map<string, CommandeAnnuelle[]>();
+    for (const c of commandesAnnuelle) {
+      const cle = cleLigneBudget(c.tranche_code, c.ligne_budget, c.nature_analytique);
+      if (cle && !commandesLiees.has(c.id))
+        commandesParLigneBudget.set(cle, [...(commandesParLigneBudget.get(cle) ?? []), c]);
+    }
+
     for (const ligne of lignes) {
       const progAnnee = Number((ligne.programme ?? {})[String(annee)] ?? 0) || 0;
       const horsPsp = ligne.origine === "hors_psp";
@@ -2597,7 +2611,12 @@ export const getPspSuiviAnnuel = createServerFn({ method: "POST" })
       // les années futures (projection stricte, V8.8.3).
       const origineSuivi = ligne.origine === "suivi";
       const commandeIdLiee = commandeIdParLigne.get(ligne.id);
-      const commandeLiee = commandeIdLiee ? commandesParId.get(commandeIdLiee) : undefined;
+      let commandeLiee = commandeIdLiee ? commandesParId.get(commandeIdLiee) : undefined;
+      // Les lignes « suivi » sont les lignes sans commande du fichier : on ne les rattache pas.
+      if (!commandeLiee && !origineSuivi && !horsPsp && progAnnee > 0) {
+        const cle = cleLigneBudget(ligne.tranche_code, ligne.ligne_budget, ligne.categorie);
+        commandeLiee = cle ? commandesParLigneBudget.get(cle)?.shift() : undefined;
+      }
 
       // V8.8.3 — projection annuelle STRICTE :
       //  · une ligne 'preparation' n'apparaît sur l'année N que si programme[N]>0
@@ -2704,7 +2723,10 @@ export const getPspSuiviAnnuel = createServerFn({ method: "POST" })
           // Hors programme : le montant estimé ne grossit pas le budget de l'année.
           cleBudget: anneeImportee || horsPsp ? null : ligne.id,
           budget:
-            commandeLiee?.budget ?? (origineSuivi || !anneeImportee ? progAnnee || null : null),
+            commandeLiee?.budget ??
+            (origineSuivi || !anneeImportee || Number(ligne.annee_exercice) === annee
+              ? progAnnee || null
+              : null),
           programmeAnnee: progAnnee || null,
           commande: (commandeLiee ?? null) as CommandeAnnuelle | null,
           // V8.16 — engagé/payé de la ligne suivi sans commande (colonnes migration V8.16).

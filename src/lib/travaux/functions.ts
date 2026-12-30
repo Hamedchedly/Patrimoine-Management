@@ -14,6 +14,7 @@ import {
   travauxComparable,
   travauxIdentiques,
 } from "./index";
+import { trouverLigneDuSuivi, type LigneRattachable } from "./rattachement";
 
 const nullableText = z.string().nullable().optional();
 const nullableNumber = z.number().nullable().optional();
@@ -127,6 +128,7 @@ export const materialiserLignesSansCommande = async (
   );
   let matérialisées = 0;
   let existantes = 0;
+  const prises = new Set<string>();
   const insuffisantes =
     (issues ?? []).filter((i) => i.message === "Numéro de commande manquant").length -
     cibles.length;
@@ -143,15 +145,64 @@ export const materialiserLignesSansCommande = async (
       ? (issue.nature_analytique ?? "GT").trim().toUpperCase()
       : "GT";
 
-    // Anti-doublon : même TR + corps d'état + nature → opération déjà existante.
-    const { data: existantesRows } = await db
+    const { data: lignesTranche } = await db
       .from("psp_lignes")
-      .select("id, corps_etat, nature_travaux")
+      .select("*")
       .eq("tranche_code", tranche);
-    const doublon = (existantesRows ?? []).some(
-      (l: any) =>
+    const connues = (lignesTranche ?? []) as Array<LigneRattachable & Record<string, unknown>>;
+    const ligneBudget = (issue.ligne_budget ?? "").trim() || null;
+    const montants = {
+      montant_engage:
+        typeof issue.engage === "number" && Number.isFinite(issue.engage) ? issue.engage : null,
+      montant_paye:
+        typeof issue.paye === "number" && Number.isFinite(issue.paye) ? issue.paye : null,
+    };
+
+    // La ligne existe déjà dans la programmation ou le suivi : on la met à jour.
+    const cible = trouverLigneDuSuivi(
+      connues,
+      {
+        tranche_code: tranche,
+        ligne_budget: ligneBudget,
+        nature: cat,
+        corps_etat: corps,
+        descriptif: nature,
+      },
+      annee,
+      prises,
+    );
+    if (cible) {
+      prises.add(cible.id);
+      const maj = {
+        corps_etat: corps ?? cible.corps_etat ?? null,
+        nature_travaux: nature ?? cible.nature_travaux ?? null,
+        ligne_budget: ligneBudget ?? cible.ligne_budget ?? null,
+        programme:
+          budget != null ? { ...cible.programme, [String(annee)]: budget } : cible.programme,
+        annee_exercice: annee,
+        ...montants,
+      };
+      const { error: erreurMaj } = await db.from("psp_lignes").update(maj).eq("id", cible.id);
+      if (!erreurMaj) {
+        await db.from("psp_ligne_historique").insert({
+          ligne_id: cible.id,
+          operation: "modification",
+          avant: cible,
+          apres: { ...cible, ...maj },
+          motif: `Suivi annuel ${annee} (${fichier})`,
+        });
+        existantes += 1;
+      }
+      continue;
+    }
+
+    // Anti-doublon sur la même année : même TR + corps d'état + nature.
+    const doublon = connues.some(
+      (l) =>
+        (Number(l.annee_exercice) === annee || l.programme?.[String(annee)] !== undefined) &&
         (l.corps_etat ?? "").trim().toLowerCase() === (corps ?? "").toLowerCase() &&
-        (l.nature_travaux ?? "").trim().toLowerCase() === (nature ?? "").toLowerCase(),
+        (l.nature_travaux ?? "").trim().toLowerCase() === (nature ?? "").toLowerCase() &&
+        (l.ligne_budget ?? "").trim() === (ligneBudget ?? ""),
     );
     if (doublon) {
       existantes += 1;
@@ -168,11 +219,8 @@ export const materialiserLignesSansCommande = async (
       programme: budget != null ? { [String(annee)]: budget } : {},
       // V8.16 — exercice + engagé/payé réels (colonnes ajoutées par migration V8.16).
       annee_exercice: annee,
-      montant_engage:
-        typeof issue.engage === "number" && Number.isFinite(issue.engage) ? issue.engage : null,
-      montant_paye:
-        typeof issue.paye === "number" && Number.isFinite(issue.paye) ? issue.paye : null,
-      ligne_budget: (issue.ligne_budget ?? "").trim() || null,
+      ...montants,
+      ligne_budget: ligneBudget,
       remarques: [
         `Matérialisée depuis l'import annuel ${annee} (${fichier}, ligne ${issue.line}) — sans commande`,
         issue.adresse ? `Adresse : ${issue.adresse}` : null,
@@ -589,6 +637,8 @@ export const finalizeTravauxImport = createServerFn({ method: "POST" })
       .eq("vu_dans_import_id", data.importId);
     if (seenError) throw new Error(seenError.message);
     const seenIds = new Set<string>((seen ?? []).map((row: { id: string }) => row.id));
+    // Un fichier sans aucune commande (début d'année) ne doit rien archiver.
+    if (seenIds.size === 0) active = [];
     const missing = commandesAAArchiver(
       active as { id: string; annee_exercice?: number | null }[],
       annee,

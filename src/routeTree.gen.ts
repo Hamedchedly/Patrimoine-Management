@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdressesRouteImport } from './routes/adresses'
+import { Route as AlertesRouteImport } from './routes/alertes'
 import { Route as AnalyseRouteImport } from './routes/analyse'
 import { Route as ArbitragesRouteImport } from './routes/arbitrages'
 import { Route as DashboardTravauxRouteImport } from './routes/dashboard-travaux'
@@ -35,6 +36,11 @@ const IndexRoute = IndexRouteImport.update({
 const AdressesRoute = AdressesRouteImport.update({
   id: '/adresses',
   path: '/adresses',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AlertesRoute = AlertesRouteImport.update({
+  id: '/alertes',
+  path: '/alertes',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AnalyseRoute = AnalyseRouteImport.update({
@@ -117,6 +123,7 @@ const FournisseursFournisseurIdRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/adresses': typeof AdressesRoute
+  '/alertes': typeof AlertesRoute
   '/analyse': typeof AnalyseRoute
   '/arbitrages': typeof ArbitragesRoute
   '/dashboard-travaux': typeof DashboardTravauxRoute
@@ -136,6 +143,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/adresses': typeof AdressesRoute
+  '/alertes': typeof AlertesRoute
   '/analyse': typeof AnalyseRoute
   '/arbitrages': typeof ArbitragesRoute
   '/dashboard-travaux': typeof DashboardTravauxRoute
@@ -155,6 +163,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/adresses': typeof AdressesRoute
+  '/alertes': typeof AlertesRoute
   '/analyse': typeof AnalyseRoute
   '/arbitrages': typeof ArbitragesRoute
   '/dashboard-travaux': typeof DashboardTravauxRoute
@@ -176,6 +185,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/adresses'
+    | '/alertes'
     | '/analyse'
     | '/arbitrages'
     | '/dashboard-travaux'
@@ -195,6 +205,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/adresses'
+    | '/alertes'
     | '/analyse'
     | '/arbitrages'
     | '/dashboard-travaux'
@@ -213,6 +224,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/adresses'
+    | '/alertes'
     | '/analyse'
     | '/arbitrages'
     | '/dashboard-travaux'
@@ -233,6 +245,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AdressesRoute: typeof AdressesRoute
+  AlertesRoute: typeof AlertesRoute
   AnalyseRoute: typeof AnalyseRoute
   ArbitragesRoute: typeof ArbitragesRoute
   DashboardTravauxRoute: typeof DashboardTravauxRoute
@@ -262,6 +275,13 @@ declare module '@tanstack/react-router' {
       path: '/adresses'
       fullPath: '/adresses'
       preLoaderRoute: typeof AdressesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/alertes': {
+      id: '/alertes'
+      path: '/alertes'
+      fullPath: '/alertes'
+      preLoaderRoute: typeof AlertesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/analyse': {
@@ -389,6 +409,7 @@ const FournisseursRouteWithChildren = FournisseursRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdressesRoute: AdressesRoute,
+  AlertesRoute: AlertesRoute,
   AnalyseRoute: AnalyseRoute,
   ArbitragesRoute: ArbitragesRoute,
   DashboardTravauxRoute: DashboardTravauxRoute,

@@ -311,36 +311,3 @@ export function ReferentielCorpsEtatsBody({ onChanged }: { onChanged?: (() => vo
     </div>
   );
 }
-/** Dialogue seul (compatibilité) — le CORPS est réutilisé par « Paramètres PSP ». */
-export default function PspCorpsEtatsDialog({
-  open,
-  onClose,
-  onChanged,
-}: {
-  open: boolean;
-  onClose: () => void;
-  onChanged?: (() => void) | undefined;
-}) {
-  return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="w-[min(94vw,760px)]">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Layers className="size-4 text-primary" />
-            Corps d'état
-          </DialogTitle>
-          <DialogDescription>
-            La liste des corps d'état proposés et leur budget (GE, GT ou CP). Désactivez ceux qui ne
-            servent plus.
-          </DialogDescription>
-        </DialogHeader>
-        <ReferentielCorpsEtatsBody onChanged={onChanged} />
-        <DialogFooter>
-          <Button variant="outline" size="sm" onClick={onClose}>
-            Fermer
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}

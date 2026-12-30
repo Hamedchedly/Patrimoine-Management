@@ -1,6 +1,6 @@
 /** Un seul endroit pour déposer n'importe quel export : le site reconnaît le fichier. */
 import { useState } from "react";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 
 import PageHeader from "@/components/PageHeader";
 import ZoneImport from "@/components/imports/ZoneImport";
@@ -65,9 +65,14 @@ function ImportsPage() {
         ) : null}
         <p className="text-sm text-muted-foreground">
           Reconnus :{" "}
-          {Object.values(TYPES_FICHIER)
-            .map((t) => t.label)
-            .join(", ")}
+          {Object.values(TYPES_FICHIER).map((t, i) => (
+            <span key={t.page}>
+              {i ? ", " : ""}
+              <Link to={t.page} className="underline underline-offset-2 hover:text-foreground">
+                {t.label}
+              </Link>
+            </span>
+          ))}
           .
         </p>
       </main>

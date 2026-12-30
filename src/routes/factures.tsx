@@ -8,6 +8,8 @@ import { EtatErreur, EtatVide } from "@/components/commun/Etats";
 import { CarteChiffre } from "@/components/commun/Indicateurs";
 import { Segments } from "@/components/commun/Segments";
 import ZoneImport from "@/components/imports/ZoneImport";
+import SuiviEntreprises from "@/components/pilotage/SuiviEntreprises";
+import { estEchue } from "@/lib/pilotage/entreprises";
 import { etatFacture, LIBELLE_ETAT, parseFacturesWorkbook } from "@/lib/factures";
 import { getFactures, importerFactures, type FactureSuivie } from "@/lib/factures/functions";
 import { money2 } from "@/lib/formats";
@@ -67,6 +69,8 @@ function FacturesPage() {
   const aViser = de("a_viser");
   const enAttente = de("en_validation");
   const payees = de("payee");
+  const aujourdhui = new Date().toLocaleDateString("sv", { timeZone: "Europe/Paris" });
+  const echues = perimetre.filter((f) => estEchue(f, aujourdhui));
   const affichees = useMemo(() => {
     const liste =
       vue === "toutes"
@@ -114,7 +118,13 @@ function FacturesPage() {
           <EtatVide titre="Aucune facture" texte="Déposez un export des factures pour commencer." />
         ) : (
           <>
-            <section className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              <CarteChiffre
+                label="Échéance dépassée"
+                valeur={money2(somme(echues))}
+                note={`${echues.length} facture(s)`}
+                ton={echues.length ? "alerte" : "neutre"}
+              />
               <CarteChiffre
                 label="À viser"
                 valeur={money2(somme(aViser))}
@@ -133,6 +143,7 @@ function FacturesPage() {
                 ton="succes"
               />
             </section>
+            <SuiviEntreprises factures={perimetre} aujourdhui={aujourdhui} />
             <div className="flex flex-wrap items-center gap-3">
               <Segments<Vue>
                 label="Factures affichées"
@@ -195,7 +206,12 @@ function FacturesPage() {
                       <td className="whitespace-nowrap px-3 py-2">
                         {LIBELLE_ETAT[etatFacture(f)]}
                       </td>
-                      <td className="tabnum px-3 py-2">{jour(f.date_echeance)}</td>
+                      <td
+                        className={`tabnum px-3 py-2 ${estEchue(f, aujourdhui) ? "font-semibold text-destructive" : ""}`}
+                      >
+                        {jour(f.date_echeance)}
+                        {estEchue(f, aujourdhui) ? " · échue" : ""}
+                      </td>
                     </tr>
                   ))}
                 </tbody>

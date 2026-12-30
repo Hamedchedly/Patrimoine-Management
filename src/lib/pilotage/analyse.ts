@@ -114,3 +114,51 @@ export function parAnnee(lignes: LigneAnalyse[], mesure: Mesure): AnneeAnalyse[]
     return { annee, GE, GT, CP, total: GE + GT + CP };
   });
 }
+
+export type Groupe = {
+  cle: string;
+  lignes: LigneAnalyse[];
+  budget: number;
+  engage: number;
+  paye: number;
+  /** Engagé par année, pour voir les lieux qui reviennent. */
+  annees: Map<number, number>;
+};
+
+/** Total d'un ensemble sur plusieurs années : année par année, puis additionné. */
+export function totalAnalyse(lignes: LigneAnalyse[]) {
+  const somme = (m: Mesure) => parAnneeToutes(lignes, m);
+  return { budget: somme("budget"), engage: somme("engage"), paye: somme("paye") };
+}
+
+const parAnneeToutes = (lignes: LigneAnalyse[], mesure: Mesure) =>
+  [...new Set(lignes.map((l) => l.annee))].reduce(
+    (s, a) =>
+      s +
+      montant(
+        lignes.filter((l) => l.annee === a),
+        mesure,
+      ),
+    0,
+  );
+
+/** Regroupe par un champ (ville, tranche, adresse…), les plus gros engagés d'abord. */
+export function regrouper(
+  lignes: LigneAnalyse[],
+  cle: (l: LigneAnalyse) => string | null | undefined,
+): Groupe[] {
+  const groupes = new Map<string, LigneAnalyse[]>();
+  for (const l of lignes) {
+    const k = cle(l)?.trim() || "Non renseigné";
+    const liste = groupes.get(k);
+    if (liste) liste.push(l);
+    else groupes.set(k, [l]);
+  }
+  return [...groupes]
+    .map(([k, liste]) => {
+      const annees = new Map<number, number>();
+      for (const l of liste) annees.set(l.annee, (annees.get(l.annee) ?? 0) + (l.engage ?? 0));
+      return { cle: k, lignes: liste, annees, ...totalAnalyse(liste) };
+    })
+    .sort((a, b) => b.engage - a.engage || b.budget - a.budget);
+}

@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdressesRouteImport } from './routes/adresses'
+import { Route as AnalyseRouteImport } from './routes/analyse'
 import { Route as ArbitragesRouteImport } from './routes/arbitrages'
 import { Route as DashboardTravauxRouteImport } from './routes/dashboard-travaux'
 import { Route as FacturesRouteImport } from './routes/factures'
@@ -34,6 +35,11 @@ const IndexRoute = IndexRouteImport.update({
 const AdressesRoute = AdressesRouteImport.update({
   id: '/adresses',
   path: '/adresses',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AnalyseRoute = AnalyseRouteImport.update({
+  id: '/analyse',
+  path: '/analyse',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ArbitragesRoute = ArbitragesRouteImport.update({
@@ -111,6 +117,7 @@ const FournisseursFournisseurIdRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/adresses': typeof AdressesRoute
+  '/analyse': typeof AnalyseRoute
   '/arbitrages': typeof ArbitragesRoute
   '/dashboard-travaux': typeof DashboardTravauxRoute
   '/factures': typeof FacturesRoute
@@ -129,6 +136,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/adresses': typeof AdressesRoute
+  '/analyse': typeof AnalyseRoute
   '/arbitrages': typeof ArbitragesRoute
   '/dashboard-travaux': typeof DashboardTravauxRoute
   '/factures': typeof FacturesRoute
@@ -147,6 +155,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/adresses': typeof AdressesRoute
+  '/analyse': typeof AnalyseRoute
   '/arbitrages': typeof ArbitragesRoute
   '/dashboard-travaux': typeof DashboardTravauxRoute
   '/factures': typeof FacturesRoute
@@ -167,6 +176,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/adresses'
+    | '/analyse'
     | '/arbitrages'
     | '/dashboard-travaux'
     | '/factures'
@@ -185,6 +195,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/adresses'
+    | '/analyse'
     | '/arbitrages'
     | '/dashboard-travaux'
     | '/factures'
@@ -202,6 +213,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/adresses'
+    | '/analyse'
     | '/arbitrages'
     | '/dashboard-travaux'
     | '/factures'
@@ -221,6 +233,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AdressesRoute: typeof AdressesRoute
+  AnalyseRoute: typeof AnalyseRoute
   ArbitragesRoute: typeof ArbitragesRoute
   DashboardTravauxRoute: typeof DashboardTravauxRoute
   FacturesRoute: typeof FacturesRoute
@@ -249,6 +262,13 @@ declare module '@tanstack/react-router' {
       path: '/adresses'
       fullPath: '/adresses'
       preLoaderRoute: typeof AdressesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/analyse': {
+      id: '/analyse'
+      path: '/analyse'
+      fullPath: '/analyse'
+      preLoaderRoute: typeof AnalyseRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/arbitrages': {
@@ -369,6 +389,7 @@ const FournisseursRouteWithChildren = FournisseursRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdressesRoute: AdressesRoute,
+  AnalyseRoute: AnalyseRoute,
   ArbitragesRoute: ArbitragesRoute,
   DashboardTravauxRoute: DashboardTravauxRoute,
   FacturesRoute: FacturesRoute,

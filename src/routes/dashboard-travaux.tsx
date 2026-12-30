@@ -70,6 +70,7 @@ import {
 import { getVillesGeo, type VilleGeo } from "@/lib/geo/functions";
 import {
   calculerStatsSuiviAnnuel,
+  categorieAPart,
   cleBudget,
   detecterLBIncoherentes,
 } from "@/lib/travaux/suivi.stats";
@@ -831,7 +832,7 @@ function DashboardTravauxPage() {
           engage: r.engage,
           paye: r.paye,
           axes: {
-            nature: secteurDe(r),
+            nature: categorieAPart(r) ?? secteurDe(r),
             corps_etat: r.corps_etat,
             ligne_budget: r.ligne_budget ?? (r.cle_budget ? "Numéro à attribuer" : null),
             tranche: r.tranche_code,

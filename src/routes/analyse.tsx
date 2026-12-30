@@ -21,6 +21,7 @@ import {
 } from "@/lib/pilotage/analyse";
 import { CATEGORIES, nomCorpsEtat, type Categorie } from "@/lib/pilotage/ensemble";
 import { suggestions } from "@/lib/pilotage/suggestions";
+import { CATEGORIES_A_PART, type CategorieAPart } from "@/lib/travaux/suivi.stats";
 import { getTravauxDashboard, type TravauxDashboardData } from "@/lib/travaux/dashboard.functions";
 
 export const Route = createFileRoute("/analyse")({
@@ -47,7 +48,7 @@ function AnalysePage() {
 
   const [texte, setTexte] = useState("");
   const [annee, setAnnee] = useState<number | null>(null);
-  const [categorie, setCategorie] = useState<Categorie | null>(null);
+  const [categorie, setCategorie] = useState<Categorie | CategorieAPart | null>(null);
   const [choix, setChoix] = useState<Choix>({});
   const [detail, setDetail] = useState<Detail | null>(null);
 
@@ -155,10 +156,12 @@ function AnalysePage() {
                 aria-label="Catégorie"
                 className={CHAMP}
                 value={categorie ?? ""}
-                onChange={(e) => setCategorie((e.target.value || null) as Categorie | null)}
+                onChange={(e) =>
+                  setCategorie((e.target.value || null) as Categorie | CategorieAPart | null)
+                }
               >
                 <option value="">Toutes catégories</option>
-                {CATEGORIES.map((c) => (
+                {[...CATEGORIES, ...CATEGORIES_A_PART].map((c) => (
                   <option key={c}>{c}</option>
                 ))}
               </select>

@@ -43,7 +43,9 @@ export function calculerAlertes(
   courant: number,
 ): Alerte[] {
   const alertes: Alerte[] = [];
-  const executables = lignes.filter((l) => l.annee <= courant && l.annee >= courant - 1);
+  const executables = lignes.filter(
+    (l) => !l.apart && l.annee <= courant && l.annee >= courant - 1,
+  );
 
   const parLb = new Map<string, LigneAnalyse[]>();
   for (const l of executables) {
@@ -136,7 +138,7 @@ export function calculerAlertes(
         annee,
         titre,
         detail: `La commande ${f.numero_commande ?? "?"} n'est pas dans le suivi importé.`,
-        choix: ["Hors de mon secteur", "Commande à ajouter au suivi"],
+        choix: ["HO ou PMR, à part", "Hors de mon secteur", "Commande à ajouter au suivi"],
       });
   }
   return alertes;

@@ -15,6 +15,7 @@
  *    proposition_initiale, valeur_retenue, statut) sont renseignés avec de vraies
  *    valeurs métier (cible_type='psp_ligne', cible_id=ligne.id).
  */
+import { categorieAPart } from "../travaux/suivi.stats.ts";
 import { toutLire } from "@/lib/lecture";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
@@ -3219,7 +3220,7 @@ export const getPspCommandesARapprocher = createServerFn({ method: "POST" })
           db
             .from("travaux_commandes")
             .select(
-              "id, numero_commande, tranche_code, adresse, corps_etat, descriptif, fournisseur, numero_fournisseur, budget, engage, paye, annee_exercice, date_demarrage, etat_commande, etat_travaux",
+              "id, numero_commande, tranche_code, adresse, corps_etat, descriptif, fournisseur, numero_fournisseur, budget, engage, paye, annee_exercice, date_demarrage, etat_commande, etat_travaux, nature_analytique, ligne_budget",
             ),
         ),
         toutLire(() =>
@@ -3237,7 +3238,8 @@ export const getPspCommandesARapprocher = createServerFn({ method: "POST" })
     const lignes = (lignesR.data ?? []) as any[];
     const perimetres = (perimetresR.data ?? []) as any[];
     const devis = (devisR.data ?? []) as any[];
-    const commandes = (commandesR.data ?? []) as any[];
+    // HO et PMR n'ont pas de ligne budget à retrouver.
+    const commandes = ((commandesR.data ?? []) as any[]).filter((c) => !categorieAPart(c));
     const liens = (liensR.data ?? []) as any[];
     const fournisseurs = (fournisseursR.data ?? []) as any[];
     const aliases = (aliasesR.data ?? []) as any[];

@@ -2,13 +2,15 @@
 import type { TravauxDashboardData } from "../travaux/dashboard.functions.ts";
 import { villeDeCommande, type VilleGeoPure } from "../travaux/index.ts";
 import { lignesSansCommandeDe } from "../travaux/lignesBudget.ts";
-import { totaliser } from "../travaux/suivi.stats.ts";
+import { categorieAPart, totaliser, type CategorieAPart } from "../travaux/suivi.stats.ts";
 import { CATEGORIES, type Categorie } from "./ensemble.ts";
 
 export type LigneAnalyse = {
   id: string;
   annee: number;
   categorie: Categorie | null;
+  /** HO ou PMR : catégorie indépendante, hors budget de travaux. */
+  apart: CategorieAPart | null;
   ville: string | null;
   tranche: string | null;
   adresse: string | null;
@@ -35,7 +37,10 @@ export function lignesAnalyse(
           {
             id: c.id,
             annee: c.annee_exercice,
-            categorie: CATEGORIES.find((k) => k === c.nature_analytique) ?? null,
+            categorie: categorieAPart(c)
+              ? null
+              : (CATEGORIES.find((k) => k === c.nature_analytique) ?? null),
+            apart: categorieAPart(c),
             ville: villeDeCommande(c, data.tranchesDetails, villesGeo),
             tranche: c.tranche_code,
             adresse: c.adresse,
@@ -56,7 +61,7 @@ export function lignesAnalyse(
 
 export type Filtres = {
   texte?: string;
-  categorie?: Categorie | null;
+  categorie?: Categorie | CategorieAPart | null;
   ville?: string | null;
 };
 
@@ -78,7 +83,7 @@ export function correspond(texte: string | undefined, champs: Array<string | nul
 export const filtrerLignes = (lignes: LigneAnalyse[], f: Filtres): LigneAnalyse[] =>
   lignes.filter(
     (l) =>
-      (!f.categorie || l.categorie === f.categorie) &&
+      (!f.categorie || (l.categorie ?? l.apart) === f.categorie) &&
       (!f.ville || l.ville === f.ville) &&
       correspond(f.texte, [
         l.libelle,
@@ -176,11 +181,11 @@ export type Avancement = {
   aFacturer: number;
 };
 
-/** Avancement d'un exercice : total puis chaque nature de budget, avec la formule du site. */
+/** Avancement d'un exercice : total puis chaque nature de budget (HO et PMR à part). */
 export function avancement(lignesExercice: LigneAnalyse[]): Avancement[] {
+  const duBudget = lignesExercice.filter((l) => !l.apart);
   return (["Total", ...CATEGORIES] as const).map((code) => {
-    const lignes =
-      code === "Total" ? lignesExercice : lignesExercice.filter((l) => l.categorie === code);
+    const lignes = code === "Total" ? duBudget : duBudget.filter((l) => l.categorie === code);
     const t = totaliser(lignes);
     return {
       code,

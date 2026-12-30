@@ -37,6 +37,7 @@ import {
 } from "@/lib/pilotage/ensemble";
 import { suggestions } from "@/lib/pilotage/suggestions";
 import type { LigneRegistreAnnuel } from "@/lib/psp/suivi.view";
+import { CATEGORIES_A_PART, categorieAPart, type CategorieAPart } from "@/lib/travaux/suivi.stats";
 import { getTravauxDashboard, type TravauxDashboardData } from "@/lib/travaux/dashboard.functions";
 import { cn } from "@/lib/utils";
 
@@ -73,7 +74,7 @@ export default function VueDEnsemble({
   });
 
   const [texte, setTexte] = useState("");
-  const [categorie, setCategorie] = useState<Categorie | null>(null);
+  const [categorie, setCategorie] = useState<Categorie | CategorieAPart | null>(null);
   const [ville, setVille] = useState<string | null>(null);
   const [mesure, setMesure] = useState<Mesure>("budget");
   const [detail, setDetail] = useState<Detail | null>(null);
@@ -118,10 +119,14 @@ export default function VueDEnsemble({
     const commandes = new Map(
       (lignesRegistre as LigneRegistreAnnuel[]).map((l) => [l.id, l.commande?.nature_analytique]),
     );
+    const nature = (l: LigneOperation) =>
+      parId.get(l.key)?.identite.categorie ?? commandes.get(l.key.replace(/^cmd:/, ""));
     const retenue = (l: LigneOperation) =>
       (!categorie ||
-        (parId.get(l.key)?.identite.categorie ?? commandes.get(l.key.replace(/^cmd:/, ""))) ===
-          categorie) &&
+        (categorieAPart({
+          descriptif: l.kind === "cmd" ? l.nature : null,
+          nature_analytique: nature(l) ?? null,
+        }) ?? nature(l)) === categorie) &&
       (!ville || correspond(ville, [l.ville])) &&
       correspond(texte, [l.nature, l.corps_etat, l.entreprise, l.tranche, l.adresse, l.ville]);
     const retenues = toutes.filter(retenue);
@@ -180,10 +185,12 @@ export default function VueDEnsemble({
           aria-label="Catégorie"
           className={CHAMP}
           value={categorie ?? ""}
-          onChange={(e) => setCategorie((e.target.value || null) as Categorie | null)}
+          onChange={(e) =>
+            setCategorie((e.target.value || null) as Categorie | CategorieAPart | null)
+          }
         >
           <option value="">Toutes catégories</option>
-          {CATEGORIES.map((c) => (
+          {[...CATEGORIES, ...CATEGORIES_A_PART].map((c) => (
             <option key={c}>{c}</option>
           ))}
         </select>
@@ -239,6 +246,25 @@ export default function VueDEnsemble({
             <CarteNature key={n.code} nature={n} annee={annee} voir={voir} />
           ))}
         </div>
+        {CATEGORIES_A_PART.map((c) => {
+          const liste = duExercice.filter((l) => l.apart === c);
+          if (liste.length === 0) return null;
+          const engage = liste.reduce((s, l) => s + (l.engage ?? 0), 0);
+          const paye = liste.reduce((s, l) => s + (l.paye ?? 0), 0);
+          return (
+            <button
+              key={c}
+              type="button"
+              onClick={() => voir(`${c} ${annee}`, liste)}
+              className="mr-2 rounded-xl border border-dashed bg-card px-4 py-2 text-left text-sm hover:border-primary"
+            >
+              <span className="font-semibold">{c === "HO" ? "HO, à part" : "PMR, à part"}</span>
+              <span className="tabnum ml-3 text-muted-foreground">
+                {money0(engage)} commandés, {money0(paye)} payés
+              </span>
+            </button>
+          );
+        })}
       </section>
 
       <div className="grid grid-cols-1 gap-3 xl:grid-cols-[3fr_2fr]">

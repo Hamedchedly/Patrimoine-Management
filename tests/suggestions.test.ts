@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { avancement, type LigneAnalyse } from "../src/lib/pilotage/analyse.ts";
+import { categorieAPart } from "../src/lib/travaux/suivi.stats.ts";
 import { suggerer, suggestions } from "../src/lib/pilotage/suggestions.ts";
 
 test("suggestions : sans doublon, début de mot d'abord, accents ignorés", () => {
@@ -34,4 +35,18 @@ test("avancement par nature : reste à commander, à facturer et dépassement", 
   assert.equal(gt!.aCommander, 0);
   assert.equal(total!.budget, 1500);
   assert.equal(total!.aFacturer, 400);
+});
+
+test("HO et PMR : à part, sauf libellé PMR posé sur une ligne budget", () => {
+  assert.equal(categorieAPart({ nature_analytique: "HO" }), "HO");
+  assert.equal(categorieAPart({ nature_analytique: "GE", descriptif: "Adaptation SDB" }), "PMR");
+  assert.equal(
+    categorieAPart({ nature_analytique: "GE", descriptif: "Rampe PMR", ligne_budget: "LB1" }),
+    null,
+  );
+  assert.equal(categorieAPart({ nature_analytique: "GT", descriptif: "Toiture" }), null);
+  const [total] = avancement([
+    { id: "1", apart: "HO", categorie: null, engage: 900, cle_budget: null } as LigneAnalyse,
+  ]);
+  assert.equal(total!.engage, 0);
 });

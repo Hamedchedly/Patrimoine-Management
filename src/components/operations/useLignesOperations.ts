@@ -13,6 +13,7 @@ import {
 import { avecCommandesSaisies, construireLignesOperations } from "@/lib/kanban/lignes";
 import type { CommandePasseeKanban } from "@/lib/kanban/view";
 import { getPspSuiviAnnuel, getPspSuiviOperations } from "@/lib/psp/prep.supabase.functions";
+import { pastilleDe, type Pastille } from "@/lib/pilotage/pastille";
 import { alertesChantier, type PointAvantTravaux } from "@/lib/psp/chantier";
 import type { SuiviOperationVue } from "@/lib/psp/suivi.foundation";
 import type { LigneRegistreAnnuel } from "@/lib/psp/suivi.view";
@@ -137,7 +138,18 @@ export function useLignesOperations(exerciceDemande?: number | undefined) {
       ),
     );
   }, [toutes, preparation.data, pointsParOp, planningParOp]);
+  const pastilles = useMemo(
+    () =>
+      new Map<string, Pastille>(
+        toutes.map((l) => [
+          l.key,
+          pastilleDe(l, pointsParOp.get(l.key) ?? [], planningParOp.get(l.key)),
+        ]),
+      ),
+    [toutes, pointsParOp, planningParOp],
+  );
   return {
+    pastilles,
     etatSite,
     exercice,
     ops,

@@ -33,6 +33,9 @@ type Commun = {
   montant: number | null;
   entreprise: string | null;
   numero: string | null;
+  /** Dates des travaux venues du suivi importé (null sinon). */
+  debut: string | null;
+  fin: string | null;
   /** Montants importés du suivi annuel (0 ou null tant que rien n'est engagé). */
   engage: number | null;
   paye: number | null;
@@ -92,6 +95,8 @@ export function construireLignesOperations({
         montant: carte.montant,
         entreprise: carte.entreprise,
         numero: carte.numeroCommande,
+        debut: l.execution?.date_demarrage ?? null,
+        fin: l.execution?.date_fin ?? null,
         engage: l.engage,
         paye: l.paye,
         colonne,
@@ -128,6 +133,8 @@ export function construireLignesOperations({
         carte.devisRetenu?.entreprise ??
         null,
       numero: carte.commandePassee?.numero_commande ?? commande?.numero ?? null,
+      debut: l.execution?.date_demarrage ?? carte.date_debut ?? null,
+      fin: l.execution?.date_fin ?? carte.date_fin ?? null,
       engage: l.engage,
       paye: l.paye,
       colonne: carte.colonne,

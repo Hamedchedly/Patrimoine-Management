@@ -1,4 +1,5 @@
 /** Carte du Kanban : une opération ou une commande importée. */
+import { PASTILLES, type Pastille } from "@/lib/pilotage/pastille";
 import { AlertTriangle, ArrowRight, Paperclip, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -16,7 +17,35 @@ export type ActionsLigne = {
   surSupprimerCommande: (id: string) => void;
   /** Alertes « avant travaux » par opération. */
   alertes: Map<string, AlerteChantier[]>;
+  pastilles: Map<string, Pastille>;
+  /** Ouvre les dates et les points avant travaux d'une ligne. */
+  surPlanifier: (l: LigneOperation) => void;
 };
+
+/** La pastille de suivi : un clic ouvre la planification. */
+export function PastilleSuivi({
+  ligne,
+  actions,
+}: {
+  ligne: LigneOperation;
+  actions: ActionsLigne;
+}) {
+  const p = actions.pastilles.get(ligne.key);
+  const style = PASTILLES.find((x) => x.code === p?.couleur);
+  if (!p || !style) return null;
+  const texte = p.manques.length ? `${style.label} : ${p.manques.join(", ")}` : style.label;
+  return (
+    <button
+      type="button"
+      title={texte}
+      aria-label={`Planifier. ${texte}`}
+      onClick={() => actions.surPlanifier(ligne)}
+      className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full hover:bg-muted"
+    >
+      <span className={cn("size-3 rounded-full", style.classe)} aria-hidden />
+    </button>
+  );
+}
 
 const PASTILLE: Record<EtatEntrepriseDevis, { classe: string; label: string }> = {
   attente: { classe: "bg-warning", label: "en attente" },
@@ -79,6 +108,7 @@ export default function CarteOperation({
   return (
     <article className="rounded-lg border bg-card p-3">
       <div className="flex items-center gap-2">
+        <PastilleSuivi ligne={ligne} actions={actions} />
         <span className="tabnum text-sm font-semibold">{ligne.tranche}</span>
         <EtatOperation ligne={ligne} />
         <span className="tabnum ml-auto text-sm font-medium">

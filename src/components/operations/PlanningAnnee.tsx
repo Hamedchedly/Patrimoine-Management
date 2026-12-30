@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 
-import type { ActionsLigne } from "@/components/operations/CarteOperation";
+import { PastilleSuivi, type ActionsLigne } from "@/components/operations/CarteOperation";
 import { EtatVide } from "@/components/commun/Etats";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,6 +11,7 @@ import { messageErreur } from "@/lib/erreurs";
 import type { LigneOperation } from "@/lib/kanban/lignes";
 import { enregistrerPlanning } from "@/lib/psp/chantier.functions";
 import type { PlanningOperation } from "@/lib/psp/chantier";
+import { datesDe, PASTILLES } from "@/lib/pilotage/pastille";
 import { placerSurAnnee } from "@/lib/pilotage/planning";
 import { cn } from "@/lib/utils";
 
@@ -50,19 +51,22 @@ export default function PlanningAnnee({
   const aujourdhui = new Date().toLocaleDateString("sv", { timeZone: "Europe/Paris" });
   const repere = placerSurAnnee(exercice, aujourdhui, aujourdhui);
 
-  const datees: Array<{ l: LigneOperation; p: PlanningOperation; gauche: number; large: number }> =
-    [];
+  const datees: Array<{
+    l: LigneOperation;
+    p: { debut: string; fin: string };
+    gauche: number;
+    large: number;
+  }> = [];
   const aDater: LigneOperation[] = [];
   for (const l of lignes) {
-    if (l.kind !== "op") continue;
-    const p = planning.get(l.key);
-    const debut = p?.debut_prevu ?? p?.fin_prevue;
-    if (!p || !debut) {
-      if (l.colonne !== "fin_des_travaux" && !l.signaleeTerminee) aDater.push(l);
+    const dates = datesDe(l, planning.get(l.key));
+    if (!dates) {
+      const fini = l.colonne === "fin_des_travaux" || l.signaleeTerminee;
+      if (l.kind === "op" && !fini) aDater.push(l);
       continue;
     }
-    const place = placerSurAnnee(exercice, debut, p.fin_prevue ?? debut);
-    if (place) datees.push({ l, p, ...place });
+    const place = placerSurAnnee(exercice, dates.debut, dates.fin);
+    if (place) datees.push({ l, p: dates, ...place });
   }
   datees.sort((a, b) => a.gauche - b.gauche || a.l.tranche.localeCompare(b.l.tranche));
 
@@ -100,10 +104,13 @@ export default function PlanningAnnee({
               </div>
               {datees.map(({ l, p, gauche, large }) => (
                 <div key={l.key} className="flex border-b last:border-b-0">
+                  <span className="flex shrink-0 items-center pl-2">
+                    <PastilleSuivi ligne={l} actions={actions} />
+                  </span>
                   <button
                     type="button"
                     onClick={() => actions.surFiche(l)}
-                    className="w-64 shrink-0 cursor-pointer px-3 py-1.5 text-left text-xs hover:bg-muted"
+                    className="w-56 shrink-0 cursor-pointer px-2 py-1.5 text-left text-xs hover:bg-muted"
                   >
                     <span className="block truncate font-medium">
                       {l.tranche} · {l.nature ?? "Sans description"}
@@ -114,14 +121,11 @@ export default function PlanningAnnee({
                   </button>
                   <div className="relative flex-1">
                     <span
-                      title={`Du ${jourFr(p.debut_prevu ?? p.fin_prevue ?? "")} au ${jourFr(p.fin_prevue ?? p.debut_prevu ?? "")}`}
+                      title={`Du ${jourFr(p.debut)} au ${jourFr(p.fin)}`}
                       className={cn(
                         "absolute top-1/2 h-4 -translate-y-1/2 rounded",
-                        l.colonne === "fin_des_travaux"
-                          ? "bg-success"
-                          : p.fin_prevue && p.fin_prevue < aujourdhui
-                            ? "bg-destructive"
-                            : "bg-primary",
+                        PASTILLES.find((x) => x.code === actions.pastilles.get(l.key)?.couleur)
+                          ?.classe,
                       )}
                       style={{ left: `${gauche}%`, width: `${large}%` }}
                     />
@@ -139,7 +143,7 @@ export default function PlanningAnnee({
           </div>
         )}
         <p className="border-t px-4 py-2 text-xs text-muted-foreground">
-          Vert : terminés. Rouge : fin prévue dépassée. Trait orange : aujourd'hui.
+          La barre reprend la couleur de la pastille. Trait orange : aujourd'hui.
         </p>
       </section>
 
@@ -193,6 +197,7 @@ function LigneADater({
   };
   return (
     <li className="flex flex-wrap items-center gap-2 px-4 py-2 text-sm">
+      <PastilleSuivi ligne={ligne} actions={actions} />
       <button
         type="button"
         onClick={() => actions.surFiche(ligne)}

@@ -14,8 +14,34 @@
  *    reste TOUJOURS à l'intérieur. Reste = budget − engagé total (programmé + hors prog) ;
  *    overrun = engagé total au-delà de l'enveloppe (dépassement).
  */
+import { detecterPmr } from "../psp/validation.ts";
+
+export const CATEGORIES_A_PART = ["HO", "PMR"] as const;
+export type CategorieAPart = (typeof CATEGORIES_A_PART)[number];
+
+/**
+ * Honoraires (HO) et adaptations PMR : catégories indépendantes, sans ligne budget. Elles ne
+ * comptent pas dans GE, GT et CP et ne sont pas à rapprocher. Un libellé « PMR » ne suffit
+ * pas quand la ligne porte un numéro de ligne budget : elle reste dans ce budget.
+ */
+export const categorieAPart = (l: {
+  nature_analytique?: string | null;
+  descriptif?: string | null;
+  ligne_budget?: string | null;
+}): CategorieAPart | null => {
+  const nature = l.nature_analytique?.trim().toUpperCase();
+  if (nature === "HO" || nature === "PMR") return nature;
+  if (l.ligne_budget) return null;
+  const libelle = (l.descriptif ?? "")
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, " ");
+  return detecterPmr(libelle) ? "PMR" : null;
+};
 
 export type LigneStatsSuivi = {
+  descriptif?: string | null;
   nature_analytique?: string | null;
   ligne_budget?: string | null;
   /** Ligne programmée sans numéro de ligne budgétaire : identifiant qui en tient lieu. */
@@ -166,7 +192,8 @@ export const calculerStatsSuiviAnnuel = (
   commandes: LigneStatsSuivi[],
   suivi: LigneStatsSuivi[],
 ): StatsSuiviAnnuel => {
-  const lignes = [...commandes, ...suivi];
+  // HO et PMR sont à part : hors des budgets GE, GT et CP.
+  const lignes = [...commandes, ...suivi].filter((r) => !categorieAPart(r));
   const prog = lignes.filter((r) => !!cleBudget(r));
   const hors = lignes.filter((r) => !cleBudget(r));
   const { budget: budgetTotal, engage, facture: paye, reste: aFacturer } = totaliser(lignes);

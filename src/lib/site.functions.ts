@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { exerciceCourant } from "@/lib/dates";
 import { nettoyerRecherche, toutLire } from "@/lib/lecture";
+import { categorieAPart } from "@/lib/travaux/suivi.stats";
 
 export type EtatSite = {
   /** Date ISO du dernier import du suivi annuel terminé. */
@@ -43,11 +44,14 @@ export const getEtatSite = createServerFn({ method: "GET" }).handler(
     let aRapprocher = 0;
     if (exercice != null) {
       const { data, error } = await toutLire(() =>
-        db.from("travaux_commandes").select("id").eq("annee_exercice", exercice),
+        db
+          .from("travaux_commandes")
+          .select("id, nature_analytique, descriptif, ligne_budget")
+          .eq("annee_exercice", exercice),
       );
       if (error) throw new Error(error.message);
       const liees = new Set((liensR.data ?? []).map((l) => l.commande_id));
-      aRapprocher = (data ?? []).filter((c) => !liees.has(c.id)).length;
+      aRapprocher = (data ?? []).filter((c) => !liees.has(c.id) && !categorieAPart(c)).length;
     }
     return {
       dernierImport: importR.data?.[0]?.demarre_at ?? null,

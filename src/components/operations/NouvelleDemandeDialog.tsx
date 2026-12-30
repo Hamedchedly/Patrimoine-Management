@@ -1,6 +1,6 @@
 /**
  * Demande arrivée en cours d'année : chargé de clientèle, urgence ou rachat. Le serveur décide
- * si elle va hors programme (année en cours ou figée) ou dans la programmation à ajuster.
+ * si elle va hors programme (année en cours, arrêtée ou figée) ou dans la programmation.
  */
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";

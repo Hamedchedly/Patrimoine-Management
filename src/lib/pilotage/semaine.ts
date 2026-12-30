@@ -23,6 +23,7 @@ export function aFaire(
     facturesAttendues: [],
   };
   for (const ligne of lignes) {
+    if (ligne.nonRealisee) continue;
     const terminee = ligne.signaleeTerminee || ligne.colonne === "fin_des_travaux";
     if (terminee) {
       const reste = (ligne.engage ?? 0) - (ligne.paye ?? 0);

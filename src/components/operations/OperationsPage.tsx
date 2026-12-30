@@ -316,7 +316,9 @@ export default function OperationsPage({
     return [...s].sort((a, b) => b - a);
   }, [operations, registre.data, exercice]);
 
-  const sansDevis = toutes.filter((l) => l.kind === "op" && l.colonne === "sans_devis");
+  const sansDevis = toutes.filter(
+    (l) => l.kind === "op" && l.colonne === "sans_devis" && !l.nonRealisee,
+  );
   const aConfirmer = commandesPassees.filter((c) => c.statut === "a_confirmer").length;
   const conflits = filtrees.filter((l) => l.kind === "op" && l.carte.conflit_pilotage);
   const ficheOp = recherche.op ? parId.get(recherche.op) : undefined;
@@ -538,7 +540,7 @@ export default function OperationsPage({
           />
         ) : vue === "preparer" ? (
           <ListeControle
-            lignes={filtrees}
+            lignes={filtrees.filter((l) => !l.nonRealisee)}
             points={pointsParOp}
             planning={planningParOp}
             alertes={alertes}

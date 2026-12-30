@@ -120,6 +120,10 @@ export const detecterLBIncoherentes = (
     }));
 };
 
+/** Ligne programmée qui n'a pas été faite : la remarque commence par « Non réalisée ». */
+export const estNonRealisee = (remarques: string | null | undefined): boolean =>
+  /^\s*non réalisée/i.test(remarques ?? "");
+
 /** Ligne budgétaire, ou identifiant de la ligne programmée. Vide = hors programme. */
 export const cleBudget = (r: {
   ligne_budget?: string | null;

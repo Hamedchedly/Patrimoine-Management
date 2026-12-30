@@ -121,7 +121,7 @@ export function useLignesOperations(exerciceDemande?: number | undefined) {
     const aujourdhui = new Date().toLocaleDateString("sv", { timeZone: "Europe/Paris" });
     return new Map(
       (preparation.data?.disponible ? toutes : []).flatMap((l) =>
-        l.kind === "op"
+        l.kind === "op" && !l.nonRealisee
           ? [
               [
                 l.key,

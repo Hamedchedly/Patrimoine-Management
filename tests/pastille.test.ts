@@ -40,3 +40,12 @@ test("une commande importée sans opération ne réclame que ses dates", () => {
   assert.equal(pastilleDe(ligne({ kind: "cmd", debut: "2026-02-01" }), [], null).couleur, "vert");
   assert.deepEqual(pastilleDe(ligne({ kind: "cmd" }), [], null).manques, ["Dates des travaux"]);
 });
+
+test("non réalisée : pastille à part, violette quand un devis existe", () => {
+  const carte = (n: number) => ({ entreprisesConsultees: Array(n).fill({}), devisRetenu: null });
+  assert.equal(
+    pastilleDe(ligne({ nonRealisee: true, carte: carte(1) }), [], null).couleur,
+    "violet",
+  );
+  assert.equal(pastilleDe(ligne({ nonRealisee: true, carte: carte(0) }), [], null).couleur, "vide");
+});

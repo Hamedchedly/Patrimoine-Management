@@ -19,7 +19,7 @@ import {
 import { commandeReelleDepuisLigne, type CarteCommandeReelle } from "./reelles.ts";
 import type { LigneRegistreAnnuel } from "../psp/suivi.view.ts";
 import { statutExecutionDepuisCommandes, type SuiviOperationVue } from "../psp/suivi.foundation.ts";
-import { totaliser } from "../travaux/suivi.stats.ts";
+import { estNonRealisee, totaliser } from "../travaux/suivi.stats.ts";
 
 type Commun = {
   key: string;
@@ -42,6 +42,8 @@ type Commun = {
   colonne: ColonneKanban;
   /** Fin de travaux signalée à la main, pas encore confirmée par l'import. */
   signaleeTerminee: boolean;
+  /** Programmée mais pas faite : gardée pour mémoire, sortie des listes à faire. */
+  nonRealisee?: boolean;
 };
 export type LigneOperation = Commun &
   ({ kind: "op"; carte: CarteKanban } | { kind: "cmd"; carte: CarteCommandeReelle });
@@ -54,7 +56,11 @@ export const groupeDeLigne = (l: LigneOperation): GroupeKanban =>
   l.signaleeTerminee ? "termines" : groupeDeColonne(l.colonne);
 
 export const libelleEtat = (l: LigneOperation): string =>
-  l.signaleeTerminee ? "Terminée, à confirmer" : LABEL_COLONNE[l.colonne];
+  l.nonRealisee
+    ? "Non réalisée"
+    : l.signaleeTerminee
+      ? "Terminée, à confirmer"
+      : LABEL_COLONNE[l.colonne];
 
 export function construireLignesOperations({
   registre,
@@ -138,6 +144,8 @@ export function construireLignesOperations({
       engage: l.engage,
       paye: l.paye,
       colonne: carte.colonne,
+      nonRealisee:
+        estNonRealisee(op.programmation.ligne.remarques) && !carte.commandePassee && !commande,
       signaleeTerminee:
         op.execution.statut !== "travaux_termines" && cloturees.has(`psp:${carte.key}`),
     });

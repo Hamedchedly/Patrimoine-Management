@@ -15,6 +15,7 @@ import {
   travauxIdentiques,
 } from "./index";
 import { trouverLigneDuSuivi, type LigneRattachable } from "./rattachement";
+import { estNonRealisee } from "./suivi.stats";
 
 const nullableText = z.string().nullable().optional();
 const nullableNumber = z.number().nullable().optional();
@@ -177,8 +178,11 @@ export const materialiserLignesSansCommande = async (
         corps_etat: corps ?? cible.corps_etat ?? null,
         nature_travaux: nature ?? cible.nature_travaux ?? null,
         ligne_budget: ligneBudget ?? cible.ligne_budget ?? null,
+        // Une ligne « non réalisée » reste hors budget quand le suivi est réimporté.
         programme:
-          budget != null ? { ...cible.programme, [String(annee)]: budget } : cible.programme,
+          budget != null && !estNonRealisee(cible["remarques"] as string | null)
+            ? { ...cible.programme, [String(annee)]: budget }
+            : cible.programme,
         annee_exercice: annee,
         ...montants,
       };

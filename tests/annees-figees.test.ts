@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { demandeHorsProgramme, tranchesGardees } from "../src/lib/psp/annees.figees.ts";
+import {
+  ajoutHorsProgramme,
+  demandeHorsProgramme,
+  tranchesGardees,
+} from "../src/lib/psp/annees.figees.ts";
 import {
   ENTETES_EXPORT_XLSX,
   PSP_ANNEES,
@@ -44,6 +48,10 @@ test("nouvelle demande : hors programme si l'année est en cours ou figée", () 
   assert.equal(demandeHorsProgramme(2027, 2027, []), true);
   assert.equal(demandeHorsProgramme(2027, 2026, [2027]), true);
   assert.equal(demandeHorsProgramme(2028, 2027, [2027]), false);
+  // 2027 est arrêtée dès 2026 : tout ajout y est hors programme.
+  assert.equal(demandeHorsProgramme(2027, 2026, []), true);
+  assert.equal(ajoutHorsProgramme({ "2027": 2000 }), true);
+  assert.equal(ajoutHorsProgramme({ "2027": 0, "2029": 2000 }), false);
 });
 
 test("2032 se prépare sans entrer dans l'export officiel à 13 colonnes", () => {

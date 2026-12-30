@@ -67,7 +67,7 @@ function Index() {
     <div className="min-h-screen bg-background">
       <PageHeader
         title="Accueil"
-        subtitle="Ce qui vous attend, puis votre patrimoine. Ctrl+K pour chercher."
+        subtitle="Vos travaux, ce qui vous attend, puis votre patrimoine."
       >
         <Button asChild>
           <Link to="/adresses">
@@ -77,8 +77,8 @@ function Index() {
       </PageHeader>
 
       <main className={cn(LARGEUR_PAGE.normale, "space-y-5 py-6")}>
+        <VueDEnsemble choix={exercice} setChoix={setExercice} />
         <ASemaine choix={exercice} setChoix={setExercice} />
-        <VueDEnsemble choix={exercice} />
         {error ? (
           <EtatErreur
             titre="Impossible de charger le patrimoine"
@@ -86,12 +86,12 @@ function Index() {
             surReessayer={() => void refetch()}
           />
         ) : (
-          <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <Link to="/adresses" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <CarteChiffre label="Villes" valeur={chiffre(totaux.villes)} />
             <CarteChiffre label="Adresses" valeur={chiffre(totaux.adresses)} />
             <CarteChiffre label="Lots" valeur={chiffre(totaux.lots)} />
             <CarteChiffre label="Logements" valeur={chiffre(totaux.logements)} />
-          </section>
+          </Link>
         )}
 
         <section className="grid gap-5 lg:grid-cols-[2fr_1fr]">

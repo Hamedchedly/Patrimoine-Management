@@ -1,0 +1,116 @@
+/** Analyse du budget sur plusieurs années (module pur) : mêmes formules que la page Budget. */
+import type { TravauxDashboardData } from "../travaux/dashboard.functions.ts";
+import { villeDeCommande, type VilleGeoPure } from "../travaux/index.ts";
+import { lignesSansCommandeDe } from "../travaux/lignesBudget.ts";
+import { totaliser } from "../travaux/suivi.stats.ts";
+import { CATEGORIES, type Categorie } from "./ensemble.ts";
+
+export type LigneAnalyse = {
+  id: string;
+  annee: number;
+  categorie: Categorie | null;
+  ville: string | null;
+  tranche: string | null;
+  adresse: string | null;
+  corps_etat: string | null;
+  libelle: string | null;
+  entreprise: string | null;
+  numero_commande: string | null;
+  ligne_budget: string | null;
+  cle_budget: string | null;
+  budget: number | null;
+  engage: number | null;
+  paye: number | null;
+};
+
+export function lignesAnalyse(
+  data: TravauxDashboardData | undefined,
+  villesGeo: VilleGeoPure[] = [],
+): LigneAnalyse[] {
+  if (!data) return [];
+  const { suivi, programmees } = lignesSansCommandeDe(data);
+  return [...data.commandes.filter((c) => c.actif), ...suivi, ...programmees].flatMap((c) =>
+    c.annee_exercice
+      ? [
+          {
+            id: c.id,
+            annee: c.annee_exercice,
+            categorie: CATEGORIES.find((k) => k === c.nature_analytique) ?? null,
+            ville: villeDeCommande(c, data.tranchesDetails, villesGeo),
+            tranche: c.tranche_code,
+            adresse: c.adresse,
+            corps_etat: c.corps_etat,
+            libelle: c.descriptif,
+            entreprise: c.fournisseur,
+            numero_commande: c.numero_commande || null,
+            ligne_budget: c.ligne_budget,
+            cle_budget: c.cle_budget ?? null,
+            budget: c.budget,
+            engage: c.engage,
+            paye: c.paye,
+          },
+        ]
+      : [],
+  );
+}
+
+export type Filtres = {
+  texte?: string;
+  categorie?: Categorie | null;
+  ville?: string | null;
+};
+
+const normaliser = (t: string) =>
+  t
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase();
+
+/** Tous les mots saisis doivent se trouver dans l'un des champs donnés. */
+export function correspond(texte: string | undefined, champs: Array<string | null | undefined>) {
+  const mots = normaliser(texte ?? "")
+    .split(/\s+/)
+    .filter(Boolean);
+  const cible = normaliser(champs.filter(Boolean).join(" "));
+  return mots.every((m) => cible.includes(m));
+}
+
+export const filtrerLignes = (lignes: LigneAnalyse[], f: Filtres): LigneAnalyse[] =>
+  lignes.filter(
+    (l) =>
+      (!f.categorie || l.categorie === f.categorie) &&
+      (!f.ville || l.ville === f.ville) &&
+      correspond(f.texte, [
+        l.libelle,
+        l.corps_etat,
+        l.entreprise,
+        l.numero_commande,
+        l.tranche,
+        l.adresse,
+        l.ville,
+        l.ligne_budget,
+      ]),
+  );
+
+export type Mesure = "budget" | "engage" | "paye";
+export type AnneeAnalyse = { annee: number; total: number } & Record<Categorie, number>;
+
+const montant = (lignes: LigneAnalyse[], mesure: Mesure) => {
+  const t = totaliser(lignes);
+  return mesure === "budget" ? t.budget : mesure === "engage" ? t.engage : t.facture;
+};
+
+/** Une ligne budgétaire ne se partage qu'à l'intérieur d'une année : on totalise année par année. */
+export function parAnnee(lignes: LigneAnalyse[], mesure: Mesure): AnneeAnalyse[] {
+  const annees = [...new Set(lignes.map((l) => l.annee))].sort((a, b) => a - b);
+  return annees.map((annee) => {
+    const duExercice = lignes.filter((l) => l.annee === annee);
+    const [GE, GT, CP] = CATEGORIES.map((c) =>
+      montant(
+        duExercice.filter((l) => l.categorie === c),
+        mesure,
+      ),
+    ) as [number, number, number];
+    return { annee, GE, GT, CP, total: GE + GT + CP };
+  });
+}

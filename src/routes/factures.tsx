@@ -84,7 +84,7 @@ function FacturesPage() {
         title="Facturation"
         subtitle="Déposez l'export des factures. Chaque facture est rattachée à sa commande, et un nouvel import met à jour son stade."
       />
-      <main className="mx-auto w-full max-w-7xl space-y-5 px-4 py-6 sm:px-6">
+      <main className="w-full space-y-5 px-4 py-6 sm:px-6">
         <ZoneImport
           aide="Export Excel des factures (.xlsx ou .xls)"
           etapes={["Choisir le fichier", "Rattacher aux commandes", "Suivre ce qui reste"]}

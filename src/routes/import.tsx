@@ -98,7 +98,7 @@ function ImportPage() {
         title="Importer le patrimoine"
         subtitle="Déposez l'export ISIS complet. Les lots connus sont mis à jour, les nouveaux sont ajoutés. Ceux qui ont disparu sont marqués « sortis », leur historique est gardé."
       />
-      <main className="mx-auto w-full max-w-3xl space-y-6 px-4 py-6 sm:px-6">
+      <main className="w-full space-y-6 px-4 py-6 sm:px-6">
         <ZoneImport
           aide="Fichier .xlsx exporté depuis ISIS"
           etapes={["Choisir l'export ISIS", "Lecture et mise à jour des lots", "Lire le rapport"]}

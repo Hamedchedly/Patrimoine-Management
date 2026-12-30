@@ -3,6 +3,7 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
+  BarChart3,
   Bug,
   Building2,
   CalendarRange,
@@ -81,6 +82,7 @@ const MENU: Array<Lien | Groupe> = [
   },
   PROGRAMMATION,
   { to: ROUTES.operations, label: LABELS.operations, icone: ClipboardList },
+  { to: ROUTES.analyse, label: LABELS.analyse, icone: BarChart3 },
   { to: ROUTES.dashboard, label: LABELS.dashboard, icone: Wallet },
   { to: ROUTES.fournisseurs, label: LABELS.fournisseurs, icone: Truck },
   DONNEES,

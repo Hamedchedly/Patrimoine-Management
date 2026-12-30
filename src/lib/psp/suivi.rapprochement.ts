@@ -9,7 +9,8 @@
  *  · identité opération = psp_lignes.id, identité commande = travaux_commandes.id ;
  *  · JAMAIS TR+C comme identité (deux opérations peuvent partager TR+C) ;
  *  · un champ absent n'est pas une différence ;
- *  · une différence de montant > 30 % interdit AUTO ;
+ *  · même tranche, n° de ligne et nature → AUTO ; un n° de ligne différent interdit AUTO ;
+ *  · une différence de montant seule ne demande pas de confirmation ;
  *  · ambiguïté (écart < SEUIL_ECART_AMBIGUITE) → A_CONFIRMER.
  *
  * Sources de vérité : patrimoine (tranches/lots/CC) · programmation (psp_lignes,
@@ -18,6 +19,7 @@
  */
 import { normaliserTexte } from "./suivi.foundation.ts";
 import { rueDe } from "../adresses.ts";
+import { cleLigneBudget } from "../travaux/rattachement.ts";
 
 // ── Types d'entrée (structures STRUCTURELLES — alignées sur le schéma réel) ────
 
@@ -59,6 +61,7 @@ export interface CommandeRapprochement {
   budget: number | null;
   annee_exercice: number | null;
   nature_analytique?: string | null;
+  ligne_budget?: string | null;
 }
 
 /** Lien existant (`psp_command_links`) — lecture seule. */
@@ -97,7 +100,7 @@ export const SEUILS_RAPPROCHEMENT = {
   aConfirmer: 60,
   /** Écart minimal entre 1er et 2e candidat pour éviter l'ambiguïté. */
   ecartAmbiguite: 10,
-  /** Différence relative de montant maximale autorisée pour AUTO. */
+  /** Au-delà, l'écart de montant est signalé (sans bloquer). */
   montantEcartMax: 0.3,
 } as const;
 
@@ -485,7 +488,6 @@ export const evaluerCorrespondance = (
       criteres.montant = "ecart_modere";
     } else {
       criteres.montant = "ecart_important";
-      conflits.push(`Différence de montant > 30 % (écart ${Math.round(ecartMontant * 100)} %)`);
     }
   } else {
     criteres.montant = "inconnu";
@@ -509,15 +511,31 @@ export const evaluerCorrespondance = (
     criteres.lien = "deja_lie";
   }
 
+  // ── K. Ligne budgétaire (tranche, n° et nature) ─────────────────────────────
+  const cleOp = cleLigneBudget(operation.tranche_code, operation.ligne_budget, operation.categorie);
+  const cleCmd = cleLigneBudget(
+    commande.tranche_code,
+    commande.ligne_budget,
+    commande.nature_analytique,
+  );
+  const memeLigne = cleCmd !== null && cleOp === cleCmd;
+  if (memeLigne) raisons.push("Même ligne budgétaire");
+  else if (cleOp && cleCmd) conflits.push("Ligne budgétaire différente");
+
+  // Un écart de montant ne retire rien au niveau de confiance.
+  const scoreUtile = criteres.montant.startsWith("ecart")
+    ? score + POIDS_RAPPROCHEMENT.montant
+    : score;
+
   // ── Niveau de confiance ─────────────────────────────────────────────────────
   let niveau: NiveauRapprochement;
   if (dejaLie) {
     niveau = "A_CONFIRMER";
   } else if (
-    score >= SEUILS_RAPPROCHEMENT.auto &&
-    conflits.length === 0 &&
-    criteres.tranche !== "different" &&
-    criteres.montant !== "ecart_important"
+    memeLigne ||
+    (scoreUtile >= SEUILS_RAPPROCHEMENT.auto &&
+      conflits.length === 0 &&
+      criteres.tranche !== "different")
   ) {
     niveau = "AUTO";
   } else if (score >= SEUILS_RAPPROCHEMENT.aConfirmer) {
@@ -535,10 +553,10 @@ export const evaluerCorrespondance = (
       c.includes("Corps d'état différent") ||
       c.includes("Descriptif différent") ||
       c.includes("Entreprise explicitement") ||
-      c.includes("Différence de montant > 30 %") ||
+      c.includes("Ligne budgétaire différente") ||
       c.includes("déjà liée"),
   );
-  if (niveau === "AUTO" && bloquants.length > 0) niveau = "A_CONFIRMER";
+  if (niveau === "AUTO" && !memeLigne && bloquants.length > 0) niveau = "A_CONFIRMER";
 
   // Données insuffisantes (trop peu de critères exploitables) → jamais AUTO.
   const criteresConnus = Object.values(criteres).filter((v) => v !== "inconnu").length;

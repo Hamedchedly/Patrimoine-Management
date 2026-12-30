@@ -90,3 +90,34 @@ export const ligneSuivieSansCommande = (
       cleLigneBudget(c.tranche_code, c.ligne_budget, c.nature_analytique) === cle,
   );
 };
+
+/**
+ * Commande rattachée d'office à sa ligne budgétaire (même tranche, même n° de ligne, même nature),
+ * quel que soit son montant : une ligne peut porter plusieurs commandes. Quand l'année a une
+ * programmation sur le site, la ligne doit y figurer ; sinon la ligne est celle du suivi importé.
+ */
+export const rattacheeParLigneBudget = (
+  commande: {
+    tranche_code?: string | null;
+    ligne_budget?: string | null;
+    nature_analytique?: string | null;
+    annee_exercice?: number | null;
+  },
+  lignes: Array<Omit<LigneRattachable, "id">>,
+): boolean => {
+  const cle = cleLigneBudget(
+    commande.tranche_code,
+    commande.ligne_budget,
+    commande.nature_analytique,
+  );
+  if (!cle) return false;
+  const annee = String(commande.annee_exercice);
+  const programmees = lignes.filter(
+    (l) =>
+      l.origine !== "suivi" && l.origine !== "hors_psp" && Number(l.programme?.[annee] ?? 0) > 0,
+  );
+  return (
+    programmees.length === 0 ||
+    programmees.some((l) => cleLigneBudget(l.tranche_code, l.ligne_budget, l.categorie) === cle)
+  );
+};

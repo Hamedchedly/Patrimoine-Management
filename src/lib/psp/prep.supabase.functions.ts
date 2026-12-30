@@ -56,7 +56,7 @@ import {
 import { rueDe } from "../adresses.ts";
 import { exerciceCourant } from "@/lib/dates";
 import { exerciceLigneSuivi } from "@/lib/travaux/suivi.stats";
-import { cleLigneBudget } from "@/lib/travaux/rattachement";
+import { cleLigneBudget, rattacheeParLigneBudget } from "@/lib/travaux/rattachement";
 import {
   TYPES_DEMANDE,
   ajoutHorsProgramme,
@@ -3331,6 +3331,17 @@ export const getPspCommandesARapprocher = createServerFn({ method: "POST" })
                 statut: lien.statut,
               }
             : null,
+          periode: null,
+        });
+        continue;
+      }
+      // Tranche, n° de ligne et nature suffisent : rien à confirmer.
+      if (rattacheeParLigneBudget(commande, lignes)) {
+        lignesCompacts.push({
+          commande,
+          etat: "deja_rattachee",
+          meilleure_proposition: null,
+          operation_liee: null,
           periode: null,
         });
         continue;

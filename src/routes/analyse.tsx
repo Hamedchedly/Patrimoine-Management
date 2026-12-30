@@ -3,13 +3,13 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { Search, X } from "lucide-react";
+import { X } from "lucide-react";
 
 import PageHeader, { LARGEUR_PAGE } from "@/components/PageHeader";
 import { EtatChargement, EtatErreur } from "@/components/commun/Etats";
 import DetailLignes, { type Detail } from "@/components/pilotage/DetailLignes";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { ChampRecherche } from "@/components/commun/ChampRecherche";
 import { money0 } from "@/lib/formats";
 import { getVillesGeo, type VilleGeo } from "@/lib/geo/functions";
 import {
@@ -20,6 +20,7 @@ import {
   type Groupe,
 } from "@/lib/pilotage/analyse";
 import { CATEGORIES, nomCorpsEtat, type Categorie } from "@/lib/pilotage/ensemble";
+import { suggestions } from "@/lib/pilotage/suggestions";
 import { getTravauxDashboard, type TravauxDashboardData } from "@/lib/travaux/dashboard.functions";
 
 export const Route = createFileRoute("/analyse")({
@@ -56,6 +57,19 @@ function AnalysePage() {
   );
   const annees = useMemo(
     () => [...new Set(lignes.map((l) => l.annee))].sort((a, b) => a - b),
+    [lignes],
+  );
+  const propositions = useMemo(
+    () =>
+      suggestions([
+        ...lignes.map((l): [string, string | null] => ["Ville", l.ville]),
+        ...lignes.map((l): [string, string | null] => ["Tranche", l.tranche]),
+        ...lignes.map((l): [string, string | null] => ["Entreprise", l.entreprise]),
+        ...lignes.map((l): [string, string | null] => ["Corps d'état", l.corps_etat]),
+        ...lignes.map((l): [string, string | null] => ["Adresse", l.adresse]),
+        ...lignes.map((l): [string, string | null] => ["Travaux", l.libelle]),
+        ...lignes.map((l): [string, string | null] => ["Commande", l.numero_commande]),
+      ]),
     [lignes],
   );
   const filtrees = useMemo(
@@ -118,19 +132,14 @@ function AnalysePage() {
         ) : (
           <>
             <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-card p-3">
-              <label className="relative min-w-56 flex-1">
-                <span className="sr-only">Rechercher</span>
-                <Search
-                  className="absolute left-2.5 top-2.5 size-4 text-muted-foreground"
-                  aria-hidden
-                />
-                <Input
-                  value={texte}
-                  onChange={(e) => setTexte(e.target.value)}
-                  placeholder="Rechercher un travail, une entreprise, une tranche, une adresse…"
-                  className="h-9 pl-8"
-                />
-              </label>
+              <ChampRecherche
+                className="min-w-56 flex-1"
+                label="Rechercher"
+                placeholder="Rechercher un travail, une entreprise, une tranche, une adresse…"
+                valeur={texte}
+                surChange={setTexte}
+                propositions={propositions}
+              />
               <select
                 aria-label="Année"
                 className={CHAMP}

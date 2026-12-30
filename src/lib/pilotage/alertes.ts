@@ -16,6 +16,8 @@ export type TypeAlerte = keyof typeof TYPES_ALERTE;
 export type Alerte = {
   cle: string;
   type: TypeAlerte;
+  /** Exercice concerné, pour filtrer. */
+  annee: number | null;
   titre: string;
   detail: string;
   choix: string[];
@@ -57,6 +59,7 @@ export function calculerAlertes(
       alertes.push({
         cle: `montants:${k}`,
         type: "montants",
+        annee: premiere.annee,
         titre: nom,
         detail: `Montants trouvés : ${montants.map(money0).join(" et ")}.`,
         choix: [...montants.map((m) => `Garder ${money0(m)}`), "Additionner les montants"],
@@ -67,6 +70,7 @@ export function calculerAlertes(
       alertes.push({
         cle: `depassement:${k}`,
         type: "depassement",
+        annee: premiere.annee,
         titre: nom,
         detail: `${money0(engage)} engagés pour ${money0(budget)} prévus. ${liste.map(libelle).join(" ; ")}`,
         choix: ["Normal, laisser ainsi", "Augmenter le budget de la ligne", "Passer en Hors Prog"],
@@ -89,6 +93,7 @@ export function calculerAlertes(
     alertes.push({
       cle: `doublon:${l.id}`,
       type: "doublon",
+      annee: l.annee,
       titre: `Tranche ${l.tranche ?? "?"} · ${libelle(l)}`,
       detail: `Une ligne sans commande (${money0(l.budget ?? 0)}) et la commande ${jumelle.numero_commande} portent le même libellé.`,
       choix: ["C'est la même opération", "Ce sont deux travaux différents"],
@@ -99,18 +104,27 @@ export function calculerAlertes(
     alertes.push({
       cle: `non_commandee:${l.id}`,
       type: "non_commandee",
+      annee: l.annee,
       titre: `Tranche ${l.tranche ?? "?"} · ${libelle(l)}`,
       detail: `${money0(l.budget ?? 0)} prévus en ${l.annee}, aucune commande.`,
       choix: ["Encore à commander", "Reporter en Hors Prog l'an prochain", "Abandonner"],
     });
   }
 
+  const anneeParCommande = new Map(
+    lignes.flatMap((l) => (l.numero_commande ? [[l.numero_commande, l.annee] as const] : [])),
+  );
   for (const f of factures) {
+    // L'exercice de la commande ; à défaut, l'année de l'échéance.
+    const annee =
+      anneeParCommande.get(f.numero_commande ?? "") ??
+      (f.date_echeance ? Number(f.date_echeance.slice(0, 4)) : null);
     const titre = `Facture ${f.numero_facture} · ${f.fournisseur ?? "?"} · ${money0(f.montant ?? 0)}`;
     if (f.etat === "a_viser")
       alertes.push({
         cle: `a_viser:${f.numero_facture}`,
         type: "a_viser",
+        annee,
         titre,
         detail: `Commande ${f.numero_commande ?? "?"}${f.date_echeance ? `, échéance le ${jourFr(f.date_echeance)}` : ""}.`,
         choix: ["Je la vise", "Je la conteste"],
@@ -119,6 +133,7 @@ export function calculerAlertes(
       alertes.push({
         cle: `sans_commande:${f.numero_facture}`,
         type: "sans_commande",
+        annee,
         titre,
         detail: `La commande ${f.numero_commande ?? "?"} n'est pas dans le suivi importé.`,
         choix: ["Hors de mon secteur", "Commande à ajouter au suivi"],

@@ -181,3 +181,17 @@
     background-color: var(--accent);
   }
 }
+
+/* Menu latéral réduit aux icônes (ordinateur seulement ; le tiroir mobile reste complet). */
+@media (min-width: 64rem) {
+  html[data-menu="reduit"] {
+    --menu: 4.25rem;
+  }
+  html[data-menu="reduit"] .menu-lateral .libelle-menu {
+    display: none;
+  }
+  html[data-menu="reduit"] .menu-lateral a,
+  html[data-menu="reduit"] .menu-lateral button {
+    padding-left: 0.75rem;
+  }
+}

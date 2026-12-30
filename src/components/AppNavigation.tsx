@@ -14,6 +14,8 @@ import {
   ListChecks,
   Mail,
   Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
   Plus,
   Search,
   Settings,
@@ -24,6 +26,7 @@ import {
 } from "lucide-react";
 
 import { signalerBug } from "@/components/bugs/BugReportWidget";
+import { Logo } from "@/components/Logo";
 import { RechercheGlobale } from "@/components/RechercheGlobale";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -74,23 +77,41 @@ const DONNEES: Groupe = {
     { to: ROUTES.importCmd, label: LABELS.importCmd },
   ],
 };
-const MENU: Array<Lien | Groupe> = [
-  { to: ROUTES.accueil, label: LABELS.accueil, exact: true, icone: LayoutDashboard },
+// Rangés par ce qu'on vient faire : piloter, suivre le budget, préparer, consulter.
+const SECTIONS: Array<{ titre: string; entrees: Array<Lien | Groupe> }> = [
   {
-    to: ROUTES.adresses,
-    label: LABELS.adresses,
-    search: construireSearchAdresses({}),
-    icone: Building2,
+    titre: "Au quotidien",
+    entrees: [
+      { to: ROUTES.accueil, label: LABELS.accueil, exact: true, icone: LayoutDashboard },
+      { to: ROUTES.operations, label: LABELS.operations, icone: ClipboardList },
+      { to: ROUTES.alertes, label: LABELS.alertes, icone: TriangleAlert },
+      { to: ROUTES.courriers, label: LABELS.courriers, icone: Mail },
+    ],
   },
-  PROGRAMMATION,
-  { to: ROUTES.operations, label: LABELS.operations, icone: ClipboardList },
-  { to: ROUTES.analyse, label: LABELS.analyse, icone: BarChart3 },
-  { to: ROUTES.alertes, label: LABELS.alertes, icone: TriangleAlert },
-  { to: ROUTES.courriers, label: LABELS.courriers, icone: Mail },
-  { to: ROUTES.dashboard, label: LABELS.dashboard, icone: Wallet },
-  { to: ROUTES.fournisseurs, label: LABELS.fournisseurs, icone: Truck },
-  DONNEES,
+  {
+    titre: "Budget",
+    entrees: [
+      { to: ROUTES.dashboard, label: LABELS.dashboard, icone: Wallet },
+      { to: ROUTES.analyse, label: LABELS.analyse, icone: BarChart3 },
+      PROGRAMMATION,
+    ],
+  },
+  {
+    titre: "Référentiel",
+    entrees: [
+      {
+        to: ROUTES.adresses,
+        label: LABELS.adresses,
+        search: construireSearchAdresses({}),
+        icone: Building2,
+      },
+      { to: ROUTES.fournisseurs, label: LABELS.fournisseurs, icone: Truck },
+      DONNEES,
+    ],
+  },
 ];
+const MENU = SECTIONS.flatMap((s) => s.entrees);
+const CLE_MENU = "patrimoine:menu-reduit";
 
 /** Page courante : « Programmation / Arbitrages » pour le fil d'Ariane. */
 const filDAriane = (chemin: string): string[] => {
@@ -127,6 +148,7 @@ function Liens({
           key={l.to}
           to={l.to as never}
           search={(l.search ?? {}) as never}
+          title={l.label}
           className={cn(CLASSE_LIEN, decale && "pl-10")}
           activeProps={{
             className: cn(CLASSE_LIEN, decale && "pl-10", CLASSE_ACTIF),
@@ -135,7 +157,7 @@ function Liens({
           activeOptions={{ exact: l.exact ?? false, includeSearch: false }}
         >
           {l.icone ? <l.icone className="size-4 shrink-0" aria-hidden /> : null}
-          <span className="min-w-0 flex-1 truncate">{l.label}</span>
+          <span className="libelle-menu min-w-0 flex-1 truncate">{l.label}</span>
           {l.to === ROUTES.operations ? compteur : null}
         </Link>
       ))}
@@ -153,12 +175,13 @@ function GroupeMenu({ groupe, chemin }: { groupe: Groupe; chemin: string }) {
         type="button"
         className={CLASSE_LIEN}
         aria-expanded={deplie}
+        title={groupe.label}
         onClick={() => setOuvert(!deplie)}
       >
         <groupe.icone className="size-4 shrink-0" aria-hidden />
-        <span className="min-w-0 flex-1 truncate">{groupe.label}</span>
+        <span className="libelle-menu min-w-0 flex-1 truncate">{groupe.label}</span>
         <ChevronDown
-          className={cn("size-3.5 transition-transform", deplie && "rotate-180")}
+          className={cn("libelle-menu size-3.5 transition-transform", deplie && "rotate-180")}
           aria-hidden
         />
       </button>
@@ -194,37 +217,78 @@ export default function AppNavigation() {
 
   const compteur = etat?.aRapprocher ? (
     <span
-      className="tabnum rounded-full bg-warning px-1.5 text-xs font-medium text-warning-foreground"
+      className="libelle-menu tabnum rounded-full bg-warning px-1.5 text-xs font-medium text-warning-foreground"
       title={`${etat.aRapprocher} commandes ${etat.exercice} à rapprocher d'une opération`}
     >
       {etat.aRapprocher}
     </span>
   ) : null;
 
+  const [reduit, setReduit] = useState(false);
+  useEffect(() => setReduit(localStorage.getItem(CLE_MENU) === "1"), []);
+  useEffect(() => {
+    document.documentElement.dataset["menu"] = reduit ? "reduit" : "";
+  }, [reduit]);
+  const basculerMenu = () => {
+    localStorage.setItem(CLE_MENU, reduit ? "0" : "1");
+    setReduit(!reduit);
+  };
+
+  const outils = [
+    { label: "Paramètres", icone: Settings, action: () => setPanneau("parametres") },
+    { label: "Modèles de mail", icone: Mail, action: () => setPanneau("mails") },
+    { label: "Signaler un problème", icone: Bug, action: signalerBug },
+    { label: "Signalements", icone: ListChecks, action: () => setPanneau("signalements") },
+  ];
+
   const menu = (
     <div className="flex h-full flex-col gap-1 overflow-y-auto p-3">
-      <Link to="/" className="mb-3 px-3 py-1 text-base font-semibold text-sidebar-foreground">
-        Patrimoine <span className="text-sidebar-accent">S11</span>
+      <Link to="/" className="mb-2 flex items-center gap-2.5 px-1.5 py-1" title="Accueil">
+        <Logo className="size-8 shrink-0" />
+        <span className="libelle-menu min-w-0 leading-tight">
+          <span className="block text-sm font-semibold text-sidebar-foreground">Patrimoine</span>
+          <span className="block text-xs text-sidebar-accent">Secteur 11</span>
+        </span>
       </Link>
-      {MENU.map((e) =>
-        "liens" in e ? (
-          <GroupeMenu key={e.label} groupe={e} chemin={chemin} />
-        ) : (
-          <Liens key={e.to} liens={[e]} compteur={compteur} />
-        ),
-      )}
-      <div className="mt-auto border-t border-white/10 pt-2">
-        <button type="button" className={CLASSE_LIEN} onClick={() => setPanneau("parametres")}>
-          <Settings className="size-4" aria-hidden /> Paramètres
-        </button>
-        <button type="button" className={CLASSE_LIEN} onClick={() => setPanneau("mails")}>
-          <Mail className="size-4" aria-hidden /> Modèles de mail
-        </button>
-        <button type="button" className={CLASSE_LIEN} onClick={signalerBug}>
-          <Bug className="size-4" aria-hidden /> Signaler un problème
-        </button>
-        <button type="button" className={CLASSE_LIEN} onClick={() => setPanneau("signalements")}>
-          <ListChecks className="size-4" aria-hidden /> Signalements
+      {SECTIONS.map((section) => (
+        <div key={section.titre} className="space-y-0.5 pt-2">
+          <p className="libelle-menu px-3 pb-0.5 text-[11px] font-medium uppercase tracking-wider text-sidebar-foreground/45">
+            {section.titre}
+          </p>
+          {section.entrees.map((e) =>
+            "liens" in e ? (
+              <GroupeMenu key={e.label} groupe={e} chemin={chemin} />
+            ) : (
+              <Liens key={e.to} liens={[e]} compteur={compteur} />
+            ),
+          )}
+        </div>
+      ))}
+      <div className="mt-auto flex flex-wrap gap-1 border-t border-white/10 pt-2">
+        {outils.map((o) => (
+          <button
+            key={o.label}
+            type="button"
+            title={o.label}
+            aria-label={o.label}
+            onClick={o.action}
+            className="flex size-9 cursor-pointer items-center justify-center rounded-md text-sidebar-foreground/75 hover:bg-white/5 hover:text-sidebar-foreground"
+          >
+            <o.icone className="size-4" aria-hidden />
+          </button>
+        ))}
+        <button
+          type="button"
+          onClick={basculerMenu}
+          title={reduit ? "Agrandir le menu" : "Réduire le menu"}
+          aria-label={reduit ? "Agrandir le menu" : "Réduire le menu"}
+          className="ml-auto hidden size-9 cursor-pointer items-center justify-center rounded-md text-sidebar-foreground/75 hover:bg-white/5 hover:text-sidebar-foreground lg:flex"
+        >
+          {reduit ? (
+            <PanelLeftOpen className="size-4" aria-hidden />
+          ) : (
+            <PanelLeftClose className="size-4" aria-hidden />
+          )}
         </button>
       </div>
     </div>
@@ -240,7 +304,7 @@ export default function AppNavigation() {
       </a>
       <nav
         aria-label="Navigation principale"
-        className="fixed inset-y-0 left-0 z-40 hidden w-60 bg-sidebar lg:block"
+        className="menu-lateral fixed inset-y-0 left-0 z-40 hidden w-[var(--menu,15rem)] bg-sidebar lg:block"
       >
         {menu}
       </nav>
@@ -260,7 +324,7 @@ export default function AppNavigation() {
         </Tiroir.Portal>
       </Tiroir.Root>
 
-      <div className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-card px-4 sm:px-6 lg:ml-60">
+      <div className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-card px-4 sm:px-6 lg:ml-[var(--menu,15rem)]">
         <button
           type="button"
           className="cursor-pointer rounded-md p-2 hover:bg-muted lg:hidden"

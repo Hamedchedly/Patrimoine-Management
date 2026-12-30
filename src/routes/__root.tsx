@@ -89,7 +89,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         rel: "stylesheet",
         href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap",
       },
-      { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
+      { rel: "icon", href: "/favicon.ico", sizes: "48x48" },
+      { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
+      { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
     ],
   }),
   shellComponent: RootShell,
@@ -122,7 +124,7 @@ function RootComponent() {
       {/* Formulaire « Signaler un problème », ouvert depuis le menu Admin. */}
       <BugReportLauncher />
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <div id="contenu" tabIndex={-1} className="outline-none lg:ml-60">
+      <div id="contenu" tabIndex={-1} className="outline-none lg:ml-[var(--menu,15rem)]">
         <Outlet />
       </div>
       <Toaster position="bottom-right" />

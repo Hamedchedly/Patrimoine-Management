@@ -60,7 +60,7 @@ export type Filtres = {
   ville?: string | null;
 };
 
-const normaliser = (t: string) =>
+export const normaliser = (t: string) =>
   t
     .normalize("NFD")
     .replace(/\p{Diacritic}/gu, "")
@@ -161,4 +161,36 @@ export function regrouper(
       return { cle: k, lignes: liste, annees, ...totalAnalyse(liste) };
     })
     .sort((a, b) => b.engage - a.engage || b.budget - a.budget);
+}
+
+export type Avancement = {
+  code: Categorie | "Total";
+  lignes: LigneAnalyse[];
+  budget: number;
+  engage: number;
+  paye: number;
+  /** Ce qu'il reste à commander pour consommer le budget. */
+  aCommander: number;
+  /** Ce qui est engagé au-delà du budget. */
+  depassement: number;
+  aFacturer: number;
+};
+
+/** Avancement d'un exercice : total puis chaque nature de budget, avec la formule du site. */
+export function avancement(lignesExercice: LigneAnalyse[]): Avancement[] {
+  return (["Total", ...CATEGORIES] as const).map((code) => {
+    const lignes =
+      code === "Total" ? lignesExercice : lignesExercice.filter((l) => l.categorie === code);
+    const t = totaliser(lignes);
+    return {
+      code,
+      lignes,
+      budget: t.budget,
+      engage: t.engage,
+      paye: t.facture,
+      aCommander: Math.max(0, t.budget - t.engage),
+      depassement: Math.max(0, t.engage - t.budget),
+      aFacturer: t.reste,
+    };
+  });
 }

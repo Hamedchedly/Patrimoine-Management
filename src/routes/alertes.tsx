@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 import PageHeader, { LARGEUR_PAGE } from "@/components/PageHeader";
 import { EtatChargement, EtatErreur, EtatVide } from "@/components/commun/Etats";
+import { Segments } from "@/components/commun/Segments";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { exerciceCourant } from "@/lib/dates";
@@ -51,6 +52,7 @@ function AlertesPage() {
   const envoyerFn = useServerFn(repondreAlerte);
 
   const [type, setType] = useState<TypeAlerte | null>(null);
+  const [annee, setAnnee] = useState("toutes");
 
   const alertes = useMemo(
     () =>
@@ -79,7 +81,12 @@ function AlertesPage() {
     }
   };
 
-  const ouvertes = alertes.filter((a) => !parCle.has(a.cle) && (!type || a.type === type));
+  const sansReponse = alertes.filter((a) => !parCle.has(a.cle));
+  const annees = [...new Set(sansReponse.flatMap((a) => (a.annee ? [a.annee] : [])))].sort(
+    (a, b) => b - a,
+  );
+  const deLAnnee = sansReponse.filter((a) => annee === "toutes" || String(a.annee) === annee);
+  const ouvertes = deLAnnee.filter((a) => !type || a.type === type);
   const repondues = reponses.data?.reponses ?? [];
 
   return (
@@ -117,9 +124,28 @@ function AlertesPage() {
               </p>
             )}
 
+            {annees.length > 0 ? (
+              <Segments
+                label="Année"
+                valeur={annee}
+                surChange={(v) => {
+                  setAnnee(v);
+                  setType(null);
+                }}
+                options={[
+                  { valeur: "toutes", label: "Toutes les années", compte: sansReponse.length },
+                  ...annees.map((a) => ({
+                    valeur: String(a),
+                    label: String(a),
+                    compte: sansReponse.filter((x) => x.annee === a).length,
+                  })),
+                ]}
+              />
+            ) : null}
+
             <div className="flex flex-wrap gap-2" role="group" aria-label="Type d'alerte">
               {(Object.keys(TYPES_ALERTE) as TypeAlerte[]).map((t) => {
-                const n = alertes.filter((a) => a.type === t && !parCle.has(a.cle)).length;
+                const n = deLAnnee.filter((a) => a.type === t).length;
                 if (n === 0) return null;
                 return (
                   <Button
@@ -136,7 +162,7 @@ function AlertesPage() {
             </div>
 
             {ouvertes.length === 0 ? (
-              <EtatVide titre="Rien à trancher" texte="Toutes les alertes ont une réponse." />
+              <EtatVide titre="Rien à trancher" texte="Aucune alerte en attente pour ce choix." />
             ) : (
               <ul className="grid grid-cols-1 gap-3 xl:grid-cols-2">
                 {ouvertes.map((a) => (

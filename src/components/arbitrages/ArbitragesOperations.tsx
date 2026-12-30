@@ -1,9 +1,10 @@
+import { ChampRecherche } from "@/components/commun/ChampRecherche";
+import { suggestions } from "@/lib/pilotage/suggestions";
 import { useMemo, useState } from "react";
 
 import PspSecteurBadge from "@/components/preparation-psp/PspSecteurBadge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
   Table,
   TableBody,
@@ -45,6 +46,16 @@ export default function ArbitragesOperations({
   const [categorie, setCategorie] = useState("");
   const [annee, setAnnee] = useState("");
   const [choix, setChoix] = useState("");
+  const propositions = useMemo(
+    () =>
+      suggestions([
+        ...lignes.map((l): [string, string | null] => ["Tranche", l.tranche_code]),
+        ...lignes.map((l): [string, string | null] => ["Ville", l.ville]),
+        ...lignes.map((l): [string, string | null] => ["Opération", operationRetenue(l)]),
+        ...lignes.map((l): [string, string | null] => ["Corps d'état", corpsRetenu(l)]),
+      ]),
+    [lignes],
+  );
   const visibles = useMemo(() => {
     const cherche = sansAccents(q.trim());
     const i = ANNEES_PSP_OFFICIEL.findIndex((a) => String(a) === annee);
@@ -68,13 +79,13 @@ export default function ArbitragesOperations({
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap gap-2">
-        <Input
-          type="search"
-          aria-label="Rechercher"
+        <ChampRecherche
+          className="w-full sm:w-80"
+          label="Rechercher"
           placeholder="Opération, tranche, ville, adresse…"
-          className="h-9 w-full sm:w-80"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
+          valeur={q}
+          surChange={setQ}
+          propositions={propositions}
         />
         <select
           aria-label="Catégorie"

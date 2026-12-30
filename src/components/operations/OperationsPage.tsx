@@ -14,14 +14,16 @@ import {
   Inbox,
   Link2,
   Plus,
-  Search,
   Send,
   Table2,
+  Search,
 } from "lucide-react";
 import { toast } from "sonner";
 
 import { EtatChargement, EtatErreur, EtatVide } from "@/components/commun/Etats";
 import { KpiOperations } from "@/components/commun/Indicateurs";
+import { ChampRecherche } from "@/components/commun/ChampRecherche";
+import { suggestions } from "@/lib/pilotage/suggestions";
 import { Segments } from "@/components/commun/Segments";
 import { CLE_PREPARATION } from "@/components/operations/AvantTravaux";
 import CarteOperation, { type ActionsLigne } from "@/components/operations/CarteOperation";
@@ -42,7 +44,6 @@ import { VuesEnregistrees } from "@/components/commun/VuesEnregistrees";
 import DevisGroupesParLotDialog from "@/components/suivi/DevisGroupesParLotDialog";
 import SuiviOperationFiche from "@/components/suivi/SuiviOperationFiche";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -193,6 +194,18 @@ export default function OperationsPage({
       [...new Set(toutes.map((l) => (l.cc ?? "").trim()).filter(Boolean))].sort((a, b) =>
         a.localeCompare(b, "fr"),
       ),
+    [toutes],
+  );
+  const propositions = useMemo(
+    () =>
+      suggestions([
+        ...toutes.map((l): [string, string | null] => ["Tranche", l.tranche]),
+        ...toutes.map((l): [string, string | null] => ["Ville", l.ville]),
+        ...toutes.map((l): [string, string | null] => ["Entreprise", l.entreprise]),
+        ...toutes.map((l): [string, string | null] => ["Adresse", l.adresse]),
+        ...toutes.map((l): [string, string | null] => ["Travaux", l.nature]),
+        ...toutes.map((l): [string, string | null] => ["Commande", l.numero]),
+      ]),
     [toutes],
   );
   const filtrees = useMemo(
@@ -379,20 +392,14 @@ export default function OperationsPage({
               ]}
             />
             {vue !== "devis-recus" ? (
-              <div className="relative min-w-52 flex-1 sm:max-w-sm">
-                <Search
-                  className="absolute left-2.5 top-2.5 size-4 text-muted-foreground"
-                  aria-hidden
-                />
-                <Input
-                  type="search"
-                  value={q}
-                  onChange={(e) => setQ(e.target.value)}
-                  aria-label="Filtrer les opérations"
-                  placeholder="Filtrer : tranche, adresse, travaux, entreprise…"
-                  className="pl-9"
-                />
-              </div>
+              <ChampRecherche
+                className="min-w-52 flex-1 sm:max-w-sm"
+                label="Filtrer les opérations"
+                placeholder="Filtrer : tranche, adresse, travaux, entreprise…"
+                valeur={q}
+                surChange={setQ}
+                propositions={propositions}
+              />
             ) : null}
             {vue !== "rapprocher" && vue !== "devis-recus" ? (
               <Select

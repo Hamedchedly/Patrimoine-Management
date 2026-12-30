@@ -56,7 +56,11 @@ import {
 import { rueDe } from "../adresses.ts";
 import { exerciceCourant } from "@/lib/dates";
 import { exerciceLigneSuivi } from "@/lib/travaux/suivi.stats";
-import { cleLigneBudget, rattacheeParLigneBudget } from "@/lib/travaux/rattachement";
+import {
+  cleLigneBudget,
+  ligneSuivieSansCommande,
+  rattacheeParLigneBudget,
+} from "@/lib/travaux/rattachement";
 import {
   TYPES_DEMANDE,
   ajoutHorsProgramme,
@@ -2647,6 +2651,9 @@ export const getPspSuiviAnnuel = createServerFn({ method: "POST" })
         }
       }
       if (!visibleAnnee) continue;
+      // Sa ligne budgétaire a une commande : la commande s'affiche à sa place.
+      if (origineSuivi && !commandeLiee && !ligneSuivieSansCommande(ligne, commandesAnnuelle))
+        continue;
       if (commandeLiee) commandesPortees.add(commandeLiee.id);
 
       const tranche: any = tranchePar.get(ligne.tranche_code);

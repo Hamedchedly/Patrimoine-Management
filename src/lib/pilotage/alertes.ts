@@ -8,6 +8,7 @@ export const TYPES_ALERTE = {
   depassement: "Ligne budget dépassée",
   doublon: "Travaux peut-être comptés deux fois",
   non_commandee: "Programmé mais pas commandé",
+  sans_facture: "Commandé mais rien de facturé",
   a_viser: "Factures à viser",
   sans_commande: "Factures dont la commande est inconnue",
 } as const;
@@ -21,6 +22,8 @@ export type Alerte = {
   titre: string;
   detail: string;
   choix: string[];
+  /** Reste affichée après une réponse, tant que la situation n'a pas changé. */
+  persiste?: boolean;
 };
 
 export type FactureAlerte = {
@@ -110,6 +113,22 @@ export function calculerAlertes(
       titre: `Tranche ${l.tranche ?? "?"} · ${libelle(l)}`,
       detail: `${money0(l.budget ?? 0)} prévus en ${l.annee}, aucune commande.`,
       choix: ["Encore à commander", "Reporter en Hors Prog l'an prochain", "Abandonner"],
+    });
+  }
+
+  // Une commande passée sans aucune facture : reportée ou annulée, elle reste à surveiller. Les
+  // années plus anciennes ne comptent que si un montant est encore engagé.
+  for (const l of lignes) {
+    if (l.apart || !l.numero_commande || (l.paye ?? 0) > 0) continue;
+    if (l.annee > courant || (l.annee < courant - 1 && !((l.engage ?? 0) > 0))) continue;
+    alertes.push({
+      cle: `sans_facture:${l.numero_commande}`,
+      type: "sans_facture",
+      annee: l.annee,
+      titre: `Commande ${l.numero_commande} · tranche ${l.tranche ?? "?"} · ${libelle(l)}`,
+      detail: `${money0(l.engage || l.budget || 0)} commandés en ${l.annee}, rien de facturé.`,
+      choix: [`Reportée sur ${l.annee + 1}`, "Annulée", "Facture attendue"],
+      persiste: true,
     });
   }
 

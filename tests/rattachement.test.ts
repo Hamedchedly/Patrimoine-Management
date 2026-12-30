@@ -77,3 +77,16 @@ test("une commande de la même ligne budgétaire est rattachée, quel que soit l
   assert.equal(rattacheeParLigneBudget({ ...commande, annee_exercice: 2026 }, [ligne]), true);
   assert.equal(rattacheeParLigneBudget({ ...commande, ligne_budget: null }, []), false);
 });
+
+test("une ligne du fichier dont la ligne budgétaire est commandée ne s'affiche pas en double", () => {
+  const suivie = { ...ligne, origine: "suivi", annee_exercice: 2026 };
+  const commande = {
+    annee_exercice: 2026,
+    tranche_code: "1396",
+    ligne_budget: "522",
+    nature_analytique: "GT",
+  };
+  assert.equal(ligneSuivieSansCommande(suivie, []), true);
+  assert.equal(ligneSuivieSansCommande(suivie, [commande]), false);
+  assert.equal(ligneSuivieSansCommande({ ...suivie, montant_engage: 100 }, [commande]), true);
+});

@@ -24,6 +24,8 @@ export type LigneRattachable = {
   ligne_budget?: string | null;
   programme?: Record<string, number> | null;
   annee_exercice?: number | null;
+  montant_engage?: number | null;
+  montant_paye?: number | null;
 };
 
 const texte = (v: string | null | undefined) => (v ?? "").trim().toLowerCase();
@@ -68,7 +70,11 @@ export const trouverLigneDuSuivi = <T extends LigneRattachable>(
   );
 };
 
-/** Ligne prise en compte dans le suivi d'une année déjà importée, hors commandes liées. */
+/**
+ * Ligne prise en compte dans le suivi d'une année déjà importée, hors commandes liées. Une ligne
+ * du fichier sans montant engagé ni payé, dont la ligne budgétaire a une commande la même année,
+ * est commandée : elle ne s'affiche pas en double.
+ */
 export const ligneSuivieSansCommande = (
   ligne: LigneRattachable,
   commandes: Array<{
@@ -79,8 +85,9 @@ export const ligneSuivieSansCommande = (
     actif?: boolean | null;
   }>,
 ): boolean => {
-  if (ligne.origine === "suivi") return true;
-  if (!ligne.annee_exercice) return false;
+  const suivie = ligne.origine === "suivi";
+  if (!ligne.annee_exercice) return suivie;
+  if (suivie && (ligne.montant_engage || ligne.montant_paye)) return true;
   const cle = cleLigneBudget(ligne.tranche_code, ligne.ligne_budget, ligne.categorie);
   return !commandes.some(
     (c) =>

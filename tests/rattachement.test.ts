@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   cleLigneBudget,
   ligneSuivieSansCommande,
+  rattacheeParLigneBudget,
   trouverLigneDuSuivi,
 } from "../src/lib/travaux/rattachement.ts";
 
@@ -58,4 +59,21 @@ test("une ligne suivie ne compte plus seule dès que sa commande est importée",
   assert.equal(ligneSuivieSansCommande(suivie, [{ ...commande, actif: false }]), true);
   assert.equal(ligneSuivieSansCommande(ligne, []), false);
   assert.equal(cleLigneBudget("1396", "", "GT"), null);
+});
+
+test("une commande de la même ligne budgétaire est rattachée, quel que soit le montant", () => {
+  const commande = {
+    tranche_code: "1396",
+    ligne_budget: "522",
+    nature_analytique: "GT",
+    annee_exercice: 2027,
+  };
+  assert.equal(rattacheeParLigneBudget(commande, [ligne]), true);
+  // Année programmée : un autre numéro, une autre nature ou une autre tranche restent à traiter.
+  assert.equal(rattacheeParLigneBudget({ ...commande, ligne_budget: "999" }, [ligne]), false);
+  assert.equal(rattacheeParLigneBudget({ ...commande, nature_analytique: "GE" }, [ligne]), false);
+  assert.equal(rattacheeParLigneBudget({ ...commande, tranche_code: "1400" }, [ligne]), false);
+  // Année sans programmation sur le site : la ligne est celle du suivi importé.
+  assert.equal(rattacheeParLigneBudget({ ...commande, annee_exercice: 2026 }, [ligne]), true);
+  assert.equal(rattacheeParLigneBudget({ ...commande, ligne_budget: null }, []), false);
 });

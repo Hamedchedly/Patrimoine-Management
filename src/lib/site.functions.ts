@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { exerciceCourant } from "@/lib/dates";
 import { nettoyerRecherche, toutLire } from "@/lib/lecture";
+import { rattacheeParLigneBudget, type LigneRattachable } from "@/lib/travaux/rattachement";
 import { categorieAPart } from "@/lib/travaux/suivi.stats";
 
 export type EtatSite = {
@@ -22,7 +23,7 @@ export const getEtatSite = createServerFn({ method: "GET" }).handler(
     const { supabaseAdmin } = await import("@/integrations/supabase-ext/client.server");
     const db = supabaseAdmin as any;
     const annee = exerciceCourant();
-    const [importR, exerciceR, liensR, programmeR] = await Promise.all([
+    const [importR, exerciceR, liensR, programmeR, lignesR] = await Promise.all([
       db
         .from("import_travaux")
         .select("demarre_at")
@@ -37,8 +38,14 @@ export const getEtatSite = createServerFn({ method: "GET" }).handler(
         .limit(1),
       toutLire(() => db.from("psp_command_links").select("id, commande_id")),
       db.from("psp_lignes").select("id").gt(`programme->"${annee}"`, 0).limit(1),
+      toutLire(() =>
+        db
+          .from("psp_lignes")
+          .select("id, origine, tranche_code, ligne_budget, categorie, programme"),
+      ),
     ]);
-    const erreur = importR.error ?? exerciceR.error ?? liensR.error ?? programmeR.error;
+    const erreur =
+      importR.error ?? exerciceR.error ?? liensR.error ?? programmeR.error ?? lignesR.error;
     if (erreur) throw new Error(erreur.message);
     const exercice = (exerciceR.data?.[0]?.annee_exercice ?? null) as number | null;
     let aRapprocher = 0;
@@ -46,12 +53,15 @@ export const getEtatSite = createServerFn({ method: "GET" }).handler(
       const { data, error } = await toutLire(() =>
         db
           .from("travaux_commandes")
-          .select("id, nature_analytique, descriptif, ligne_budget")
+          .select("id, nature_analytique, descriptif, ligne_budget, tranche_code, annee_exercice")
           .eq("annee_exercice", exercice),
       );
       if (error) throw new Error(error.message);
       const liees = new Set((liensR.data ?? []).map((l) => l.commande_id));
-      aRapprocher = (data ?? []).filter((c) => !liees.has(c.id) && !categorieAPart(c)).length;
+      const lignes = (lignesR.data ?? []) as LigneRattachable[];
+      aRapprocher = (data ?? []).filter(
+        (c) => !liees.has(c.id) && !categorieAPart(c) && !rattacheeParLigneBudget(c, lignes),
+      ).length;
     }
     return {
       dernierImport: importR.data?.[0]?.demarre_at ?? null,

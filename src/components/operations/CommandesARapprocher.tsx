@@ -1,6 +1,7 @@
 /**
  * Écran unique « À rapprocher » : commandes importées sans opération, avec la meilleure
- * proposition du moteur de rapprochement. Rien n'est rattaché sans validation.
+ * proposition du moteur de rapprochement. Celles qui portent la tranche, le n° de ligne et la
+ * nature de leur ligne budgétaire sont rattachées d'office ; les autres attendent une validation.
  */
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -90,6 +91,10 @@ export default function CommandesARapprocher({
 
   return (
     <div className="space-y-3">
+      <p className="text-sm text-muted-foreground">
+        Une commande avec la même tranche, le même n° de ligne budget et la même nature est
+        rattachée d'office, quel que soit son montant. Restent ici les autres.
+      </p>
       <Segments
         label="Qualité de la proposition"
         valeur={etat}

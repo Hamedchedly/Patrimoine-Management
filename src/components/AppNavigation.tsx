@@ -86,6 +86,7 @@ const MENU: Array<Lien | Groupe> = [
   { to: ROUTES.operations, label: LABELS.operations, icone: ClipboardList },
   { to: ROUTES.analyse, label: LABELS.analyse, icone: BarChart3 },
   { to: ROUTES.alertes, label: LABELS.alertes, icone: TriangleAlert },
+  { to: ROUTES.courriers, label: LABELS.courriers, icone: Mail },
   { to: ROUTES.dashboard, label: LABELS.dashboard, icone: Wallet },
   { to: ROUTES.fournisseurs, label: LABELS.fournisseurs, icone: Truck },
   DONNEES,

@@ -66,6 +66,7 @@ const DONNEES: Groupe = {
   liens: [
     { to: ROUTES.donnees, label: LABELS.donnees },
     { to: ROUTES.importSuivi, label: LABELS.importSuivi },
+    { to: ROUTES.factures, label: LABELS.factures },
     { to: ROUTES.importPatrimoine, label: LABELS.importPatrimoine },
     { to: ROUTES.importCmd, label: LABELS.importCmd },
   ],

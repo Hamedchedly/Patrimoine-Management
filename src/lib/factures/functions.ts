@@ -1,0 +1,73 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+
+import { toutLire } from "@/lib/lecture";
+import { comparerFactures, type Facture } from "./index";
+
+const texte = z.string().nullable();
+const factureSchema = z.object({
+  numero_facture: z.string().min(1),
+  numero_commande: texte,
+  reference: texte,
+  fournisseur: texte,
+  numero_fournisseur: texte,
+  montant: z.number().nullable(),
+  stade: texte,
+  date_facture: texte,
+  date_creation: texte,
+  date_echeance: texte,
+  date_visa: texte,
+  date_analytique: texte,
+  exercice_comptable: z.number().int().nullable(),
+});
+
+export const importerFactures = createServerFn({ method: "POST" })
+  .validator((d: unknown) =>
+    z.object({ fichier: z.string().min(1), factures: z.array(factureSchema).max(5000) }).parse(d),
+  )
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase-ext/client.server");
+    const db = supabaseAdmin as any;
+    const connues = await toutLire(() => db.from("travaux_factures").select("*"));
+    if (connues.error) throw new Error(`Lecture des factures : ${connues.error.message}`);
+    const bilan = comparerFactures(data.factures, (connues.data ?? []) as Facture[]);
+    const importe_le = new Date().toISOString();
+    for (let i = 0; i < data.factures.length; i += 500) {
+      const { error } = await db.from("travaux_factures").upsert(
+        data.factures.slice(i, i + 500).map((f) => ({ ...f, fichier: data.fichier, importe_le })),
+        { onConflict: "numero_facture" },
+      );
+      if (error) throw new Error(`Enregistrement des factures : ${error.message}`);
+    }
+    return bilan;
+  });
+
+export type FactureSuivie = Facture & {
+  id: string;
+  /** Commande connue du suivi annuel : tranche et objet. */
+  commande: { tranche_code: string | null; descriptif: string | null } | null;
+};
+
+export const getFactures = createServerFn({ method: "GET" }).handler(async () => {
+  const { supabaseAdmin } = await import("@/integrations/supabase-ext/client.server");
+  const db = supabaseAdmin as any;
+  const [factures, commandes] = await Promise.all([
+    toutLire(() => db.from("travaux_factures").select("*")),
+    toutLire(() =>
+      db.from("travaux_commandes").select("id, numero_commande, tranche_code, descriptif"),
+    ),
+  ]);
+  if (factures.error) throw new Error(`Lecture des factures : ${factures.error.message}`);
+  if (commandes.error) throw new Error(`Lecture des commandes : ${commandes.error.message}`);
+  const parNumero = new Map(
+    (commandes.data ?? []).map((c: any) => [
+      String(c.numero_commande),
+      { tranche_code: c.tranche_code, descriptif: c.descriptif },
+    ]),
+  );
+  return (factures.data ?? []).map((f: any) => ({
+    ...f,
+    montant: f.montant == null ? null : Number(f.montant),
+    commande: parNumero.get(String(f.numero_commande)) ?? null,
+  })) as FactureSuivie[];
+});

@@ -13,6 +13,7 @@ export const ROUTES = {
   importPatrimoine: "/import",
   importCmd: "/import-psp",
   importSuivi: "/import-travaux",
+  factures: "/factures",
 } as const;
 
 export const LABELS = {
@@ -27,4 +28,5 @@ export const LABELS = {
   importPatrimoine: "Importer le patrimoine",
   importCmd: "Importer l'historique des commandes",
   importSuivi: "Importer le suivi annuel",
+  factures: "Facturation",
 } as const;

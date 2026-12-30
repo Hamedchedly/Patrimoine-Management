@@ -42,5 +42,5 @@ export const exporterFacturation = async (
     }));
     XLSX.utils.book_append_sheet(classeur, feuille, f.nom);
   }
-  XLSX.writeFile(classeur, `facturation-${periode.replace(/ à /, "-")}.xlsx`);
+  XLSX.writeFile(classeur, `travaux-${periode.replace(/ à /, "-")}.xlsx`);
 };

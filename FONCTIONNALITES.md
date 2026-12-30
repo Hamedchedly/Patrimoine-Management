@@ -59,7 +59,7 @@
 | `/suivi`, `/pilotage` | Anciennes adresses, redirigées vers `/operations` | `src/routes/suivi.tsx`, `src/routes/pilotage.tsx` |
 | `/acces` | Saisie du code d'accès (si `SITE_ACCESS_CODE` est défini) | `src/lib/acces.ts` |
 | `/preparation-psp` | Préparation PSP | `src/routes/preparation-psp.tsx` |
-| `/arbitrages` | Arbitrages | `src/routes/arbitrages.tsx` → `components/arbitrages/ArbitragesPage.tsx` |
+| `/arbitrages`, `/analyse` | — | Redirections vers Préparation PSP et Budget |
 | `/import` | Admin › Import Patrimoine (ISIS) | `src/routes/import.tsx` |
 | `/import-travaux` | Admin › Import Suivi budgétaire annuel | `src/routes/import-travaux.tsx` |
 | `/import-psp` | Admin › Import Historique CMD | `src/routes/import-psp.tsx` |
@@ -83,7 +83,7 @@
 
 | ID | Fonctionnalité | Règles / comportement | À vérifier |
 | --- | --- | --- | --- |
-| NAV-01 | Menu latéral permanent (tiroir sur mobile) et barre du haut | Accueil · Adresses · Programmation (Préparation PSP, Arbitrages) · Opérations (compteur à rapprocher) · Budget · Fournisseurs · Imports et données ; en bas : Paramètres, Modèles de mail, signalements. Barre du haut : fil d'Ariane, date des données, notifications (relances, devis reçus, urgences avant travaux, commandes à passer, retards), « Créer » (demande de travaux, demande de devis, programmation PSP, import du suivi), recherche (Ctrl+K) | [ ] Lien actif surligné · [ ] Le tiroir se ferme au clic |
+| NAV-01 | Menu latéral permanent (tiroir sur mobile) et barre du haut | Accueil · Adresses · Programmation (Préparation PSP) · Opérations (compteur à rapprocher) · Budget · Fournisseurs · Imports et données ; en bas : Paramètres, Modèles de mail, signalements. Barre du haut : fil d'Ariane, date des données, notifications (relances, devis reçus, urgences avant travaux, commandes à passer, retards), « Créer » (demande de travaux, demande de devis, programmation PSP, import du suivi), recherche (Ctrl+K) | [ ] Lien actif surligné · [ ] Le tiroir se ferme au clic |
 | NAV-02 | Groupes du menu | « Programmation » et « Imports et données » se déplient ; le groupe de la page ouverte reste déplié | [ ] Chaque entrée ouvre la bonne page |
 | NAV-03 | Menu « Admin » — section Import | Import Patrimoine (ISIS), Import Suivi budgétaire annuel, Import Historique CMD | [ ] Liens fonctionnels |
 | NAV-04 | Admin › Paramètres | Ouvre `ParametresDialog` : référentiel Chargés clientèle et Corps d'état | [ ] Dialogue s'ouvre / se ferme · [ ] Modifications persistées |
@@ -199,7 +199,7 @@ Paramètres d'URL : `commande` (fiche ouverte), `de`, `a` (bornes d'années). Re
 | DSH-03 | Chiffres clés | Budget, engagé, reste à engager, facturé (= payé du suivi), reste à facturer (engagé non payé, commande par commande) | [ ] Formules (§12.3) · [ ] Enveloppe = somme des budgets par **ligne budgétaire distincte** |
 | DSH-04 | Avancement budgétaire par catégorie | Barres GT/GE/CP : programmé + hors programmation + reste, dépassement signalé | [ ] Dépassement > 100 % affiché |
 | DSH-05 | Répartition (`lib/travaux/repartition.ts`) | Tuiles corps d'état, lignes budgétaires, tranches, villes, adresses, logements, entreprises, chargés ; un clic ouvre le détail en fenêtre (recherche, tri, puis lignes du groupe et fiche commande). Carte des villes dans sa propre fenêtre | [ ] Totaux = chiffres clés |
-| DSH-06 | Export de facturation | Excel : reste à facturer, facturé, toutes les lignes, puis totaux par entreprise, corps d'état, nature et tranche. Suit les filtres de la page | [ ] Totaux = chiffres clés |
+| DSH-06 | Export Excel unique | Reste à facturer, facturé, toutes les lignes (sous-secteur, suivi, début, fin), puis totaux par entreprise, corps d'état, nature et tranche. Suit les filtres de la page | [ ] Totaux = chiffres clés |
 | DSH-07 | Liste des lignes | En bas de page, 10 par page, triable ; la carte « Montant engagé par ville » est affichée à côté de la nature du budget | [ ] Lignes « Sans commande » · [ ] Un filtre ramène à la page 1 |
 | DSH-08 | États métier | Terminés · Attente validation · Annulée · En cours · Pas réalisé · Sans état (règle §12.2) | [ ] « Pas réalisé » jamais sur l'exercice courant |
 | DSH-09 | Anomalies de données | Alertes par commande (`getAlertesCommande`) : montants négatifs, payé > engagé, etc. | [ ] Liste exhaustive des contrôles |
@@ -257,7 +257,7 @@ une entrée par opération chiffrée. Champs facultatifs : voir `devisRecuEntree
 
 ## 8. Préparation PSP (`/preparation-psp`)
 
-Programmation pluriannuelle **2027 → 2031** (`ANNEES_PSP_OFFICIEL` : export, arbitrages, totaux). La saisie va jusqu'à **2032** (`PSP_ANNEES`), hors totaux et hors export.
+Programmation pluriannuelle **2027 → 2031** (`ANNEES_PSP_OFFICIEL` : export, totaux). La saisie va jusqu'à **2032** (`PSP_ANNEES`), hors totaux et hors export.
 Une année peut être figée seule (`annees_figees`, triggers en base) : ses montants, tranches et enveloppes ne bougent plus, les devis et commandes continuent. Une copie est gardée à ce moment-là pour afficher les tranches gardées les années suivantes (`lib/psp/annees.figees.ts`). Statuts : brouillon / **figée** (gel défendu par triggers en base).
 
 | ID | Fonctionnalité | Règles | À vérifier |
@@ -281,18 +281,9 @@ Une année peut être figée seule (`annees_figees`, triggers en base) : ses mon
 | PSP-19 | Aperçu suivi (`PspSuiviApercu`) | Relance nécessaire, programmé, commandé, engagé, payé, reste | [ ] — |
 | PSP-20 | Opérations hors PSP | Création d'opérations sans programmation de rattachement (`origine` = hors_psp), lignes « suivi » matérialisées depuis l'import annuel | [ ] Anti-doublon TR + corps d'état + nature |
 
-### 8.1 Arbitrages (`/arbitrages`)
+### 8.1 Arbitrages
 
-| ID | Fonctionnalité | Règles | À vérifier |
-| --- | --- | --- | --- |
-| ARB-01 | Reprise des arbitrages (.json) | Ajoute seulement ce qui manque ; une ligne déjà présente n'est jamais écrasée. Le fichier de données n'est pas dans le dépôt (public) | [ ] Relancer l'import ne perd aucune décision |
-| ARB-02 | Synthèse | Budget, programmation fournie, retenu et écart par catégorie et par année ; signale les enveloppes PSP différentes | [ ] Sécurité « à programmer » comptée dans le retenu |
-| ARB-03 | Décision par opération | Valider, ajuster, garder la fournie, retirer, hors périmètre, à clarifier ; montants retenus toujours calculés ; chaque décision est ajoutée au journal | [ ] Accès non restreint (cf. §14) |
-| ARB-04 | Écarts avec la PSP | Comparaison avec le brouillon (`psp_lignes`), puis « Reporter dans la PSP » après aperçu : montants, intitulés, opérations absentes, budgets annuels ; une opération écartée est remise à zéro, jamais supprimée ; aucune correspondance ambiguë retenue | [ ] Rapprochements « à vérifier » |
-
-La synthèse des arbitrages s'ouvre sur quatre chiffres : budget sur 5 ans, retenu, écart, opérations décidées.
-
----
+Page retirée le 2026-12-30 (doublon de la Préparation PSP) ; `/arbitrages` y renvoie.
 
 ## 9. Vue Kanban (`/operations?vue=kanban`)
 

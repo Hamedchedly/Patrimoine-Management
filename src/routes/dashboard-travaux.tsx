@@ -77,6 +77,10 @@ import {
 import { AXES, type LigneBudget } from "@/lib/travaux/repartition";
 import { lignesSansCommandeDe } from "@/lib/travaux/lignesBudget";
 import { exporterFacturation } from "@/lib/travaux/repartition.export";
+import AdressesAnnees from "@/components/budget/AdressesAnnees";
+import { useLignesOperations } from "@/components/operations/useLignesOperations";
+import { completerSuivi } from "@/lib/travaux/suivi.export";
+import { datesDe, PASTILLES } from "@/lib/pilotage/pastille";
 import {
   DetailRepartition,
   TuileRepartition,
@@ -847,6 +851,31 @@ function DashboardTravauxPage() {
     [filtered, suiviAnnee, tranchesDetails, villesGeo, adresseRuesParTranche],
   );
 
+  // Sous-secteur, chargé, pastille et dates : mêmes valeurs que la page Opérations, pour la
+  // dernière année de la période.
+  const operations = useLignesOperations(yearRange[1]);
+  const exportPret = !!(operations.ops.data && operations.registre.data) || !!operations.ops.error;
+  const lignesExport = () =>
+    completerSuivi(
+      lignesBudget,
+      yearRange[1],
+      operations.toutes.map((l) => {
+        const dates = datesDe(l, operations.planningParOp.get(l.key));
+        const couleur = operations.pastilles.get(l.key)?.couleur;
+        return {
+          numero: l.numero,
+          tranche: l.tranche,
+          ligne_budget: l.ligne_budget,
+          travaux: l.nature,
+          charge: l.cc,
+          suivi: PASTILLES.find((p) => p.code === couleur)?.label ?? null,
+          debut: dates?.debut ?? null,
+          fin: dates?.fin ?? null,
+        };
+      }),
+      new Map(tranchesDetails.map((t) => [t.code, t.sous_secteur ?? null])),
+    );
+
   // Villes géocodées avec le montant investi agrégé (pour la cartographie couleur).
   const { dataVilles, nonLocalisees: villesNonLocalisees } = useMemo(
     () => buildDataVilles(filtered, tranchesDetails, villesGeo ?? []),
@@ -952,11 +981,15 @@ function DashboardTravauxPage() {
   const periode =
     yearRange[0] === yearRange[1] ? `${yearRange[0]}` : `${yearRange[0]} à ${yearRange[1]}`;
 
+  const nbLogements = [...new Set(lignesBudget.map((l) => l.axes.tranche))].reduce(
+    (s, code) => s + (tranchesDetails.find((t) => t.code === code)?.nb_logements ?? 0),
+    0,
+  );
   const programmees = suiviAnnee.filter((l) => l.cle_budget);
   const saisies = programmees.reduce((s, l) => s + (l.engage ?? 0), 0);
   const exporter = async () => {
     try {
-      await exporterFacturation(lignesBudget, periode);
+      await exporterFacturation(lignesExport(), periode);
       toast.success("Export Excel créé.");
     } catch (e) {
       toast.error(`Export impossible. ${messageErreur(e).texte}`);
@@ -1139,11 +1172,11 @@ function DashboardTravauxPage() {
               variant="outline"
               size="sm"
               className="ml-auto h-9"
-              disabled={lignesBudget.length === 0}
-              title="Facturé, reste à facturer, et totaux par entreprise, corps d'état, nature et tranche"
+              disabled={lignesBudget.length === 0 || !exportPret}
+              title="Toutes les lignes avec suivi et dates, facturé, reste à facturer et totaux"
               onClick={() => void exporter()}
             >
-              <Download className="size-4" /> Exporter la facturation
+              <Download className="size-4" /> Exporter en Excel
             </Button>
           </div>
         }
@@ -1219,9 +1252,14 @@ function DashboardTravauxPage() {
               <CarteChiffre
                 label="Engagé"
                 valeur={money0(statsAnm.engage)}
-                note={
-                  statsAnm.budgetTotal > 0 ? `${statsAnm.pctTotal} % du budget` : "Budget à définir"
-                }
+                note={[
+                  statsAnm.budgetTotal > 0
+                    ? `${statsAnm.pctTotal} % du budget`
+                    : "Budget à définir",
+                  nbLogements ? `${money0(statsAnm.engage / nbLogements)} par logement` : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
               />
               <CarteChiffre
                 label={reste < 0 && statsAnm.budgetTotal > 0 ? "Dépassement" : "Reste à engager"}
@@ -1293,6 +1331,11 @@ function DashboardTravauxPage() {
                 ))}
               </div>
             </section>
+
+            <AdressesAnnees
+              lignes={lignesBudget}
+              surOuvrir={(groupe) => setDetail({ axe: "adresse", groupe })}
+            />
 
             <section
               aria-label="Commandes et lignes programmées"

@@ -3,7 +3,6 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
-  BarChart3,
   Bug,
   Building2,
   CalendarRange,
@@ -59,10 +58,7 @@ type Groupe = { label: string; icone: LucideIcon; liens: Lien[] };
 const PROGRAMMATION: Groupe = {
   label: "Programmation",
   icone: CalendarRange,
-  liens: [
-    { to: ROUTES.preparation, label: LABELS.preparation },
-    { to: ROUTES.arbitrages, label: LABELS.arbitrages },
-  ],
+  liens: [{ to: ROUTES.preparation, label: LABELS.preparation }],
 };
 const DONNEES: Groupe = {
   label: "Imports et données",
@@ -86,11 +82,7 @@ const SECTIONS: Array<{ titre: string; entrees: Array<Lien | Groupe> }> = [
   },
   {
     titre: "Budget",
-    entrees: [
-      { to: ROUTES.dashboard, label: LABELS.dashboard, icone: Wallet },
-      { to: ROUTES.analyse, label: LABELS.analyse, icone: BarChart3 },
-      PROGRAMMATION,
-    ],
+    entrees: [{ to: ROUTES.dashboard, label: LABELS.dashboard, icone: Wallet }, PROGRAMMATION],
   },
   {
     titre: "Référentiel",

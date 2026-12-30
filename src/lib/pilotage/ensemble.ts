@@ -1,36 +1,13 @@
-/** Chiffres de la vue d'ensemble (module pur) : programmation pluriannuelle, prévu et réel. */
+/** Chiffres de la vue d'ensemble (module pur) : prévu et réel par corps d'état. */
 import type { LigneRegistreAnnuel } from "../psp/suivi.view.ts";
-import type { SuiviOperationVue } from "../psp/suivi.foundation.ts";
 import { cleBudget, totaliser } from "../travaux/suivi.stats.ts";
 
 export const CATEGORIES = ["GE", "GT", "CP"] as const;
 export type Categorie = (typeof CATEGORIES)[number];
 
-export type AnneeProgrammee = { annee: number; total: number } & Record<Categorie, number>;
-
-/** Montants programmés (PSP) par année et par catégorie, sur cinq ans à partir de `debut`. */
-export function programmationSurCinqAns(
-  operations: SuiviOperationVue[],
-  debut: number,
-): AnneeProgrammee[] {
-  const annees = Array.from({ length: 5 }, (_, i) => ({
-    annee: debut + i,
-    total: 0,
-    GE: 0,
-    GT: 0,
-    CP: 0,
-  }));
-  for (const op of operations) {
-    if (op.identite.origine !== "psp") continue;
-    for (const { annee, montant } of op.programmation.annees) {
-      const a = annees[annee - debut];
-      if (!a || !(montant > 0)) continue;
-      a[op.identite.categorie] += montant;
-      a.total += montant;
-    }
-  }
-  return annees;
-}
+/** « (i) Peinture » (commandes) et « Peinture » (programmation) sont le même corps d'état. */
+export const nomCorpsEtat = (corps: string | null | undefined): string =>
+  corps?.replace(/^\s*\([a-z]\)\s*/i, "").trim() || "Sans corps d'état";
 
 export type PrevuReel = { libelle: string; prevu: number; engage: number };
 
@@ -39,7 +16,7 @@ export function prevuReelParCorpsEtat(registre: LigneRegistreAnnuel[], max = 8):
   const groupes = new Map<string, LigneRegistreAnnuel[]>();
   // Comme sur Budget : une commande hors programme n'est pas un dépassement du prévu.
   for (const l of registre.filter((r) => !!cleBudget(r))) {
-    const cle = l.corps_etat?.trim() || "Sans corps d'état";
+    const cle = nomCorpsEtat(l.corps_etat);
     const liste = groupes.get(cle);
     if (liste) liste.push(l);
     else groupes.set(cle, [l]);

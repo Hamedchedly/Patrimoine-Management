@@ -205,7 +205,7 @@ function ImportPspPage() {
         title="Importer l'historique des commandes"
         subtitle="Déposez l'export complet des commandes passées. Rien n'est enregistré avant votre validation."
       />
-      <main className="mx-auto w-full max-w-5xl space-y-6 px-4 py-6 sm:px-6">
+      <main className="w-full space-y-6 px-4 py-6 sm:px-6">
         {!parsed ? (
           <ZoneImport
             aide="Export Excel des commandes de travaux (.xlsx ou .xls)"

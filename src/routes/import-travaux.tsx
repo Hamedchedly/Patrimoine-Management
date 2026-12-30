@@ -196,7 +196,7 @@ function ImportTravauxPage() {
         title="Importer le suivi budgétaire"
         subtitle="Déposez l'export Excel de l'année. Les commandes sont retrouvées par leur numéro, chaque changement est gardé en historique et les commandes absentes sont archivées."
       />
-      <main className="mx-auto w-full max-w-3xl space-y-6 px-4 py-6 sm:px-6">
+      <main className="w-full space-y-6 px-4 py-6 sm:px-6">
         <ZoneImport
           aide="Export Excel des commandes de travaux (.xlsx ou .xls)"
           etapes={["Choisir l'année et le fichier", "Vérifier les changements", "Valider l'import"]}

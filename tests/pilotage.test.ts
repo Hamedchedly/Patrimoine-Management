@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { prevuReelParCorpsEtat, programmationSurCinqAns } from "../src/lib/pilotage/ensemble.ts";
+import { correspond, lignesAnalyse, parAnnee } from "../src/lib/pilotage/analyse.ts";
+import { prevuReelParCorpsEtat } from "../src/lib/pilotage/ensemble.ts";
 import { placerSurAnnee } from "../src/lib/pilotage/planning.ts";
 import { relancesParEntreprise } from "../src/lib/pilotage/relances.ts";
 import { aFaire } from "../src/lib/pilotage/semaine.ts";
@@ -78,25 +79,56 @@ test("une période est placée sur la frise de l'année, ou écartée", () => {
   assert.ok(p && p.large > 8 && p.large < 9);
 });
 
-test("la programmation sur 5 ans additionne les lignes PSP par année et catégorie", () => {
-  const op = (origine: string, categorie: string, annees: Array<[number, number]>) =>
-    ({
-      identite: { origine, categorie },
-      programmation: { annees: annees.map(([annee, montant]) => ({ annee, montant })) },
-    }) as never;
-  const r = programmationSurCinqAns(
-    [
-      op("psp", "GE", [
-        [2027, 100],
-        [2032, 9],
-      ]),
-      op("psp", "CP", [[2027, 50]]),
-      op("hors_psp", "GT", [[2027, 999]]),
+test("le budget par année compte une ligne partagée une fois, année par année", () => {
+  const l = (annee: number, categorie: string, lb: string, budget: number, engage = 0) =>
+    ({ annee, categorie, ligne_budget: lb, cle_budget: null, budget, engage, paye: 0 }) as never;
+  const lignes = [
+    l(2025, "GE", "10", 100, 40),
+    l(2025, "GE", "10", 100, 30),
+    l(2026, "GE", "10", 80),
+    l(2026, "CP", "11", 20),
+  ];
+  assert.deepEqual(parAnnee(lignes, "budget"), [
+    { annee: 2025, total: 100, GE: 100, GT: 0, CP: 0 },
+    { annee: 2026, total: 100, GE: 80, GT: 0, CP: 20 },
+  ]);
+  assert.equal(parAnnee(lignes, "engage")[0]?.total, 70);
+});
+
+test("la recherche ignore accents et casse et exige tous les mots", () => {
+  assert.ok(correspond("ETANCHEITE reims", ["Étanchéité toiture", "Reims"]));
+  assert.ok(!correspond("toiture epernay", ["Étanchéité toiture", "Reims"]));
+});
+
+test("une année au suivi importé prend les commandes, les autres la programmation", () => {
+  const data = {
+    commandes: [
+      {
+        id: "c1",
+        actif: true,
+        annee_exercice: 2026,
+        nature_analytique: "GE",
+        ligne_budget: "1",
+        budget: 50,
+        engage: 45,
+        paye: 0,
+      },
     ],
-    2027,
+    tranchesDetails: [],
+    adresseRuesParTranche: {},
+    lignesSuivi: [],
+    lignesProgrammation: [
+      { id: "p1", categorie: "GE", programme: { "2026": 999, "2027": 70 }, origine: "preparation" },
+    ],
+    commandesSaisies: [],
+  } as never;
+  assert.deepEqual(
+    parAnnee(lignesAnalyse(data), "budget").map((a) => [a.annee, a.total]),
+    [
+      [2026, 50],
+      [2027, 70],
+    ],
   );
-  assert.equal(r.length, 5);
-  assert.deepEqual(r[0], { annee: 2027, total: 150, GE: 100, GT: 0, CP: 50 });
 });
 
 test("au-delà de la limite, les petits corps d'état sont regroupés", () => {

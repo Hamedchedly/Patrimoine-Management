@@ -4,8 +4,8 @@ import { cn } from "@/lib/utils";
 
 /** Largeur commune du contenu (« large » pour les tableaux denses). */
 export const LARGEUR_PAGE = {
-  normale: "mx-auto w-full max-w-7xl px-4 sm:px-6",
-  large: "mx-auto w-full max-w-[1900px] px-4 sm:px-6",
+  normale: "w-full px-4 sm:px-6",
+  large: "w-full px-4 sm:px-6",
 } as const;
 
 /**

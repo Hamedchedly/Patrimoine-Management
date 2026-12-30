@@ -1,0 +1,123 @@
+/** Lecture de l'export « Factures ER » et règles de suivi de la facturation. */
+import { chargerXlsx } from "../xlsx.ts";
+
+export type Facture = {
+  numero_facture: string;
+  numero_commande: string | null;
+  reference: string | null;
+  fournisseur: string | null;
+  numero_fournisseur: string | null;
+  montant: number | null;
+  stade: string | null;
+  date_facture: string | null;
+  date_creation: string | null;
+  date_echeance: string | null;
+  date_visa: string | null;
+  date_analytique: string | null;
+  exercice_comptable: number | null;
+};
+
+const texte = (v: unknown) => {
+  const s = String(v ?? "")
+    .replace(/\s+/g, " ")
+    .trim();
+  return s === "" || s === "..." ? null : s;
+};
+const nombre = (v: unknown) => {
+  const s = texte(v)?.replace(/\s/g, "").replace(",", ".");
+  const n = s ? Number(s) : NaN;
+  return Number.isFinite(n) ? n : null;
+};
+/** Date Excel (nombre de jours) ou texte jj/mm/aaaa, sans décalage de fuseau. */
+export const dateExcel = (v: unknown): string | null => {
+  if (typeof v === "number" && v > 0) {
+    return new Date(Math.round((Math.floor(v) - 25569) * 86400000)).toISOString().slice(0, 10);
+  }
+  const m = String(v ?? "")
+    .trim()
+    .match(/^(\d{2})[./-](\d{2})[./-](\d{4})/);
+  return m ? `${m[3]}-${m[2]}-${m[1]}` : null;
+};
+
+/** Lignes du tableau (première ligne = en-têtes « NOM.co_v_fact_ged ») vers des factures. */
+export const lignesVersFactures = (lignes: unknown[][]): Facture[] => {
+  const entetes = (lignes[0] ?? []).map((h) =>
+    String(h ?? "")
+      .split(".")[0]!
+      .trim()
+      .toUpperCase(),
+  );
+  const col = (nom: string) => entetes.indexOf(nom);
+  const manquantes = ["FTUN_NUM", "TRAN_NUM", "CEFC_LIB_COURT", "FTUN_MTAPAYER"].filter(
+    (n) => col(n) < 0,
+  );
+  if (manquantes.length)
+    throw new Error(
+      `Ce fichier n'est pas un export des factures (colonnes absentes : ${manquantes.join(", ")}).`,
+    );
+  const factures = new Map<string, Facture>();
+  for (const l of lignes.slice(1)) {
+    const v = (nom: string) => (col(nom) < 0 ? undefined : l[col(nom)]);
+    const numero = texte(v("FTUN_NUM"));
+    if (!numero) continue;
+    factures.set(numero, {
+      numero_facture: numero,
+      numero_commande: texte(v("TRAN_NUM")),
+      reference: texte(v("FTUC_CODFOU")),
+      fournisseur: texte(v("ENTC_EMPLOYEUR")),
+      numero_fournisseur: texte(v("ENTN_NUM")),
+      montant: nombre(v("FTUN_MTAPAYER")),
+      stade: texte(v("CEFC_LIB_COURT")),
+      date_facture: dateExcel(v("FTUD_PIE")),
+      date_creation: dateExcel(v("FTUD_CREAT")),
+      date_echeance: dateExcel(v("FTUD_ECHE")),
+      date_visa: dateExcel(v("FTUD_VISA")),
+      date_analytique: dateExcel(v("FTUD_ANA")),
+      exercice_comptable: nombre(v("FTUD_CPT")),
+    });
+  }
+  return [...factures.values()];
+};
+
+export const parseFacturesWorkbook = async (data: ArrayBuffer): Promise<Facture[]> => {
+  const XLSX = await chargerXlsx();
+  const classeur = XLSX.read(data);
+  const feuille = classeur.Sheets[classeur.SheetNames[0]!]!;
+  return lignesVersFactures(
+    XLSX.utils.sheet_to_json<unknown[]>(feuille, { header: 1, raw: true, defval: null }),
+  );
+};
+
+export type EtatFacture = "payee" | "annulee" | "a_viser" | "en_validation";
+
+export const etatFacture = (f: Pick<Facture, "stade" | "date_visa">): EtatFacture => {
+  const s = (f.stade ?? "").toLowerCase();
+  if (s.startsWith("pay")) return "payee";
+  if (s.startsWith("annul")) return "annulee";
+  return f.date_visa ? "en_validation" : "a_viser";
+};
+
+export const LIBELLE_ETAT: Record<EtatFacture, string> = {
+  payee: "Payée",
+  annulee: "Annulée",
+  a_viser: "À viser",
+  en_validation: "Visée, en attente",
+};
+
+const SUIVIS: (keyof Facture)[] = ["stade", "montant", "date_visa", "numero_commande"];
+
+/** Ce que l'import apporte par rapport à ce qui est déjà enregistré. */
+export const comparerFactures = (
+  importees: Facture[],
+  connues: Array<Partial<Facture> & { numero_facture: string }>,
+) => {
+  const parNumero = new Map(connues.map((f) => [f.numero_facture, f]));
+  let nouvelles = 0;
+  let modifiees = 0;
+  for (const f of importees) {
+    const avant = parNumero.get(f.numero_facture);
+    if (!avant) nouvelles += 1;
+    else if (SUIVIS.some((c) => String(avant[c] ?? "") !== String(f[c] ?? ""))) modifiees += 1;
+  }
+  return { nouvelles, modifiees, inchangees: importees.length - nouvelles - modifiees };
+};

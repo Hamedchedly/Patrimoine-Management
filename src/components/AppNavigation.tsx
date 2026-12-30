@@ -47,7 +47,7 @@ const CREATIONS = [
   { label: "Nouvelle demande de travaux", to: ROUTES.operations, search: { creer: true } },
   { label: "Demander des devis", to: ROUTES.operations, search: { vue: "preparer" } },
   { label: "Préparer la programmation PSP", to: ROUTES.preparation, search: {} },
-  { label: "Importer le suivi annuel", to: ROUTES.importSuivi, search: {} },
+  { label: "Déposer un export Excel", to: ROUTES.imports, search: {} },
 ];
 
 type Panneau = "parametres" | "mails" | "signalements" | null;
@@ -66,6 +66,7 @@ const DONNEES: Groupe = {
   label: "Imports et données",
   icone: Database,
   liens: [
+    { to: ROUTES.imports, label: LABELS.imports },
     { to: ROUTES.donnees, label: LABELS.donnees },
     { to: ROUTES.importSuivi, label: LABELS.importSuivi },
     { to: ROUTES.factures, label: LABELS.factures },

@@ -57,7 +57,12 @@ import { rueDe } from "../adresses.ts";
 import { exerciceCourant } from "@/lib/dates";
 import { exerciceLigneSuivi } from "@/lib/travaux/suivi.stats";
 import { cleLigneBudget } from "@/lib/travaux/rattachement";
-import { TYPES_DEMANDE, demandeHorsProgramme, type ReferenceFigee } from "./annees.figees.ts";
+import {
+  TYPES_DEMANDE,
+  ajoutHorsProgramme,
+  demandeHorsProgramme,
+  type ReferenceFigee,
+} from "./annees.figees.ts";
 import type { ChargesClienteleReferentiel } from "./prep.data.ts";
 import { fusionnerProgramme } from "./prep.ts";
 import { construireRevueAnciennesProgrammations } from "./prep.suivi.ts";
@@ -1641,8 +1646,10 @@ export const createPspOperationComplete = createServerFn({ method: "POST" })
       commentaire: d.commentaire ?? null,
       document_reference: d.documentReference ?? null,
     }));
+    const horsProg =
+      (data.origine ?? "preparation") === "preparation" && ajoutHorsProgramme(data.programme);
     const { data: ligne, error } = await db.rpc("create_psp_operation", {
-      p_programmation_id: data.programmationId,
+      p_programmation_id: horsProg ? null : data.programmationId,
       p_tranche_code: data.trancheCode,
       p_categorie: data.categorie,
       p_corps_etat_code: data.corpsEtatCode ?? null,
@@ -1653,7 +1660,7 @@ export const createPspOperationComplete = createServerFn({ method: "POST" })
       p_remarques: data.remarques ?? null,
       p_statut: data.statut ?? null,
       p_priorite: data.priorite ?? null,
-      p_origine: data.origine ?? "preparation",
+      p_origine: horsProg ? "hors_psp" : (data.origine ?? "preparation"),
       p_perimetres: perimetres,
       p_devis: devis.length > 0 ? devis : null,
     });

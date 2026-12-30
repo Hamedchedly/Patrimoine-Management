@@ -4,7 +4,7 @@
  */
 import type { CommandeTravauxEnrichie, TravauxDashboardData } from "./dashboard.functions.ts";
 import { lignesProgrammees } from "./repartition.ts";
-import { exerciceLigneSuivi } from "./suivi.stats.ts";
+import { estNonRealisee, exerciceLigneSuivi } from "./suivi.stats.ts";
 
 export function lignesSansCommandeDe(data: TravauxDashboardData | undefined): {
   suivi: CommandeTravauxEnrichie[];
@@ -45,7 +45,7 @@ export function lignesSansCommandeDe(data: TravauxDashboardData | undefined): {
         ecart: null,
         paye: Number(l["montant_paye"]) || 0,
         solde: null,
-        etat_travaux: null,
+        etat_travaux: estNonRealisee(l["remarques"] as string | null) ? "Non réalisée" : null,
         date_demarrage: null,
         date_fin_travaux: null,
         observations: null,

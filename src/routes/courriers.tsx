@@ -66,10 +66,10 @@ function CourriersPage() {
   }, [toutes, lignesRegistre, planningParOp]);
   const groupes = useMemo(() => {
     const m = new Map<string, LigneCourrier[]>();
-    // Les travaux déjà réalisés ne sont plus à annoncer.
+    // Ni les travaux réalisés, ni les non réalisés ne sont à annoncer.
     for (const l of lignes) {
       const c = pastilles.get(l.ligne.key)?.couleur;
-      if (c === "bleu" || c === "gris") continue;
+      if (c === "bleu" || c === "gris" || c === "violet" || c === "vide") continue;
       m.set(l.sousSecteur, [...(m.get(l.sousSecteur) ?? []), l]);
     }
     return [...m].sort((a, b) => a[0].localeCompare(b[0], "fr", { numeric: true }));

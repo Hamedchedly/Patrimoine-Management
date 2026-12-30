@@ -81,12 +81,19 @@ export const TYPES_DEMANDE = {
 } as const;
 export type TypeDemande = keyof typeof TYPES_DEMANDE;
 
+/** Dernière année dont les lignes budget sont arrêtées : tout ajout y est « hors Prog ». */
+export const DERNIERE_ANNEE_ARRETEE = 2027;
+
 /**
- * Une nouvelle demande va hors programme quand son année est déjà en cours, passée ou figée ;
- * sinon elle rejoint la programmation à ajuster.
+ * Une nouvelle demande va hors programme quand son année est en cours, passée, arrêtée ou
+ * figée ; sinon elle rejoint la programmation à ajuster.
  */
 export const demandeHorsProgramme = (
   annee: number,
   anneeEnCours: number,
   figees: readonly number[],
-): boolean => annee <= anneeEnCours || figees.includes(annee);
+): boolean => annee <= Math.max(anneeEnCours, DERNIERE_ANNEE_ARRETEE) || figees.includes(annee);
+
+/** Un ajout dans la Préparation PSP qui porte un montant sur une année arrêtée. */
+export const ajoutHorsProgramme = (programme: Record<string, number>): boolean =>
+  Object.entries(programme).some(([a, m]) => Number(a) <= DERNIERE_ANNEE_ARRETEE && m > 0);

@@ -14,12 +14,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Check, Loader2, Search, X } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
+import { toast } from "sonner";
 
 import PspAdressePanel from "@/components/preparation-psp/PspAdressePanel";
 import PspCorpsEtatSelect from "@/components/preparation-psp/PspCorpsEtatSelect";
 import PspSecteurBadge from "@/components/preparation-psp/PspSecteurBadge";
 import { useRecherchePatrimoine } from "@/components/preparation-psp/useRecherchePatrimoine";
 import { useReferentielCorpsEtats } from "@/components/preparation-psp/useReferentielCorpsEtats";
+import { ajoutHorsProgramme } from "@/lib/psp/annees.figees";
 import { useAnneesFigees } from "@/components/preparation-psp/useAnneesFigees";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -166,6 +168,8 @@ export default function PspQuickAddRow({
       setStatut("a_definir");
       setNotes("");
       rec.resetTout();
+      if (ajoutHorsProgramme(construireProgrammeDepuisMontants(montants)))
+        toast.info("Ajoutée hors Prog : elle se suit dans Opérations.");
       onSaved();
     } catch (e) {
       console.error("Échec de la saisie directe :", e);

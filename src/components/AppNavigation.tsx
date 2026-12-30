@@ -44,7 +44,6 @@ const BugReportsDashboard = lazy(() =>
   import("@/components/bugs/BugReportsDashboard").then((m) => ({ default: m.BugReportsDashboard })),
 );
 const Cloche = lazy(() => import("@/components/pilotage/Cloche"));
-const ModeleMailEditor = lazy(() => import("@/components/preparation-psp/ModeleMailEditor"));
 
 const CREATIONS = [
   { label: "Nouvelle demande de travaux", to: ROUTES.operations, search: { creer: true } },
@@ -53,7 +52,7 @@ const CREATIONS = [
   { label: "Déposer un export Excel", to: ROUTES.imports, search: {} },
 ];
 
-type Panneau = "parametres" | "mails" | "signalements" | null;
+type Panneau = "parametres" | "signalements" | null;
 type Lien = { to: string; label: string; search?: unknown; exact?: boolean; icone?: LucideIcon };
 type Groupe = { label: string; icone: LucideIcon; liens: Lien[] };
 
@@ -71,10 +70,7 @@ const DONNEES: Groupe = {
   liens: [
     { to: ROUTES.imports, label: LABELS.imports },
     { to: ROUTES.donnees, label: LABELS.donnees },
-    { to: ROUTES.importSuivi, label: LABELS.importSuivi },
     { to: ROUTES.factures, label: LABELS.factures },
-    { to: ROUTES.importPatrimoine, label: LABELS.importPatrimoine },
-    { to: ROUTES.importCmd, label: LABELS.importCmd },
   ],
 };
 // Rangés par ce qu'on vient faire : piloter, suivre le budget, préparer, consulter.
@@ -115,6 +111,15 @@ const CLE_MENU = "patrimoine:menu-reduit";
 
 /** Page courante : « Programmation / Arbitrages » pour le fil d'Ariane. */
 const filDAriane = (chemin: string): string[] => {
+  // Les écrans d'import s'ouvrent depuis « Déposer un fichier », pas depuis le menu.
+  const importe = (
+    [
+      [ROUTES.importSuivi, LABELS.importSuivi],
+      [ROUTES.importPatrimoine, LABELS.importPatrimoine],
+      [ROUTES.importCmd, LABELS.importCmd],
+    ] as const
+  ).find(([to]) => chemin === to);
+  if (importe) return [LABELS.imports, importe[1]];
   for (const e of MENU) {
     if ("liens" in e) {
       // Le chemin le plus long d'abord : « /import » est aussi le début de « /import-psp ».
@@ -236,7 +241,6 @@ export default function AppNavigation() {
 
   const outils = [
     { label: "Paramètres", icone: Settings, action: () => setPanneau("parametres") },
-    { label: "Modèles de mail", icone: Mail, action: () => setPanneau("mails") },
     { label: "Signaler un problème", icone: Bug, action: signalerBug },
     { label: "Signalements", icone: ListChecks, action: () => setPanneau("signalements") },
   ];
@@ -399,7 +403,6 @@ export default function AppNavigation() {
         {panneau === "parametres" ? (
           <ParametresDialog open onClose={() => setPanneau(null)} />
         ) : null}
-        {panneau === "mails" ? <ModeleMailEditor ouvert onFermer={() => setPanneau(null)} /> : null}
         {panneau === "signalements" ? (
           <BugReportsDashboard open onOpenChange={(o) => !o && setPanneau(null)} />
         ) : null}

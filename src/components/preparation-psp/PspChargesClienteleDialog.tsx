@@ -7,21 +7,14 @@
  *    seuls le NOM du CC (`charge_clientele`) et l'ID (`identifiant_personnel`,
  *    format « 1ʳᵉ lettre du prénom + nom ») sont modifiables ;
  *  · signale les sous-secteurs du patrimoine sans CC renseigné ;
+ *  · e-mail du chargé et de sa responsable (destinataires des courriers) : même fiche ;
  *  · `onChanged` permet d'invalider la référence (rafraîchissement du CC partout).
  */
 import { useEffect, useState } from "react";
-import { Users, X } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import {
   Table,
@@ -34,12 +27,24 @@ import {
 import { getPspChargesClientele } from "@/lib/psp/prep.data.functions";
 import type { ChargesClienteleReferentiel } from "@/lib/psp/prep.data";
 import { savePspChargeClientele } from "@/lib/psp/prep.supabase.functions";
+import { enregistrerDestinataires, getDestinataires } from "@/lib/pilotage/courriers.functions";
+
+const CHAMPS = [
+  ["chargeClientele", "Nom du chargé de clientèle", "text"],
+  ["email", "Son e-mail", "email"],
+  ["responsableNom", "Responsable", "text"],
+  ["responsableEmail", "E-mail de la responsable", "email"],
+  ["identifiantPersonnel", "ID (1ʳᵉ lettre du prénom + nom)", "text"],
+] as const;
 
 type LigneEditable = {
   sousSecteur: string;
   chargeClientele: string;
   identifiantPersonnel: string;
   actif: boolean;
+  email: string;
+  responsableNom: string;
+  responsableEmail: string;
 };
 
 /**
@@ -55,6 +60,11 @@ export function ReferentielChargesClienteleBody({
 }) {
   const fetchFn = useServerFn(getPspChargesClientele);
   const saveFn = useServerFn(savePspChargeClientele);
+  const queryClient = useQueryClient();
+  const lireMails = useServerFn(getDestinataires);
+  const ecrireMails = useServerFn(enregistrerDestinataires);
+  const mails = useQuery({ queryKey: ["destinataires"], queryFn: () => lireMails(), retry: false });
+  const mailsDe = new Map((mails.data ?? []).map((d) => [d.sous_secteur, d]));
   const [lignes, setLignes] = useState<ChargesClienteleReferentiel[]>([]);
   const [charge, setCharge] = useState(false);
   const [edition, setEdition] = useState<LigneEditable | null>(null);
@@ -100,6 +110,17 @@ export function ReferentielChargesClienteleBody({
     setSaving(true);
     setMessage(null);
     try {
+      // Les adresses d'abord : une adresse mal saisie ne laisse rien à moitié enregistré.
+      await ecrireMails({
+        data: {
+          sous_secteur: edition.sousSecteur.trim(),
+          charge_nom: nom,
+          charge_email: edition.email.trim() || null,
+          responsable_nom: edition.responsableNom.trim() || null,
+          responsable_email: edition.responsableEmail.trim() || null,
+        },
+      });
+      await queryClient.invalidateQueries({ queryKey: ["destinataires"] });
       await saveFn({
         data: {
           sousSecteur: edition.sousSecteur.trim(),
@@ -148,86 +169,79 @@ export function ReferentielChargesClienteleBody({
         </p>
       ) : null}
 
+      {edition ? (
+        <form
+          className="space-y-2 rounded-lg border bg-muted/40 p-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void enregistrer();
+          }}
+        >
+          <p className="text-sm font-semibold">Sous-secteur {edition.sousSecteur}</p>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {CHAMPS.map(([cle, libelle, type]) => (
+              <label key={cle} className="text-xs text-muted-foreground">
+                {libelle}
+                <Input
+                  type={type}
+                  value={edition[cle]}
+                  onChange={(e) =>
+                    setEdition({
+                      ...edition,
+                      [cle]:
+                        cle === "identifiantPersonnel"
+                          ? e.target.value.toUpperCase()
+                          : e.target.value,
+                    })
+                  }
+                  className="h-8 text-sm text-foreground"
+                />
+              </label>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="mr-auto flex cursor-pointer items-center gap-1 text-xs">
+              <input
+                type="checkbox"
+                checked={edition.actif}
+                onChange={(e) => setEdition({ ...edition, actif: e.target.checked })}
+                className="size-3.5 cursor-pointer"
+              />
+              Actif
+            </label>
+            <Button type="button" variant="ghost" size="sm" onClick={() => setEdition(null)}>
+              Annuler
+            </Button>
+            <Button type="submit" size="sm" disabled={saving || mails.isError}>
+              Enregistrer
+            </Button>
+          </div>
+        </form>
+      ) : null}
+
       <div className="max-h-[50vh] overflow-auto rounded-lg border">
         <Table>
           <TableHeader>
             <TableRow className="bg-muted/50">
               <TableHead className="w-20 text-xs font-semibold">Sous-secteur</TableHead>
-              <TableHead className="text-xs font-semibold">CC (nom)</TableHead>
-              <TableHead className="text-xs font-semibold">ID CC</TableHead>
-              <TableHead className="w-52 text-xs font-semibold">Actions</TableHead>
+              <TableHead className="text-xs font-semibold">Chargé de clientèle</TableHead>
+              <TableHead className="text-xs font-semibold">ID</TableHead>
+              <TableHead className="text-xs font-semibold">Responsable</TableHead>
+              <TableHead className="w-44 text-xs font-semibold">Actions</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {charge ? (
               <TableRow>
-                <TableCell colSpan={4} className="py-3 text-center text-xs text-muted-foreground">
+                <TableCell colSpan={5} className="py-3 text-center text-xs text-muted-foreground">
                   Chargement…
                 </TableCell>
               </TableRow>
             ) : null}
             {!charge && lignes.length === 0 && !edition ? (
               <TableRow>
-                <TableCell colSpan={4} className="py-3 text-center text-xs text-muted-foreground">
+                <TableCell colSpan={5} className="py-3 text-center text-xs text-muted-foreground">
                   Aucune entrée — le référentiel n'est pas encore renseigné.
-                </TableCell>
-              </TableRow>
-            ) : null}
-            {edition ? (
-              <TableRow className="bg-primary/5">
-                <TableCell
-                  className="font-mono text-xs font-semibold"
-                  title="Code sous-secteur (fichier ISIS) — non modifiable"
-                >
-                  {edition.sousSecteur}
-                </TableCell>
-                <TableCell>
-                  <Input
-                    value={edition.chargeClientele}
-                    onChange={(e) => setEdition({ ...edition, chargeClientele: e.target.value })}
-                    placeholder="Nom du chargé clientèle"
-                    className="h-7 text-xs"
-                  />
-                </TableCell>
-                <TableCell>
-                  <Input
-                    value={edition.identifiantPersonnel}
-                    onChange={(e) =>
-                      setEdition({ ...edition, identifiantPersonnel: e.target.value.toUpperCase() })
-                    }
-                    placeholder="CMICHEL"
-                    title="ID = 1ʳᵉ lettre du prénom + nom de famille (ex. CMICHEL)"
-                    className="h-7 text-xs"
-                  />
-                </TableCell>
-                <TableCell>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <label className="flex cursor-pointer items-center gap-1 text-xs font-semibold text-muted-foreground">
-                      <input
-                        type="checkbox"
-                        checked={edition.actif}
-                        onChange={(e) => setEdition({ ...edition, actif: e.target.checked })}
-                        className="size-3.5 cursor-pointer"
-                      />
-                      Actif
-                    </label>
-                    <Button
-                      size="sm"
-                      className="h-7 text-xs"
-                      disabled={saving}
-                      onClick={() => void enregistrer()}
-                    >
-                      Enregistrer
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="size-7"
-                      onClick={() => setEdition(null)}
-                    >
-                      <X className="size-3.5" />
-                    </Button>
-                  </div>
                 </TableCell>
               </TableRow>
             ) : null}
@@ -239,9 +253,18 @@ export function ReferentielChargesClienteleBody({
                   </TableCell>
                   <TableCell className="text-xs font-semibold">
                     {l.charge_clientele || "—"}
+                    <span className="block font-normal text-muted-foreground">
+                      {mailsDe.get(l.sous_secteur)?.charge_email ?? "E-mail à saisir"}
+                    </span>
                   </TableCell>
                   <TableCell className="font-mono text-xs font-semibold">
                     {l.identifiant_personnel ?? "—"}
+                  </TableCell>
+                  <TableCell className="text-xs">
+                    {mailsDe.get(l.sous_secteur)?.responsable_nom ?? "—"}
+                    <span className="block text-muted-foreground">
+                      {mailsDe.get(l.sous_secteur)?.responsable_email}
+                    </span>
                   </TableCell>
                   <TableCell>
                     <div className="flex flex-wrap items-center gap-1">
@@ -255,6 +278,9 @@ export function ReferentielChargesClienteleBody({
                             chargeClientele: l.charge_clientele,
                             identifiantPersonnel: l.identifiant_personnel ?? "",
                             actif: l.actif,
+                            email: mailsDe.get(l.sous_secteur)?.charge_email ?? "",
+                            responsableNom: mailsDe.get(l.sous_secteur)?.responsable_nom ?? "",
+                            responsableEmail: mailsDe.get(l.sous_secteur)?.responsable_email ?? "",
                           })
                         }
                       >
@@ -279,8 +305,9 @@ export function ReferentielChargesClienteleBody({
               manquants.map((ss) => (
                 <TableRow key={`sans-cc:${ss}`} className="bg-warning/10">
                   <TableCell className="font-mono text-xs font-semibold">{ss}</TableCell>
-                  <TableCell className="text-xs italic text-muted-foreground">—</TableCell>
-                  <TableCell className="text-xs italic text-muted-foreground">—</TableCell>
+                  <TableCell colSpan={3} className="text-xs italic text-muted-foreground">
+                    Aucun chargé de clientèle
+                  </TableCell>
                   <TableCell>
                     <Button
                       variant="outline"
@@ -292,6 +319,9 @@ export function ReferentielChargesClienteleBody({
                           chargeClientele: "",
                           identifiantPersonnel: "",
                           actif: true,
+                          email: "",
+                          responsableNom: "",
+                          responsableEmail: "",
                         })
                       }
                     >
@@ -309,52 +339,6 @@ export function ReferentielChargesClienteleBody({
           {message}
         </p>
       ) : null}
-
-      {edition ? (
-        <div className="flex justify-end">
-          <Button variant="ghost" size="sm" onClick={() => setEdition(null)}>
-            Annuler l'ajout
-          </Button>
-        </div>
-      ) : null}
     </div>
-  );
-}
-/** Dialogue seul (compatibilité) — le CORPS est réutilisé par « Paramètres PSP ». */
-export default function PspChargesClienteleDialog({
-  open,
-  onClose,
-  sousSecteursConnus = [],
-  onChanged,
-}: {
-  open: boolean;
-  onClose: () => void;
-  sousSecteursConnus?: string[] | undefined;
-  onChanged?: (() => void) | undefined;
-}) {
-  return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="w-[min(94vw,700px)]">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Users className="size-4 text-primary" />
-            Chargés de clientèle
-          </DialogTitle>
-          <DialogDescription>
-            Le chargé de clientèle actuel de chaque sous-secteur. Il s'applique à toutes les
-            tranches du sous-secteur.
-          </DialogDescription>
-        </DialogHeader>
-        <ReferentielChargesClienteleBody
-          sousSecteursConnus={sousSecteursConnus}
-          onChanged={onChanged}
-        />
-        <DialogFooter>
-          <Button variant="outline" size="sm" onClick={onClose}>
-            Fermer
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }

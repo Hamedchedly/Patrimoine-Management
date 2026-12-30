@@ -7,19 +7,19 @@ import { Copy, Download, Mail } from "lucide-react";
 import { toast } from "sonner";
 
 import PageHeader from "@/components/PageHeader";
+import { ParametresDialog } from "@/components/ParametresDialog";
 import { EtatChargement, EtatErreur, EtatVide } from "@/components/commun/Etats";
 import { useLignesOperations } from "@/components/operations/useLignesOperations";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { exerciceCourant } from "@/lib/dates";
-import { messageErreur } from "@/lib/erreurs";
 import {
   lienCourrier,
   texteCourrier,
   type Destinataires,
   type LigneCourrier,
 } from "@/lib/pilotage/courriers";
-import { enregistrerDestinataires, getDestinataires } from "@/lib/pilotage/courriers.functions";
+import { getDestinataires } from "@/lib/pilotage/courriers.functions";
+import { getPspChargesClientele } from "@/lib/psp/prep.data.functions";
 import { datesDe, PASTILLES } from "@/lib/pilotage/pastille";
 import type { LigneRegistreAnnuel } from "@/lib/psp/suivi.view";
 import { chargerXlsx } from "@/lib/xlsx";
@@ -38,6 +38,13 @@ function CourriersPage() {
     useLignesOperations(annee);
   const lire = useServerFn(getDestinataires);
   const destinataires = useQuery({ queryKey: CLE, queryFn: () => lire(), retry: false });
+  const lireCharges = useServerFn(getPspChargesClientele);
+  const charges = useQuery({ queryKey: ["charges-clientele"], queryFn: () => lireCharges() });
+  const nomParSousSecteur = new Map(
+    (charges.data ?? []).filter((c) => c.actif).map((c) => [c.sous_secteur, c.charge_clientele]),
+  );
+  const queryClient = useQueryClient();
+  const [parametres, setParametres] = useState(false);
 
   const lignes = useMemo(() => {
     const parTranche = new Map(
@@ -153,58 +160,49 @@ function CourriersPage() {
               sousSecteur={sousSecteur}
               lignes={liste}
               destinataires={parSousSecteur.get(sousSecteur)}
+              nom={nomParSousSecteur.get(sousSecteur) ?? null}
+              surModifier={() => setParametres(true)}
             />
           ))
         )}
       </main>
+      {parametres ? (
+        <ParametresDialog
+          open
+          onClose={() => {
+            setParametres(false);
+            void queryClient.invalidateQueries({ queryKey: ["charges-clientele"] });
+          }}
+        />
+      ) : null}
     </div>
   );
 }
-
-const CHAMPS = [
-  ["charge_nom", "Chargé de clientèle", "text"],
-  ["charge_email", "Son e-mail", "email"],
-  ["responsable_nom", "Responsable", "text"],
-  ["responsable_email", "E-mail de la responsable", "email"],
-] as const;
 
 function Courrier({
   annee,
   sousSecteur,
   lignes,
   destinataires,
+  nom,
+  surModifier,
 }: {
   annee: number;
   sousSecteur: string;
   lignes: LigneCourrier[];
   destinataires: Destinataires | undefined;
+  nom: string | null;
+  surModifier: () => void;
 }) {
-  const queryClient = useQueryClient();
-  const enregistrer = useServerFn(enregistrerDestinataires);
-  const [champs, setChamps] = useState({
-    charge_nom: destinataires?.charge_nom ?? lignes.find((l) => l.cc)?.cc ?? "",
-    charge_email: destinataires?.charge_email ?? "",
-    responsable_nom: destinataires?.responsable_nom ?? "",
-    responsable_email: destinataires?.responsable_email ?? "",
-  });
   const valeurs = {
     sous_secteur: sousSecteur,
-    charge_nom: champs.charge_nom.trim() || null,
-    charge_email: champs.charge_email.trim() || null,
-    responsable_nom: champs.responsable_nom.trim() || null,
-    responsable_email: champs.responsable_email.trim() || null,
+    charge_nom: nom ?? lignes.find((l) => l.cc)?.cc ?? null,
+    charge_email: destinataires?.charge_email ?? null,
+    responsable_nom: destinataires?.responsable_nom ?? null,
+    responsable_email: destinataires?.responsable_email ?? null,
   };
   const { sujet, corps } = texteCourrier(annee, sousSecteur, valeurs.charge_nom, lignes);
   const lien = lienCourrier(valeurs, sujet, corps);
-  const sauver = async () => {
-    try {
-      await enregistrer({ data: valeurs });
-      await queryClient.invalidateQueries({ queryKey: CLE });
-      toast.success("Destinataires enregistrés.");
-    } catch (e) {
-      toast.error(messageErreur(e).texte);
-    }
-  };
   return (
     <section aria-label={`Sous-secteur ${sousSecteur}`} className="rounded-xl border bg-card p-4">
       <header className="mb-3 flex flex-wrap items-center gap-2">
@@ -226,22 +224,17 @@ function Courrier({
           </a>
         </Button>
       </header>
-      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_1fr_1fr_auto]">
-        {CHAMPS.map(([cle, libelle, type]) => (
-          <label key={cle} className="text-xs text-muted-foreground">
-            {libelle}
-            <Input
-              type={type}
-              value={champs[cle]}
-              onChange={(e) => setChamps((c) => ({ ...c, [cle]: e.target.value }))}
-              className="h-9 text-sm text-foreground"
-            />
-          </label>
-        ))}
-        <Button variant="secondary" size="sm" className="self-end" onClick={() => void sauver()}>
-          Enregistrer
-        </Button>
-      </div>
+      <p className="text-sm">
+        À : <Personne nom={valeurs.charge_nom} email={valeurs.charge_email} />. Copie :{" "}
+        <Personne nom={valeurs.responsable_nom} email={valeurs.responsable_email} />.{" "}
+        <button
+          type="button"
+          onClick={surModifier}
+          className="cursor-pointer underline underline-offset-2"
+        >
+          Modifier
+        </button>
+      </p>
       {!lien.complet ? (
         <p className="mt-2 text-xs text-muted-foreground">
           La liste est longue : copiez le texte, puis collez-le dans le courrier ouvert.
@@ -254,5 +247,14 @@ function Courrier({
         </pre>
       </details>
     </section>
+  );
+}
+
+function Personne({ nom, email }: { nom: string | null; email: string | null }) {
+  return (
+    <span className="font-medium">
+      {nom ?? "à renseigner"}
+      <span className="font-normal text-muted-foreground"> ({email ?? "e-mail à saisir"})</span>
+    </span>
   );
 }

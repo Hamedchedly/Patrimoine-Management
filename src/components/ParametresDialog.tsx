@@ -1,6 +1,6 @@
 /**
- * PARAMÈTRES du site : écran unique (menu Admin et Préparation PSP).
- * Chargés de clientèle, corps d'état, enveloppes budgétaires.
+ * PARAMÈTRES du site : écran unique (menu, Préparation PSP et Courriers).
+ * Chargés de clientèle et e-mails, modèles de mail, corps d'état, enveloppes budgétaires.
  */
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -8,6 +8,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 
 import { EtatErreur, EtatVide } from "@/components/commun/Etats";
+import ModeleMailEditor from "@/components/preparation-psp/ModeleMailEditor";
 import { ReferentielChargesClienteleBody } from "@/components/preparation-psp/PspChargesClienteleDialog";
 import { ReferentielCorpsEtatsBody } from "@/components/preparation-psp/PspCorpsEtatsDialog";
 import { useAnneesFigees } from "@/components/preparation-psp/useAnneesFigees";
@@ -30,7 +31,7 @@ import {
   savePspEnveloppes,
 } from "@/lib/psp/prep.supabase.functions";
 
-export type OngletParametres = "charges" | "corps" | "enveloppes";
+export type OngletParametres = "charges" | "mails" | "corps" | "enveloppes";
 
 const CATEGORIES = [
   { code: "GT", label: "GT" },
@@ -59,7 +60,7 @@ export function ParametresDialog({
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="w-[min(94vw,820px)] sm:max-w-[820px]">
+      <DialogContent className="max-h-[92vh] w-[min(96vw,960px)] overflow-y-auto sm:max-w-[960px]">
         <DialogHeader>
           <DialogTitle>Paramètres</DialogTitle>
           <DialogDescription>
@@ -69,6 +70,7 @@ export function ParametresDialog({
         <Tabs key={ongletInitial} defaultValue={ongletInitial}>
           <TabsList className="h-auto w-full flex-wrap justify-start">
             <TabsTrigger value="charges">Chargés de clientèle</TabsTrigger>
+            <TabsTrigger value="mails">Modèles de mail</TabsTrigger>
             <TabsTrigger value="corps">Corps d'état</TabsTrigger>
             <TabsTrigger value="enveloppes">Enveloppes budgétaires</TabsTrigger>
           </TabsList>
@@ -77,6 +79,9 @@ export function ParametresDialog({
               sousSecteursConnus={sousSecteurs ?? []}
               onChanged={rafraichir("psp-reference-patrimoine")}
             />
+          </TabsContent>
+          <TabsContent value="mails" className="pt-3">
+            <ModeleMailEditor />
           </TabsContent>
           <TabsContent value="corps" className="pt-3">
             <ReferentielCorpsEtatsBody onChanged={rafraichir("psp-referentiel-corps-etats")} />

@@ -31,6 +31,9 @@ import DevisRecus from "@/components/operations/DevisRecus";
 import EtapeSuivanteDialog from "@/components/operations/EtapeSuivanteDialog";
 import NouvelleDemandeDialog from "@/components/operations/NouvelleDemandeDialog";
 import ListeControle from "@/components/operations/ListeControle";
+import FiltrePastilles from "@/components/operations/FiltrePastilles";
+import PlanifierDialog from "@/components/operations/PlanifierDialog";
+import type { CouleurPastille } from "@/lib/pilotage/pastille";
 import PlanningAnnee from "@/components/operations/PlanningAnnee";
 import TableauOperations from "@/components/operations/TableauOperations";
 import { useLignesOperations } from "@/components/operations/useLignesOperations";
@@ -136,6 +139,7 @@ export default function OperationsPage({
     pointsParOp,
     planningParOp,
     alertes,
+    pastilles,
   } = useLignesOperations(recherche.exercice);
   const confronterFn = useServerFn(confronterKanbanCommandesPassees);
   const supprimerFn = useServerFn(supprimerCommandePassee);
@@ -182,6 +186,7 @@ export default function OperationsPage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q]);
   const [tri, setTri] = useState<TriCartesKanban>("recent");
+  const [couleur, setCouleur] = useState<CouleurPastille | null>(null);
 
   const ccListe = useMemo(
     () =>
@@ -195,9 +200,10 @@ export default function OperationsPage({
       toutes.filter((l) => {
         const cc = (l.cc ?? "").trim();
         if (recherche.cc === SANS_CC ? cc : recherche.cc && cc !== recherche.cc) return false;
+        if (couleur && pastilles.get(l.key)?.couleur !== couleur) return false;
         return correspondRecherche(l, q);
       }),
-    [toutes, recherche.cc, q],
+    [toutes, recherche.cc, q, couleur, pastilles],
   );
   const parGroupe = useMemo(() => {
     const m = new Map<GroupeKanban, LigneOperation[]>(GROUPES_KANBAN.map((g) => [g.code, []]));
@@ -260,8 +266,11 @@ export default function OperationsPage({
     }
   };
 
+  const [planifiee, setPlanifiee] = useState<LigneOperation | null>(null);
   const actions: ActionsLigne = {
     alertes,
+    pastilles,
+    surPlanifier: setPlanifiee,
     surFiche: (l) => {
       if (l.kind === "op") surRecherche({ op: l.key });
       else setDeclaree(l);
@@ -466,6 +475,14 @@ export default function OperationsPage({
       </PageHeader>
 
       <main className={cn(LARGEUR_PAGE.large, "space-y-4 pt-4")}>
+        {!erreur && !chargement && ["tableau", "kanban", "planning"].includes(vue) ? (
+          <FiltrePastilles
+            lignes={toutes}
+            pastilles={pastilles}
+            choisie={couleur}
+            surChoix={setCouleur}
+          />
+        ) : null}
         {erreur ? (
           <EtatErreur
             titre="Impossible de charger les opérations"
@@ -687,6 +704,11 @@ export default function OperationsPage({
           surChangement={rafraichir}
         />
       ) : null}
+      <PlanifierDialog
+        ligne={planifiee}
+        pastille={planifiee ? pastilles.get(planifiee.key) : undefined}
+        onFermer={() => setPlanifiee(null)}
+      />
       {declaree && exercice ? (
         <DeclarerTermineeDialog
           cible={declaree}

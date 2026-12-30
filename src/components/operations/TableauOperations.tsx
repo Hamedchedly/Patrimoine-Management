@@ -5,6 +5,7 @@ import { ArrowDown, ArrowRight, ArrowUp } from "lucide-react";
 import {
   BadgeAlertes,
   EtatOperation,
+  PastilleSuivi,
   type ActionsLigne,
 } from "@/components/operations/CarteOperation";
 import { EtiquetteTranche } from "@/components/tranches/EtiquetteTranche";
@@ -193,6 +194,7 @@ export default function TableauOperations({
                   ) : null}
                 </td>
                 <td className="align-top">
+                  <PastilleSuivi ligne={l} actions={actions} />
                   <EtatOperation ligne={l} />
                   <BadgeAlertes alertes={actions.alertes.get(l.key)} />
                 </td>

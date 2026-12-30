@@ -6,6 +6,7 @@ import { exerciceCourant } from "@/lib/dates";
 import { extraireChargePsp } from "../psp/validation";
 import { rattacherLotsACommandes } from "../commande/rattachement.supabase.functions";
 import type { CommandeSaisie, LigneProgrammation } from "./repartition";
+import { ligneSuivieSansCommande, type LigneRattachable } from "./rattachement";
 import type { ResolutionRattachementLot } from "../commande/rattachement.lots";
 
 // Colonnes réellement présentes dans travaux_commandes (schéma de production).
@@ -434,7 +435,9 @@ export const getTravauxDashboard = createServerFn({ method: "GET", strict: false
       tranchesDetails: (tranchesResult.data ?? []) as TrancheDetail[],
       adresseRuesParTranche,
       lignesSuivi: lignesPsp.filter(
-        (l) => l["origine"] === "suivi" && !lignesRattachees.has(String(l["id"])),
+        (l) =>
+          ligneSuivieSansCommande(l as unknown as LigneRattachable, commandes) &&
+          !lignesRattachees.has(String(l["id"])),
       ),
       lignesProgrammation: programmationId
         ? (lignesPsp.filter(

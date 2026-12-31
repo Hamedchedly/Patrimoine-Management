@@ -86,12 +86,9 @@ function Index() {
       <main className={cn(LARGEUR_PAGE.normale, "space-y-4 py-4")}>
         <BandeauFinancier annee={exercice} />
         <EtatOperations annee={exercice} />
-        <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_23rem]">
+        <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
           <ActionsPrioritaires annee={exercice} />
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-1">
-            <Echeances annee={exercice} />
-            <Notes />
-          </div>
+          <Echeances annee={exercice} />
         </div>
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
           <PlanningPeriode annee={exercice} />
@@ -147,9 +144,10 @@ function Index() {
             ) : null}
           </Panneau>
         </div>
-        <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-          <DernieresOperations annee={exercice} />
+        <DernieresOperations annee={exercice} />
+        <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
           <ActiviteRecente annee={exercice} />
+          <Notes />
         </div>
       </main>
     </div>

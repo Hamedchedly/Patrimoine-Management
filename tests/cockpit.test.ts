@@ -53,7 +53,7 @@ test("échéances : travaux, réponses et factures à venir, dans l'ordre, sans 
   });
   assert.deepEqual(
     r.map((x) => x.cle),
-    ["facture:F1", "debut:a", "reponse:d1", "fin:a"],
+    ["facture:a_viser:ACME", "debut:a", "reponse:d1", "fin:a"],
   );
 });
 
@@ -95,4 +95,28 @@ test("activité : du plus récent au plus ancien, regroupée par jour et par typ
       ["2026-12-10", "Facture", "ACME, BETA", "2 factures"],
     ],
   );
+});
+
+test("échéances : les factures d'un même fournisseur tiennent sur une ligne par état", () => {
+  const f = (n: string, date: string, p: Partial<Facture> = {}) =>
+    facture({ numero_facture: n, date_echeance: date, ...p });
+  const r = prochainesEcheances({
+    ...jour,
+    lignes: [],
+    planning: new Map(),
+    operations: [],
+    factures: [
+      f("F1", "2027-01-20", { date_visa: "2026-12-20" }),
+      f("F2", "2027-01-02", { date_visa: "2026-12-20", montant: 50 }),
+      f("F3", "2027-01-05"),
+    ],
+  });
+  assert.deepEqual(
+    r.map((x) => [x.date, x.type, x.montant]),
+    [
+      ["2027-01-02", "Paiement", 150],
+      ["2027-01-05", "À viser", 100],
+    ],
+  );
+  assert.match(r[0]!.detail!, /^2 factures visées, à payer, jusqu'au 20 janv/);
 });

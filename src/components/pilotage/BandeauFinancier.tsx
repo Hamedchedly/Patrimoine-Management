@@ -215,7 +215,17 @@ export default function BandeauFinancier({
                 </Link>
               </td>
               <td colSpan={2} className="hidden px-3 text-xs text-muted-foreground sm:table-cell">
-                Appels de fonds, {i.syndic.factures} facture{i.syndic.factures > 1 ? "s" : ""}
+                {i.syndic.factures ? (
+                  `Appels de fonds, ${i.syndic.factures} facture${i.syndic.factures > 1 ? "s" : ""}`
+                ) : (
+                  <Link
+                    to="/fournisseurs"
+                    search={{ vue: "factures" }}
+                    className="text-primary hover:underline"
+                  >
+                    Aucun syndic repéré : les cocher dans Fournisseurs
+                  </Link>
+                )}
               </td>
               <td className="tabnum whitespace-nowrap px-3 text-right">
                 {money0(i.syndic.montant)}

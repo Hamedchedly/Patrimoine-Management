@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 import NiveauBadge from "@/components/NiveauBadge";
 import AjouterFournisseurDialog from "@/components/fournisseurs/AjouterFournisseurDialog";
 import CorpsEtatMultiSelect from "@/components/fournisseurs/CorpsEtatMultiSelect";
+import FournisseursFactures from "@/components/fournisseurs/FournisseursFactures";
 import FournisseursParLot from "@/components/fournisseurs/FournisseursParLot";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -59,6 +60,7 @@ const montantMoyen = (lignes: LigneFournisseurListe[]) => {
 
 /** Search de la liste Fournisseurs (filtres + tri persistés dans l'URL, P0-2). */
 export type ListeFournisseursSearch = {
+  vue?: "factures" | "lots" | undefined;
   q?: string | undefined;
   corps?: string[] | undefined;
   famille?: string | undefined;
@@ -76,6 +78,7 @@ export type ListeFournisseursSearch = {
 
 /** Search « vide » réutilisable par les liens vers /fournisseurs. */
 export const LISTE_FOURNISSEURS_SEARCH_VIDE: ListeFournisseursSearch = {
+  vue: undefined,
   q: undefined,
   corps: undefined,
   famille: undefined,
@@ -98,6 +101,7 @@ function validerListeSearch(s: Record<string, unknown>): ListeFournisseursSearch
   const dir = (v: unknown): "asc" | "desc" | undefined =>
     v === "asc" || v === "desc" ? v : undefined;
   return {
+    vue: s["vue"] === "factures" || s["vue"] === "lots" ? s["vue"] : undefined,
     q: str(s["q"]),
     corps: Array.isArray(s["corps"])
       ? s["corps"].map(String)
@@ -210,7 +214,7 @@ function FournisseursPage() {
   const [activite, setActivite] = useState(routeSearch.activite ?? "");
   const [open, setOpen] = useState(false);
   // V9 — vue « Par lot de travaux » : entreprises classées par corps d'état.
-  const [vue, setVue] = useState<"liste" | "lots">("liste");
+  const [vue, setVue] = useState<"liste" | "factures" | "lots">(routeSearch.vue ?? "liste");
   // Tri : 1er clic = desc, 2e = asc, 3e = retour au tri par défaut (null).
   const [sort, setSort] = useState<{ key: string; dir: "asc" | "desc" } | null>(
     routeSearch.triC && routeSearch.triD ? { key: routeSearch.triC, dir: routeSearch.triD } : null,
@@ -228,6 +232,7 @@ function FournisseursPage() {
   // dans sessionStorage (utilisé par le bouton « Retour » de la fiche fournisseur).
   useEffect(() => {
     const search: ListeFournisseursSearch = {
+      vue: vue === "liste" ? undefined : vue,
       q: query || undefined,
       corps: corpsEtats.length ? corpsEtats : undefined,
       famille: famille || undefined,
@@ -250,6 +255,7 @@ function FournisseursPage() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
+    vue,
     query,
     corpsEtats,
     famille,
@@ -460,12 +466,13 @@ function FournisseursPage() {
             surChange={setVue}
             options={[
               { valeur: "liste", label: "Liste" },
+              { valeur: "factures", label: "Ont facturé le Secteur 11" },
               { valeur: "lots", label: "Par lot de travaux" },
             ]}
           />
         }
         bas={
-          vue === "lots" ? undefined : (
+          vue !== "liste" ? undefined : (
             <div className="space-y-2">
               <div
                 className={cn(
@@ -572,7 +579,9 @@ function FournisseursPage() {
       </PageHeader>
 
       <main className={cn(LARGEUR_PAGE.large, "space-y-4 py-4")}>
-        {vue === "lots" ? (
+        {vue === "factures" ? (
+          <FournisseursFactures />
+        ) : vue === "lots" ? (
           <FournisseursParLot />
         ) : error ? (
           <EtatErreur erreur={error} surReessayer={() => void refetch()} />

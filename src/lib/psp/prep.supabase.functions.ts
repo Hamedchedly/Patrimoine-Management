@@ -61,6 +61,7 @@ import {
   type PerimetreLigne,
 } from "./prep.v7.ts";
 import { rueDe } from "../adresses.ts";
+import { activiteParLot, lotDe } from "../fournisseurs/lots.ts";
 import { exerciceCourant } from "@/lib/dates";
 import { exerciceLigneSuivi } from "@/lib/travaux/suivi.stats";
 import { avecFacturesVisees, COLONNES_FACTURE_SUIVI } from "@/lib/factures";
@@ -2076,6 +2077,7 @@ type DonneesSuggestions = {
   historique: Array<{
     fournisseur_id: string;
     corps_etat: string | null;
+    objet: string | null;
     montant: number | null;
     annee: number | null;
   }>;
@@ -2101,7 +2103,7 @@ async function chargerDonneesSuggestions(db: any): Promise<DonneesSuggestions> {
     toutLire(() =>
       db
         .from("travaux_commandes")
-        .select("id, numero_fournisseur, corps_etat, budget, annee_exercice")
+        .select("id, numero_fournisseur, corps_etat, descriptif, budget, engage, annee_exercice")
         .not("numero_fournisseur", "is", null),
     ),
     db.from("fournisseurs_contacts").select("fournisseur_id, email").not("email", "is", null),
@@ -2133,7 +2135,9 @@ async function chargerDonneesSuggestions(db: any): Promise<DonneesSuggestions> {
     .map((c: any) => ({
       fournisseur_id: parNumero.get(String(c.numero_fournisseur ?? "").trim()),
       corps_etat: c.corps_etat as string | null,
-      montant: c.budget as number | null,
+      objet: c.descriptif as string | null,
+      // Même montant que la liste des fournisseurs : l'engagé, à défaut le budget.
+      montant: (c.engage ?? c.budget) as number | null,
       annee: c.annee_exercice as number | null,
     }))
     .filter((h: any) => h.fournisseur_id != null) as DonneesSuggestions["historique"];
@@ -2209,9 +2213,9 @@ export const getPspSuggestionsParCorpsEtat = createServerFn({ method: "POST" })
   });
 
 /**
- * V9 — Annuaire des entreprises PAR LOT DE TRAVAUX (page Fournisseurs) : pour
- * chaque corps d'état rencontré dans les commandes réelles, les entreprises qui
- * l'ont réalisé, classées (correspondance forte d'abord). Lecture seule.
+ * V9 — Annuaire des entreprises PAR LOT DE TRAVAUX (page Fournisseurs) : une entreprise figure
+ * dans un lot si elle y a eu une commande ou si l'activité a été ajoutée sur sa fiche, pas parce
+ * qu'elle fait un métier voisin. Lecture seule.
  */
 export const getEntreprisesParLot = createServerFn({ method: "POST" })
   .validator((d: unknown) => d as undefined)
@@ -2221,16 +2225,19 @@ export const getEntreprisesParLot = createServerFn({ method: "POST" })
     const corpsEtats = [
       ...new Set(
         donnees.historique
-          .map((h) => (h.corps_etat ?? "").trim())
-          .concat(donnees.activites.map((a) => a.corps_etat_libelle.trim()))
+          .map((h) => lotDe(h.corps_etat, h.objet) ?? "")
+          .concat(donnees.activites.map((a) => activiteParLot(a).corps_etat_libelle))
           .filter((c) => c !== ""),
       ),
     ].sort((a, b) => a.localeCompare(b, "fr"));
+    const ajoutees = new Set(
+      donnees.activites.map((a) => `${a.fournisseur_id}|${activiteParLot(a).corps_etat_libelle}`),
+    );
     return corpsEtats.map((corps) => ({
       corps_etat: corps,
-      entreprises: suggererPourCorpsEtat(donnees, corps, 50).filter(
-        (s) => s.correspondance !== "aucune" || s.commandes_corps_etat > 0,
-      ),
+      entreprises: suggererPourCorpsEtat(donnees, corps, 50)
+        .map((s) => ({ ...s, ajoutee: ajoutees.has(`${s.fournisseur_id}|${corps}`) }))
+        .filter((s) => s.commandes_corps_etat > 0 || s.ajoutee),
     }));
   });
 
@@ -2260,10 +2267,10 @@ export const getPspEntreprisesSuggestions = createServerFn({ method: "POST" })
     if (!corpsEtat) {
       const { data: ligne } = await db
         .from("psp_lignes")
-        .select("corps_etat")
+        .select("corps_etat, nature_travaux")
         .eq("id", data.pspLigneId)
         .maybeSingle();
-      corpsEtat = ligne?.corps_etat ?? null;
+      corpsEtat = lotDe(ligne?.corps_etat, ligne?.nature_travaux);
     }
 
     const donnees = await chargerDonneesSuggestions(db);

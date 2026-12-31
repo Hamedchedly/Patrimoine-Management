@@ -1,4 +1,4 @@
-/** Accueil : les opérations modifiées en dernier, avec leur état et leur montant. */
+/** Accueil : les opérations modifiées en dernier, avec leur état, le budget prévu et l'engagé. */
 import { useMemo } from "react";
 import { Link } from "@tanstack/react-router";
 
@@ -7,6 +7,7 @@ import { useLignesOperations } from "@/components/operations/useLignesOperations
 import Panneau, { LIEN_PANNEAU } from "@/components/pilotage/Panneau";
 import { money0 } from "@/lib/formats";
 import { trierLignes } from "@/lib/kanban/lignes";
+import { RANG_COLONNE_KANBAN } from "@/lib/kanban/view";
 
 export default function DernieresOperations({ annee }: { annee: number | undefined }) {
   const { exercice, toutes, registre, ops } = useLignesOperations(annee);
@@ -14,7 +15,7 @@ export default function DernieresOperations({ annee }: { annee: number | undefin
   const lignes = useMemo(() => trierLignes(toutes, "recent").slice(0, 8), [toutes]);
   return (
     <Panneau
-      titre="Dernières opérations"
+      titre="Opérations modifiées en dernier"
       action={
         <Link
           to="/operations"
@@ -40,7 +41,10 @@ export default function DernieresOperations({ annee }: { annee: number | undefin
                 </th>
                 <th scope="col">État</th>
                 <th scope="col" className="text-right">
-                  Montant
+                  Budget prévu
+                </th>
+                <th scope="col" className="text-right">
+                  Engagé
                 </th>
               </tr>
             </thead>
@@ -67,7 +71,18 @@ export default function DernieresOperations({ annee }: { annee: number | undefin
                     <EtatOperation ligne={l} />
                   </td>
                   <td className="tabnum whitespace-nowrap text-right">
-                    {l.engage || l.montant ? money0(l.engage || l.montant) : ""}
+                    {l.montant ? money0(l.montant) : "–"}
+                  </td>
+                  <td className="tabnum whitespace-nowrap text-right">
+                    {l.engage ? (
+                      <span className="font-medium">{money0(l.engage)}</span>
+                    ) : (
+                      <span className="text-xs text-muted-foreground">
+                        {RANG_COLONNE_KANBAN[l.colonne] < RANG_COLONNE_KANBAN.commande_passee
+                          ? "Pas commandé"
+                          : "–"}
+                      </span>
+                    )}
                   </td>
                 </tr>
               ))}

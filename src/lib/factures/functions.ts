@@ -2,7 +2,13 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { toutLire } from "@/lib/lecture";
-import { comparerFactures, motifAPart, type Facture, type MotifAPart } from "./index";
+import {
+  comparerFactures,
+  motifAPart,
+  nouvellesDeSyndics,
+  type Facture,
+  type MotifAPart,
+} from "./index";
 
 const texte = z.string().nullable();
 const factureSchema = z.object({
@@ -38,6 +44,14 @@ export const importerFactures = createServerFn({ method: "POST" })
         { onConflict: "numero_facture" },
       );
       if (error) throw new Error(`Enregistrement des factures : ${error.message}`);
+    }
+    const syndics = nouvellesDeSyndics(data.factures, (connues.data ?? []) as Facture[]);
+    for (let i = 0; i < syndics.length; i += 200) {
+      const { error } = await db
+        .from("travaux_factures")
+        .update({ categorie: "syndic" })
+        .in("numero_facture", syndics.slice(i, i + 200));
+      if (error) throw new Error(`Classement des factures : ${error.message}`);
     }
     return bilan;
   });

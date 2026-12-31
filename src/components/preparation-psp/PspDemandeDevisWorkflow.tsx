@@ -101,7 +101,7 @@ export default function PspDemandeDevisWorkflow({
     queryKey: ["psp-suggestions", operation.id],
     queryFn: () =>
       fetchSuggestions({
-        data: { pspLigneId: operation.id, corpsEtat: operation.corps_etat, limite: 8 },
+        data: { pspLigneId: operation.id, limite: 8 },
       }),
     staleTime: 1000 * 60 * 10,
     retry: 1,

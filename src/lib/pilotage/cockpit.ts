@@ -16,6 +16,7 @@ export type Repere = {
   ton: TonStatut;
   texte: string;
   detail: string | null;
+  montant?: number;
   /** Opération à ouvrir. */
   op?: string;
   /** Page à ouvrir quand ce n'est pas une opération. */
@@ -32,6 +33,13 @@ export const jourParis = (d: Date | string): string => {
 };
 export const ajouterJours = (jour: string, n: number): string =>
   new Date(Date.parse(`${jour}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+
+export const jourLisible = (jour: string): string =>
+  new Date(`${jour}T00:00:00Z`).toLocaleDateString("fr-FR", {
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  });
 
 const nomLigne = (l: LigneOperation) => `${l.tranche} · ${l.nature ?? "Sans description"}`;
 const nomOp = (o: SuiviOperationVue) =>
@@ -91,17 +99,33 @@ export function prochainesEcheances({
         });
       }
   }
+  // Une ligne par fournisseur et par état : huit factures à payer ne font pas huit lignes.
+  const groupes = new Map<string, { etat: string; liste: Facture[] }>();
   for (const f of factures) {
     const etat = etatFacture(f);
     if (etat === "payee" || etat === "annulee" || !f.date_echeance) continue;
     if (!proche(f.date_echeance.slice(0, 10))) continue;
+    const cle = `${etat}:${f.numero_fournisseur ?? f.fournisseur ?? f.numero_facture}`;
+    const g = groupes.get(cle) ?? { etat, liste: [] };
+    g.liste.push(f);
+    groupes.set(cle, g);
+  }
+  for (const [cle, { etat, liste }] of groupes) {
+    const dates = liste.map((f) => f.date_echeance!.slice(0, 10)).sort();
+    const s = liste.length > 1 ? "s" : "";
+    const fin = dates.at(-1)!;
+    const etale = fin !== dates[0] ? `, jusqu'au ${jourLisible(fin)}` : "";
     reperes.push({
-      cle: `facture:${f.numero_facture}`,
-      date: f.date_echeance.slice(0, 10),
-      type: "Facture",
+      cle: `facture:${cle}`,
+      date: dates[0]!,
+      type: etat === "a_viser" ? "À viser" : "Paiement",
       ton: etat === "a_viser" ? "danger" : "neutre",
-      texte: f.fournisseur ?? `Facture ${f.numero_facture}`,
-      detail: `${money0(f.montant ?? 0)}, ${etat === "a_viser" ? "à viser" : "visée"}`,
+      texte: liste[0]!.fournisseur ?? `Facture ${liste[0]!.numero_facture}`,
+      detail:
+        etat === "a_viser"
+          ? `${liste.length} facture${s} à viser${etale}`
+          : `${liste.length} facture${s} visée${s}, à payer${etale}`,
+      montant: liste.reduce((t, f) => t + (f.montant ?? 0), 0),
       page: "/factures",
     });
   }

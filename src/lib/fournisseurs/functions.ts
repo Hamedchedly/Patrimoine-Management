@@ -51,6 +51,7 @@ import {
   type ProfilActivite,
   type ProfilNiveau,
 } from "./analyse.ts";
+import { activiteParLot, lotDe, lotDuCorpsEtat } from "./lots.ts";
 import { villeDeCommande, type TrancheGeo, type VilleGeoPure } from "../travaux/index.ts";
 import { toutLire } from "@/lib/lecture";
 import { extraireWNotes } from "../psp/validation";
@@ -102,6 +103,12 @@ const buildCommandeFournisseur = (r: Record<string, unknown>): CommandeFournisse
     fournisseur_source_code: String(r["numero_fournisseur"] ?? r["psp_fournisseur"] ?? "") || null,
   };
 };
+
+/** La commande rangée dans son lot de travaux, pour les analyses seulement. */
+const parLot = <T extends { corps_etat: string | null; descriptif: string | null }>(c: T): T => ({
+  ...c,
+  corps_etat: lotDe(c.corps_etat, c.descriptif),
+});
 
 /** Ligne analytique de la liste Fournisseurs (lecture seule, dérivée des commandes).
  * `id` vaut null pour les refs suivi (Ref ISIS) encore sans fiche dans le référentiel :
@@ -199,6 +206,8 @@ export const getFournisseursList = createServerFn({ method: "POST", strict: fals
       favoris_disponibles: false,
       activites_disponibles: false,
     };
+    // Un ancien lien peut porter un code corps d'état : il désigne le même lot.
+    const lotsCherches = data.corpsEtats?.map((c) => lotDuCorpsEtat(c) ?? c) ?? [];
     try {
       const { data: fournisseurs, error } = await db
         .from("fournisseurs")
@@ -225,7 +234,7 @@ export const getFournisseursList = createServerFn({ method: "POST", strict: fals
         const { data: actRows, error: eAct } = await db.from("fournisseur_activites").select("*");
         if (eAct) throw new Error(eAct.message);
         activitesDisponibles = true;
-        for (const r of (actRows ?? []) as ActiviteManuelle[]) {
+        for (const r of ((actRows ?? []) as ActiviteManuelle[]).map(activiteParLot)) {
           const arr = manuellesParFournisseur.get(r.fournisseur_id) ?? [];
           arr.push(r);
           manuellesParFournisseur.set(r.fournisseur_id, arr);
@@ -317,10 +326,10 @@ export const getFournisseursList = createServerFn({ method: "POST", strict: fals
       // Corps d'état disponibles (toutes les commandes suivi + Historique CMD).
       const corpsSet = new Set<string>();
       for (const arr of commandesParRef.values()) {
-        for (const c of arr) if (c.corps_etat) corpsSet.add(c.corps_etat);
+        for (const c of arr.map(parLot)) if (c.corps_etat) corpsSet.add(c.corps_etat);
       }
       for (const arr of commandesParFournisseur.values()) {
-        for (const c of arr) if (c.corps_etat) corpsSet.add(c.corps_etat);
+        for (const c of arr.map(parLot)) if (c.corps_etat) corpsSet.add(c.corps_etat);
       }
       const corps_disponibles = [...corpsSet].sort((a, b) => a.localeCompare(b));
 
@@ -366,7 +375,8 @@ export const getFournisseursList = createServerFn({ method: "POST", strict: fals
         manuelles: ActiviteManuelle[];
         favori: boolean;
       }): LigneFournisseurListe => {
-        const { f, ref, identifiants: ids, commandes, manuelles, favori } = params;
+        const { f, ref, identifiants: ids, manuelles, favori } = params;
+        const commandes = params.commandes.map(parLot);
         const profil = calculerProfilActivite(commandes);
         const { codes: codesPrincipaux, libelles: corpsPrincipauxLibelles } =
           corpsPrincipauxEffectifs(profil, manuelles);
@@ -425,8 +435,8 @@ export const getFournisseursList = createServerFn({ method: "POST", strict: fals
           nb_corps_etat: profil.corps.length,
           corps_etat_principal: profil.corps[0]?.corps_etat ?? null,
           niveau_corps_principal: profil.corps[0]?.niveau ?? null,
-          niveau_corps_recherche: data.corpsEtats?.length
-            ? meilleurNiveauCorps(profil, data.corpsEtats)
+          niveau_corps_recherche: lotsCherches.length
+            ? meilleurNiveauCorps(profil, lotsCherches)
             : null,
           famille,
           corps_principaux_effectifs: corpsPrincipauxLibelles,
@@ -498,8 +508,8 @@ export const getFournisseursList = createServerFn({ method: "POST", strict: fals
 
       // Filtres combinables.
       let result: LigneFournisseurListe[] = lignes;
-      if (data.corpsEtats?.length) {
-        result = result.filter((l) => correspondSurAuMoinsUnCorps(l.profil, data.corpsEtats ?? []));
+      if (lotsCherches.length) {
+        result = result.filter((l) => correspondSurAuMoinsUnCorps(l.profil, lotsCherches));
       }
       if (data.famille === "TCE") {
         result = result.filter((l) => l.profil.est_tce);
@@ -606,7 +616,7 @@ export const getFournisseurDetail = createServerFn({ method: "POST", strict: fal
           .eq("fournisseur_id", data.id);
         if (eAct) throw new Error(eAct.message);
         activitesDisponibles = true;
-        activites_manuel.push(...((actRows ?? []) as ActiviteManuelle[]));
+        activites_manuel.push(...((actRows ?? []) as ActiviteManuelle[]).map(activiteParLot));
       } catch {
         // table absente : aucune activité manuelle, aucune erreur bloquante.
       }
@@ -710,26 +720,27 @@ export const getFournisseurDetail = createServerFn({ method: "POST", strict: fal
       const kpis = calculerKpisFournisseur(commandes);
 
       // Profil d'activité (toutes années) + tableau des corps d'état.
-      const profil = calculerProfilActivite(commandes);
+      const profil = calculerProfilActivite(commandes.map(parLot));
       const corps_etat_table = profil.corps;
       const activites_effectives = calculerActivitesEffectives(profil, activites_manuel);
 
       // Corps d'état réellement disponibles dans le suivi annuel (jamais inventés).
       const { data: corpsRows } = await db
         .from("travaux_commandes")
-        .select("corps_etat")
+        .select("corps_etat, descriptif")
         .not("corps_etat", "is", null);
       const corpsDispoMap = new Map<
         string,
         { corps_etat: string; code: string; libelle: string }
       >();
-      for (const r of (corpsRows ?? []) as { corps_etat: string }[]) {
-        const { code } = extraireCorpsEtatCode(r.corps_etat);
+      for (const r of (corpsRows ?? []) as { corps_etat: string; descriptif: string | null }[]) {
+        const lot = lotDe(r.corps_etat, r.descriptif) ?? r.corps_etat;
+        const { code } = extraireCorpsEtatCode(lot);
         if (!code || corpsDispoMap.has(code)) continue;
         corpsDispoMap.set(code, {
-          corps_etat: r.corps_etat,
+          corps_etat: lot,
           code,
-          libelle: r.corps_etat,
+          libelle: lot,
         });
       }
       const corps_disponibles = [...corpsDispoMap.values()].sort((a, b) =>

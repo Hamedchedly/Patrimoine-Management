@@ -176,3 +176,97 @@ export const motifAPart = (
   const commande = exportees.get(f.numero_commande);
   return commande ? categorieAPart(commande) : "autre_secteur";
 };
+
+type FactureClassable = Pick<
+  Facture,
+  "numero_facture" | "fournisseur" | "numero_fournisseur" | "stade" | "date_visa"
+> & { categorie?: string | null };
+
+const cleFournisseur = (f: Pick<Facture, "fournisseur" | "numero_fournisseur">): string | null =>
+  f.numero_fournisseur?.trim() || f.fournisseur?.trim().toUpperCase() || null;
+
+/** Tous les classements d'un fournisseur vont dans le même sens, ou non. */
+export type RepereSyndic = "syndic" | "entreprise" | "mixte";
+
+export type FournisseurFactures<T> = {
+  cle: string;
+  nom: string;
+  numero: string | null;
+  factures: T[];
+  total: number;
+  aViser: number;
+  enAttente: number;
+  payees: number;
+  commandes: number;
+  derniere: string | null;
+  /** Au moins une facture porte une commande du Secteur 11, ou est un appel de fonds. */
+  secteur: boolean;
+  syndic: RepereSyndic;
+};
+
+/** Qui a envoyé des factures : une ligne par fournisseur, sans les factures annulées. */
+export const fournisseursDesFactures = <
+  T extends FactureClassable &
+    Pick<Facture, "montant" | "numero_commande" | "date_facture"> & { aPart: MotifAPart | null },
+>(
+  factures: T[],
+): FournisseurFactures<T>[] => {
+  const parCle = new Map<string, T[]>();
+  for (const f of factures) {
+    const cle = cleFournisseur(f);
+    if (!cle || etatFacture(f) === "annulee") continue;
+    parCle.set(cle, [...(parCle.get(cle) ?? []), f]);
+  }
+  const somme = (l: T[], etat?: EtatFacture) =>
+    l.reduce((t, f) => t + (!etat || etatFacture(f) === etat ? (f.montant ?? 0) : 0), 0);
+  return [...parCle]
+    .map(([cle, l]) => {
+      const syndics = l.filter((f) => f.categorie === "syndic").length;
+      return {
+        cle,
+        nom: l.find((f) => f.fournisseur)?.fournisseur ?? `Fournisseur ${cle}`,
+        numero: l[0]!.numero_fournisseur,
+        factures: l,
+        total: somme(l),
+        aViser: somme(l, "a_viser"),
+        enAttente: somme(l, "en_validation"),
+        payees: somme(l, "payee"),
+        commandes: new Set(l.map((f) => f.numero_commande).filter(Boolean)).size,
+        derniere: l.reduce<string | null>(
+          (d, f) => (f.date_facture && (!d || f.date_facture > d) ? f.date_facture : d),
+          null,
+        ),
+        secteur: l.some((f) => f.aPart !== "autre_secteur"),
+        syndic: (syndics === 0
+          ? "entreprise"
+          : syndics === l.length
+            ? "syndic"
+            : "mixte") as RepereSyndic,
+      };
+    })
+    .sort((a, b) => b.total - a.total || a.nom.localeCompare(b.nom, "fr"));
+};
+
+/**
+ * À l'import, les nouvelles factures d'un fournisseur dont toutes les factures sont classées
+ * « syndic » le sont aussi : le repère se pose une seule fois.
+ */
+export const nouvellesDeSyndics = (
+  importees: FactureClassable[],
+  connues: FactureClassable[],
+): string[] => {
+  const vues = new Set(connues.map((f) => f.numero_facture));
+  const autres = new Set<string>();
+  const syndics = new Set<string>();
+  for (const f of connues) {
+    const cle = cleFournisseur(f);
+    if (!cle || etatFacture(f) === "annulee") continue;
+    (f.categorie === "syndic" ? syndics : autres).add(cle);
+  }
+  return importees
+    .filter((f) => {
+      const cle = cleFournisseur(f);
+      return !!cle && !vues.has(f.numero_facture) && syndics.has(cle) && !autres.has(cle);
+    })
+    .map((f) => f.numero_facture);
+};

@@ -65,9 +65,9 @@ export default function FournisseursParLot() {
           />
         </div>
         <p className="max-w-3xl flex-1 basis-80 text-xs text-muted-foreground">
-          Classement d'après les commandes passées et les activités ajustées sur les fiches. Les
-          entreprises cochées d'office dans les demandes de devis groupées sont les premières de
-          chaque lot qui ont un e-mail.
+          Une entreprise figure dans un lot si elle y a eu une commande, ou si vous l'y avez ajoutée
+          sur sa fiche. Le lot vient de l'objet de la commande, puis de son corps d'état. Les
+          demandes de devis groupées cochent d'office les premières de chaque lot qui ont un e-mail.
         </p>
       </div>
 
@@ -112,13 +112,15 @@ export default function FournisseursParLot() {
                         )}
                       </span>
                     </span>
-                    {e.correspondance === "forte" ? (
+                    {e.ajoutee ? (
+                      <Badge variant="info">Choisie sur la fiche</Badge>
+                    ) : e.correspondance === "forte" && e.commandes_corps_etat > 1 ? (
                       <Badge variant="succes">Habituelle</Badge>
                     ) : null}
                     <span className="tabnum shrink-0 text-right text-xs text-muted-foreground">
                       {e.commandes_corps_etat > 0
                         ? `${e.commandes_corps_etat} commande${e.commandes_corps_etat > 1 ? "s" : ""}`
-                        : "Activité compatible"}
+                        : "Aucune commande"}
                     </span>
                   </li>
                 ))}

@@ -30,9 +30,9 @@ import {
   type ProfilActivite,
   type ProfilNiveau,
   calculerProfilActivite,
-  extraireCorpsEtatCode,
   meilleurNiveauCorps,
 } from "../fournisseurs/analyse.ts";
+import { activiteParLot, lotDe, lotDuCorpsEtat } from "../fournisseurs/lots.ts";
 import type { PspCategorie } from "./prep.ts";
 
 // ── Types d'entrée (formes réelles des tables Supabase) ─────────────────────
@@ -959,6 +959,8 @@ export const recommanderEntreprises = (input: {
   historique: Array<{
     fournisseur_id: string;
     corps_etat: string | null;
+    /** Objet de la commande : il prime sur un code trop vague ou faux. */
+    objet?: string | null;
     montant: number | null;
     annee: number | null;
   }>;
@@ -966,7 +968,10 @@ export const recommanderEntreprises = (input: {
   corps_etat_operation: string | null;
   limite?: number;
 }): SuggestionEntreprise[] => {
-  const { fournisseurs, historique, activites = [], corps_etat_operation, limite = 20 } = input;
+  const { fournisseurs, historique, limite = 20 } = input;
+  // Tout se compare par lot de travaux : une commande « Toitures » compte pour « Couvertures ».
+  const corps_etat_operation = lotDuCorpsEtat(input.corps_etat_operation);
+  const activites = (input.activites ?? []).map(activiteParLot);
   const corpsOpNormalise = normaliserTexte(corps_etat_operation);
   const familleOp = classerCorpsEtatDansFamille(corps_etat_operation);
 
@@ -976,7 +981,7 @@ export const recommanderEntreprises = (input: {
   >();
   for (const h of historique) {
     const liste = parFournisseur.get(h.fournisseur_id) ?? [];
-    liste.push(h);
+    liste.push({ ...h, corps_etat: lotDe(h.corps_etat, h.objet) });
     parFournisseur.set(h.fournisseur_id, liste);
   }
 
@@ -987,13 +992,7 @@ export const recommanderEntreprises = (input: {
       commandesF.length > 0 ? calculerProfilActivite(commandesF) : null;
 
     const commandesCorps = corpsOpNormalise
-      ? commandesF.filter((c) => {
-          const { code } = extraireCorpsEtatCode(c.corps_etat);
-          return (
-            normaliserTexte(code) === corpsOpNormalise ||
-            normaliserTexte(c.corps_etat).includes(corpsOpNormalise)
-          );
-        }).length
+      ? commandesF.filter((c) => normaliserTexte(c.corps_etat) === corpsOpNormalise).length
       : commandesF.length;
 
     const activiteManuelle = activites.find(
@@ -1001,8 +1000,7 @@ export const recommanderEntreprises = (input: {
         a.fournisseur_id === f.id &&
         (corpsOpNormalise === ""
           ? true
-          : normaliserTexte(a.corps_etat_code) === corpsOpNormalise ||
-            normaliserTexte(a.corps_etat_libelle).includes(corpsOpNormalise)),
+          : normaliserTexte(a.corps_etat_libelle) === corpsOpNormalise),
     );
 
     let niveau: ProfilNiveau | null = null;

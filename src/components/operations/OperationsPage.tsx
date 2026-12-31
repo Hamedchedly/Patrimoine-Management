@@ -185,6 +185,7 @@ export default function OperationsPage({
             id: d.id,
             entreprise: d.entreprise || e.entreprise,
             statut: d.statut,
+            montant: d.montant,
           })),
         ),
       }))

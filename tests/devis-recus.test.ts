@@ -3,6 +3,7 @@ import test from "node:test";
 
 import { listeOperationsMail } from "../src/lib/psp/devis.groupes.ts";
 import {
+  demandeOuverte,
   fichierDevisRecusSchema,
   memeEntreprise,
   proposerOperations,
@@ -91,4 +92,15 @@ test("format de l'agent : date et montant contrôlés", () => {
   assert.ok(fichierDevisRecusSchema.safeParse(fichier({ montant_ht: 1200.5 })).success);
   assert.ok(!fichierDevisRecusSchema.safeParse(fichier({ recu_le: "12/01/2027" })).success);
   assert.ok(!fichierDevisRecusSchema.safeParse(fichier({ montant_ht: "1 200" })).success);
+});
+
+test("un devis marqué reçu sans montant est complété, pas doublé", () => {
+  const op = {
+    id: "1",
+    tranche: "1000",
+    adresse: null,
+    nature: null,
+    demandes: [{ id: "d1", entreprise: "Entreprise Essai", statut: "recu", montant: null }],
+  };
+  assert.equal(demandeOuverte(op, "Entreprise Essai"), "d1");
 });

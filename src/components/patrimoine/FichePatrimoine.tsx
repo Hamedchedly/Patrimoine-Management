@@ -4,6 +4,7 @@ import { Link } from "@tanstack/react-router";
 import { ClipboardList, SquarePen, Wrench } from "lucide-react";
 
 import { EtatErreur, EtatVide } from "@/components/commun/Etats";
+import { BandeauChiffres } from "@/components/commun/Indicateurs";
 import { RepereTravaux } from "@/components/commun/RepereTravaux";
 import { Segments } from "@/components/commun/Segments";
 import CartePatrimoine from "@/components/patrimoine/CartePatrimoine";
@@ -128,6 +129,9 @@ export default function FichePatrimoine({
   const vueVisible = vue === "historique" && !scope ? undefined : vue;
 
   const deLAnnee = exercices.find((e) => e.annee === exercice);
+  const prevu = deLAnnee?.budget ?? 0;
+  const engage = deLAnnee?.engage ?? 0;
+  const ecart = prevu > 0 ? prevu - engage : 0;
   const montant = (n: number | undefined) => (lignes ? money0(n ?? 0) : erreurLignes ? "–" : "…");
   const voirAnnee = (annee: number) =>
     setDetail({
@@ -176,54 +180,51 @@ export default function FichePatrimoine({
             </div>
           </div>
         </div>
-        <dl className="grid grid-cols-2 gap-px border-t bg-border sm:grid-cols-[repeat(5,minmax(0,1fr))] [&>:last-child]:max-sm:col-span-2">
-          <Chiffre
-            label="Logements"
-            valeur={resume.logements.toLocaleString("fr-FR")}
-            note={resume.garages ? `et ${pluriel(resume.garages, "garage")}` : undefined}
-          />
-          {rue ? (
-            <Chiffre
-              label="Commandes ici"
-              valeur={lignes ? commandes.length : "…"}
-              note={lignes && commandes.length ? `${money0(engageAdresse)} au total` : undefined}
-            />
-          ) : (
-            <Chiffre
-              label="Adresses"
-              valeur={resume.adresses.toLocaleString("fr-FR")}
-              note={tranche ? undefined : pluriel(resume.tranches, "tranche")}
-            />
-          )}
-          <Chiffre
-            label={`Prévu ${exercice}`}
-            valeur={montant(deLAnnee?.budget)}
-            note={rue ? "sur la tranche" : undefined}
-          />
-          <Chiffre
-            label={`Engagé ${exercice}`}
-            valeur={montant(deLAnnee?.engage)}
-            danger={!!deLAnnee && deLAnnee.budget > 0 && deLAnnee.engage > deLAnnee.budget}
-            note={
-              deLAnnee && deLAnnee.budget > 0 && deLAnnee.engage > deLAnnee.budget
-                ? `${money0(deLAnnee.engage - deLAnnee.budget)} de dépassement`
-                : deLAnnee && deLAnnee.budget > 0
-                  ? `${Math.round((deLAnnee.engage / deLAnnee.budget) * 100)} % du prévu`
-                  : undefined
-            }
-          />
-          <Chiffre
-            label={`Payé ${exercice}`}
-            valeur={montant(deLAnnee?.paye)}
-            note={
-              deLAnnee ? (
+        <BandeauChiffres
+          className="border-t"
+          chiffres={[
+            {
+              label: "Logements",
+              valeur: resume.logements.toLocaleString("fr-FR"),
+              note: resume.garages ? `et ${pluriel(resume.garages, "garage")}` : undefined,
+            },
+            rue
+              ? {
+                  label: "Commandes ici",
+                  valeur: lignes ? commandes.length : "…",
+                  note: commandes.length ? `${money0(engageAdresse)} au total` : undefined,
+                }
+              : {
+                  label: "Adresses",
+                  valeur: resume.adresses.toLocaleString("fr-FR"),
+                  note: tranche ? undefined : pluriel(resume.tranches, "tranche"),
+                },
+            {
+              label: `Prévu ${exercice}`,
+              valeur: montant(deLAnnee?.budget),
+              note: rue ? "sur la tranche" : undefined,
+            },
+            {
+              label: `Engagé ${exercice}`,
+              valeur: montant(deLAnnee?.engage),
+              danger: ecart < 0,
+              note: !prevu
+                ? undefined
+                : ecart < 0
+                  ? `${money0(-ecart)} de dépassement`
+                  : `${Math.round((engage / prevu) * 100)} % du prévu`,
+            },
+            {
+              label: `Payé ${exercice}`,
+              valeur: montant(deLAnnee?.paye),
+              note: deLAnnee ? (
                 <button type="button" className={LIEN} onClick={() => voirAnnee(exercice)}>
                   Voir le détail
                 </button>
-              ) : undefined
-            }
-          />
-        </dl>
+              ) : undefined,
+            },
+          ]}
+        />
       </section>
 
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
@@ -374,30 +375,6 @@ function NoteTranche({ tranche }: { tranche: string | undefined }) {
     <p className="border-b bg-muted/40 px-4 py-2 text-xs text-muted-foreground">
       Le budget se suit par tranche : voici celui de toute la tranche {tranche}.
     </p>
-  );
-}
-
-function Chiffre({
-  label,
-  valeur,
-  note,
-  danger = false,
-}: {
-  label: string;
-  valeur: ReactNode;
-  note?: ReactNode;
-  danger?: boolean;
-}) {
-  return (
-    <div className="bg-card px-4 py-2.5">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd>
-        <span className={cn("tabnum block text-base font-semibold", danger && "text-destructive")}>
-          {valeur}
-        </span>
-        {note ? <span className="block text-xs text-muted-foreground">{note}</span> : null}
-      </dd>
-    </div>
   );
 }
 

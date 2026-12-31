@@ -24,8 +24,6 @@ import {
   Upload,
   History,
   AlertCircle,
-  ArrowUp,
-  ArrowDown,
   SlidersHorizontal,
   Loader2,
   RefreshCw,
@@ -78,6 +76,7 @@ import {
 import { AXES, type LigneBudget } from "@/lib/travaux/repartition";
 import { lignesSansCommandeDe } from "@/lib/travaux/lignesBudget";
 import { exporterFacturation } from "@/lib/travaux/repartition.export";
+import { EnTeteTri } from "@/components/commun/EnTeteTri";
 import { Segments } from "@/components/commun/Segments";
 import BandeauFinancier from "@/components/pilotage/BandeauFinancier";
 import { useIndices } from "@/components/pilotage/useIndices";
@@ -1475,31 +1474,31 @@ function DashboardTravauxPage() {
                   <table className="tableau min-w-[1080px]">
                     <thead>
                       <tr>
-                        <EnteteTri cle="numero_commande" tri={sortConfig} surTri={toggleSort}>
+                        <EnTeteTri cle="numero_commande" tri={sortConfig} surTri={toggleSort}>
                           Commande
-                        </EnteteTri>
-                        <EnteteTri cle="tranche_code" tri={sortConfig} surTri={toggleSort}>
+                        </EnTeteTri>
+                        <EnTeteTri cle="tranche_code" tri={sortConfig} surTri={toggleSort}>
                           Tranche
-                        </EnteteTri>
-                        <EnteteTri cle="city" tri={sortConfig} surTri={toggleSort}>
+                        </EnTeteTri>
+                        <EnTeteTri cle="city" tri={sortConfig} surTri={toggleSort}>
                           Adresse
-                        </EnteteTri>
-                        <EnteteTri cle="descriptif" tri={sortConfig} surTri={toggleSort}>
+                        </EnTeteTri>
+                        <EnTeteTri cle="descriptif" tri={sortConfig} surTri={toggleSort}>
                           Travaux
-                        </EnteteTri>
+                        </EnTeteTri>
                         <th>Catégorie</th>
-                        <EnteteTri cle="fournisseur" tri={sortConfig} surTri={toggleSort}>
+                        <EnTeteTri cle="fournisseur" tri={sortConfig} surTri={toggleSort}>
                           Entreprise
-                        </EnteteTri>
-                        <EnteteTri cle="budget" tri={sortConfig} surTri={toggleSort} droite>
+                        </EnTeteTri>
+                        <EnTeteTri cle="budget" tri={sortConfig} surTri={toggleSort} droite>
                           Budget
-                        </EnteteTri>
-                        <EnteteTri cle="engage" tri={sortConfig} surTri={toggleSort} droite>
+                        </EnTeteTri>
+                        <EnTeteTri cle="engage" tri={sortConfig} surTri={toggleSort} droite>
                           Engagé
-                        </EnteteTri>
-                        <EnteteTri cle="paye" tri={sortConfig} surTri={toggleSort} droite>
+                        </EnTeteTri>
+                        <EnTeteTri cle="paye" tri={sortConfig} surTri={toggleSort} droite>
                           Payé
-                        </EnteteTri>
+                        </EnTeteTri>
                         <th>État</th>
                         <th>
                           <span className="sr-only">Anomalies</span>
@@ -1852,39 +1851,6 @@ function Legende({ couleur, children }: { couleur: string; children: ReactNode }
       <span className="size-2 rounded-full" style={{ backgroundColor: couleur }} aria-hidden />
       {children}
     </li>
-  );
-}
-
-function EnteteTri({
-  cle,
-  tri,
-  surTri,
-  droite = false,
-  children,
-}: {
-  cle: string;
-  tri: { key: string; direction: "asc" | "desc" } | null;
-  surTri: (cle: string) => void;
-  droite?: boolean;
-  children: ReactNode;
-}) {
-  const actif = tri?.key === cle;
-  const Icone = tri?.direction === "asc" ? ArrowUp : ArrowDown;
-  return (
-    <th aria-sort={actif ? (tri.direction === "asc" ? "ascending" : "descending") : "none"}>
-      <button
-        type="button"
-        onClick={() => surTri(cle)}
-        className={cn(
-          "flex cursor-pointer items-center gap-1 whitespace-nowrap hover:text-foreground",
-          droite && "ml-auto",
-          actif && "text-foreground",
-        )}
-      >
-        {children}
-        {actif ? <Icone className="size-3" /> : null}
-      </button>
-    </th>
   );
 }
 

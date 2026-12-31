@@ -1,31 +1,25 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
-import { ArrowDown, ArrowUp, Plus, Search, Star, X } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Plus, Search, Star } from "lucide-react";
 import * as SliderPrimitive from "@radix-ui/react-slider";
 import { toast } from "sonner";
 
 import PageHeader, { LARGEUR_PAGE } from "@/components/PageHeader";
 import { EtatChargement, EtatErreur, EtatVide } from "@/components/commun/Etats";
+import { EnTeteTri, EnTeteTris, type Tri } from "@/components/commun/EnTeteTri";
+import { PucesFiltres, type FiltreActif } from "@/components/commun/PucesFiltres";
 import { Segments } from "@/components/commun/Segments";
 import { cn } from "@/lib/utils";
 import NiveauBadge from "@/components/NiveauBadge";
+import AjouterFournisseurDialog from "@/components/fournisseurs/AjouterFournisseurDialog";
+import CorpsEtatMultiSelect from "@/components/fournisseurs/CorpsEtatMultiSelect";
 import FournisseursParLot from "@/components/fournisseurs/FournisseursParLot";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import {
   Select,
   SelectContent,
@@ -34,27 +28,29 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import {
   creerFournisseurDepuisRef,
   createFournisseur,
   getFournisseursList,
   type LigneFournisseurListe,
 } from "@/lib/fournisseurs/functions";
 import { useFavorisLocal } from "@/lib/fournisseurs/favoris.hooks";
-import { libelleEntreprise, premierePropositionCorpsEtat } from "@/lib/fournisseurs";
+import { libelleEntreprise } from "@/lib/fournisseurs";
 import { ORDRE_NIVEAU, PROFIL_TON, trierLignes } from "@/lib/fournisseurs/analyse";
-import { money0, money2, pct } from "@/lib/formats";
+import { money0, pct } from "@/lib/formats";
 import { formatDateCommandeFr } from "@/lib/psp/validation";
-import { CarteChiffre } from "@/components/commun/Indicateurs";
+import { BandeauChiffres } from "@/components/commun/Indicateurs";
 import EvoCell from "@/components/EvoCell";
-import Labeled from "@/components/Labeled";
+
+const PROFILS: Record<string, string> = {
+  principal: "Principal",
+  secondaire: "Secondaire",
+  occasionnel: "Occasionnel",
+};
+const ACTIVITES: Record<string, string> = {
+  annee: "Actif sur l'année",
+  "3ans": "Actif sur 3 ans",
+  "5ans": "Actif sur 5 ans",
+};
 
 const montantMoyen = (lignes: LigneFournisseurListe[]) => {
   const n = lignes.reduce((t, l) => t + l.commandes_annee, 0);
@@ -143,29 +139,19 @@ export const Route = createFileRoute("/fournisseurs/")({
   component: FournisseursPage,
 });
 
-/** Colonne « Activités principales » : corps d'état à niveau EFFECTIF principal (codes conservés).
- *  V8.16p — repli : si aucune activité « principale », affiche l'activité la plus forte avec son
- *  niveau (règle utilisateur : un petit fournisseur doit montrer son activité réelle). */
+/** Corps d'état à niveau effectif principal ; à défaut, l'activité la plus forte et son niveau. */
 function ActivitesPrincipalesCell({ ligne }: { ligne: LigneFournisseurListe }) {
   const corps = ligne.corps_principaux_effectifs;
-  if (corps.length) {
-    return (
-      <span className="block max-w-[320px] text-xs leading-tight text-muted-foreground">
-        {corps.slice(0, 5).join(" · ")}
-      </span>
-    );
-  }
-  if (ligne.corps_etat_principal) {
-    return (
-      <span className="flex max-w-[320px] flex-wrap items-center gap-1.5 text-xs leading-tight text-muted-foreground">
-        <span>{ligne.corps_etat_principal}</span>
-        {ligne.niveau_corps_principal && ligne.niveau_corps_principal !== "principal" && (
-          <NiveauBadge niveau={ligne.niveau_corps_principal} />
-        )}
-      </span>
-    );
-  }
-  return <span className="block max-w-[320px] text-xs leading-tight text-muted-foreground">—</span>;
+  if (corps.length) return <span className="line-clamp-2">{corps.slice(0, 5).join(", ")}</span>;
+  if (!ligne.corps_etat_principal) return <span className="block">–</span>;
+  return (
+    <span className="flex flex-wrap items-center gap-1.5">
+      {ligne.corps_etat_principal}
+      {ligne.niveau_corps_principal && ligne.niveau_corps_principal !== "principal" ? (
+        <NiveauBadge niveau={ligne.niveau_corps_principal} />
+      ) : null}
+    </span>
+  );
 }
 
 /** Colonne « Famille » : classification métier CEA / CVC-P / TCE / AUTRE (jamais un corps). */
@@ -388,14 +374,11 @@ function FournisseursPage() {
     });
   };
 
-  const sortIndicator = (key: string) =>
-    sort?.key === key ? (
-      sort.dir === "desc" ? (
-        <ArrowDown className="ml-1 inline size-3.5" />
-      ) : (
-        <ArrowUp className="ml-1 inline size-3.5" />
-      )
-    ) : null;
+  const triAffiche: Tri = sort
+    ? { key: sort.key, direction: sort.dir }
+    : marche.sort
+      ? { key: "part", direction: marche.sort }
+      : null;
 
   // Création d'une fiche depuis une Ref ISIS (nom jamais inventé : « À renseigner »).
   const renseignerRef = async (ref: string) => {
@@ -417,6 +400,52 @@ function FournisseursPage() {
     }
   };
 
+  const puces: FiltreActif[] = [
+    ...(query ? [{ cle: "q", texte: `« ${query} »`, retirer: () => setQuery("") }] : []),
+    ...corpsEtats.map((c) => ({
+      cle: `corps-${c}`,
+      texte: c,
+      retirer: () => setCorpsEtats(corpsEtats.filter((x) => x !== c)),
+    })),
+    ...(famille
+      ? [
+          {
+            cle: "famille",
+            texte: `Famille ${famille === "AUTRE" ? "Autre" : famille}`,
+            retirer: () => setFamille(""),
+          },
+        ]
+      : []),
+    ...(profil
+      ? [{ cle: "profil", texte: PROFILS[profil] ?? profil, retirer: () => setProfil("") }]
+      : []),
+    ...(activite
+      ? [
+          {
+            cle: "activite",
+            texte: ACTIVITES[activite] ?? activite,
+            retirer: () => setActivite(""),
+          },
+        ]
+      : []),
+    ...(anneeDe || anneeFin
+      ? [
+          {
+            cle: "annees",
+            texte: `De ${plageEffective.de} à ${plageEffective.fin}`,
+            retirer: () => {
+              setAnneeDe(null);
+              setAnneeFin(null);
+            },
+          },
+        ]
+      : []),
+    ...(favorisOnly
+      ? [{ cle: "favoris", texte: "Favoris", retirer: () => setFavorisOnly(false) }]
+      : []),
+  ];
+  const partMax = Math.max(0, ...triees.map((l) => partDe(l, marche.mode) ?? 0));
+
   return (
     <div className="min-h-screen bg-background">
       <PageHeader
@@ -435,428 +464,213 @@ function FournisseursPage() {
             ]}
           />
         }
+        bas={
+          vue === "lots" ? undefined : (
+            <div className="space-y-2">
+              <div
+                className={cn(
+                  "flex flex-wrap items-center gap-2",
+                  !plusDeFiltres && "max-sm:[&>*:nth-child(n+3)]:hidden",
+                )}
+              >
+                <div className="relative w-full sm:w-60">
+                  <Search className="absolute left-3 top-2.5 size-4 text-muted-foreground" />
+                  <Input
+                    aria-label="Nom d'entreprise ou identifiant"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder="Entreprise ou identifiant"
+                    className="pl-9"
+                  />
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="sm:hidden"
+                  aria-expanded={plusDeFiltres}
+                  onClick={() => setPlusDeFiltres((v) => !v)}
+                >
+                  {plusDeFiltres ? "Moins de filtres" : "Plus de filtres"}
+                </Button>
+                <CorpsEtatMultiSelect
+                  options={corpsDisponibles}
+                  selected={corpsEtats}
+                  onChange={setCorpsEtats}
+                />
+                <Choix
+                  label="Famille"
+                  tous="Toutes les familles"
+                  valeur={famille}
+                  surChange={setFamille}
+                  options={{ CEA: "CEA", "CVC-P": "CVC-P", TCE: "TCE", AUTRE: "Autre" }}
+                />
+                <Choix
+                  label="Profil d'activité"
+                  tous="Tous les profils"
+                  valeur={profil}
+                  surChange={setProfil}
+                  options={PROFILS}
+                />
+                <Choix
+                  label="Activité"
+                  tous="Toutes périodes"
+                  valeur={activite}
+                  surChange={setActivite}
+                  options={ACTIVITES}
+                />
+                <div className="flex h-9 w-60 items-center gap-2 text-xs text-muted-foreground">
+                  <span className="tabnum shrink-0">{plageEffective.de}</span>
+                  <SliderPrimitive.Root
+                    className="relative flex w-full touch-none select-none items-center"
+                    min={anneesMin}
+                    max={anneesMax}
+                    step={1}
+                    value={[plageEffective.de, plageEffective.fin]}
+                    onValueChange={(v) => {
+                      setAnneeDe(v[0] ?? null);
+                      setAnneeFin(v[1] ?? null);
+                    }}
+                  >
+                    <SliderPrimitive.Track className="relative h-1.5 w-full grow overflow-hidden rounded-full bg-secondary">
+                      <SliderPrimitive.Range className="absolute h-full bg-primary" />
+                    </SliderPrimitive.Track>
+                    {["Première année", "Dernière année"].map((l) => (
+                      <SliderPrimitive.Thumb
+                        key={l}
+                        aria-label={l}
+                        className="block size-4 rounded-full border-2 border-primary bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      />
+                    ))}
+                  </SliderPrimitive.Root>
+                  <span className="tabnum shrink-0">{plageEffective.fin}</span>
+                </div>
+                <Button
+                  variant={favorisOnly ? "default" : "outline"}
+                  size="sm"
+                  aria-pressed={favorisOnly}
+                  onClick={() => setFavorisOnly((v) => !v)}
+                  disabled={!favorisDisponibles}
+                >
+                  <Star className={`size-4 ${favorisOnly ? "fill-current" : ""}`} /> Favoris
+                </Button>
+                <label className="flex cursor-pointer items-center gap-2 text-sm">
+                  <Checkbox
+                    checked={sansCmdVisible}
+                    onCheckedChange={(v) => setSansCmdVisible(v === true)}
+                  />
+                  Afficher les entreprises sans commande
+                </label>
+              </div>
+              <PucesFiltres filtres={puces} surEffacer={() => puces.forEach((p) => p.retirer())} />
+            </div>
+          )
+        }
       >
         <Button onClick={() => setOpen(true)}>
           <Plus className="size-4" /> Ajouter un fournisseur
         </Button>
       </PageHeader>
 
-      <main className={cn(LARGEUR_PAGE.large, "space-y-4 py-6")}>
+      <main className={cn(LARGEUR_PAGE.large, "space-y-4 py-4")}>
         {vue === "lots" ? (
           <FournisseursParLot />
+        ) : error ? (
+          <EtatErreur erreur={error} surReessayer={() => void refetch()} />
+        ) : isPending ? (
+          <EtatChargement libelle="Chargement des fournisseurs…" />
+        ) : lignes.length === 0 && !filtresActifs ? (
+          <EtatVide
+            titre="Aucun fournisseur pour l'instant"
+            texte="Importez le suivi budgétaire pour les créer automatiquement, ou ajoutez une entreprise à la main."
+            action={
+              <Button asChild variant="outline">
+                <Link to="/import-travaux">Importer le suivi budgétaire</Link>
+              </Button>
+            }
+          />
         ) : (
           <>
-            {lignes.length === 0 && data && !filtresActifs ? (
-              <EtatVide
-                titre="Aucun fournisseur pour l'instant"
-                texte="Importez le suivi budgétaire pour les créer automatiquement, ou ajoutez une entreprise à la main."
-                action={
-                  <Button asChild variant="outline">
-                    <Link to="/import-travaux">Importer le suivi budgétaire</Link>
-                  </Button>
-                }
-              />
-            ) : null}
-
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              <CarteChiffre label="Entreprises" valeur={triees.length} />
-              <CarteChiffre
-                label="Commandes"
-                valeur={triees.reduce((n, l) => n + l.commandes_annee, 0)}
-                note={`Du ${plageEffective.de} au ${plageEffective.fin}`}
-              />
-              <CarteChiffre
-                label="Montant commandé"
-                valeur={money0(triees.reduce((n, l) => n + l.montant_annee, 0))}
-              />
-              <CarteChiffre label="Montant moyen par commande" valeur={montantMoyen(triees)} />
-            </div>
-
-            <Button
-              variant="outline"
-              size="sm"
-              className="sm:hidden"
-              aria-expanded={plusDeFiltres}
-              onClick={() => setPlusDeFiltres((v) => !v)}
-            >
-              {plusDeFiltres ? "Moins de filtres" : "Plus de filtres"}
-            </Button>
-            <Card>
-              <CardContent
-                className={cn(
-                  "grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4",
-                  !plusDeFiltres && "max-sm:[&>*:nth-child(n+3)]:hidden",
-                )}
-              >
-                <div className="space-y-1">
-                  <Label>Nom entreprise ou identifiant</Label>
-                  <div className="relative">
-                    <Search className="absolute left-3 top-2.5 size-4 text-muted-foreground" />
-                    <Input
-                      value={query}
-                      onChange={(e) => setQuery(e.target.value)}
-                      placeholder="Dupont, 12562, 218021…"
-                      className="pl-9"
-                    />
-                  </div>
-                </div>
-                <div className="space-y-1">
-                  <Label>Corps d'état</Label>
-                  <CorpsEtatMultiSelect
-                    options={corpsDisponibles}
-                    selected={corpsEtats}
-                    onChange={setCorpsEtats}
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label>Famille</Label>
-                  <Select
-                    value={famille}
-                    onValueChange={(v) => setFamille(v === "toutes" ? "" : v)}
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Toutes" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="toutes">Toutes</SelectItem>
-                      <SelectItem value="CEA">CEA</SelectItem>
-                      <SelectItem value="CVC-P">CVC-P</SelectItem>
-                      <SelectItem value="TCE">TCE</SelectItem>
-                      <SelectItem value="AUTRE">Autre</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-1">
-                  <Label>Années</Label>
-                  <div className="flex items-center gap-2 pt-2">
-                    <span className="w-10 shrink-0 text-right font-mono text-xs text-muted-foreground">
-                      {plageEffective.de}
-                    </span>
-                    <SliderPrimitive.Root
-                      className="relative flex w-full touch-none select-none items-center"
-                      min={anneesMin}
-                      max={anneesMax}
-                      step={1}
-                      value={[plageEffective.de, plageEffective.fin]}
-                      onValueChange={(v) => {
-                        const de = v[0] ?? null;
-                        const fin = v[1] ?? null;
-                        setAnneeDe(de);
-                        setAnneeFin(fin);
-                      }}
-                    >
-                      <SliderPrimitive.Track className="relative h-1.5 w-full grow overflow-hidden rounded-full bg-secondary">
-                        <SliderPrimitive.Range className="absolute h-full bg-primary" />
-                      </SliderPrimitive.Track>
-                      <SliderPrimitive.Thumb className="block h-4 w-4 rounded-full border-2 border-primary/40 bg-card shadow transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" />
-                      <SliderPrimitive.Thumb className="block h-4 w-4 rounded-full border-2 border-primary/40 bg-card shadow transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" />
-                    </SliderPrimitive.Root>
-                    <span className="w-10 shrink-0 font-mono text-xs text-muted-foreground">
-                      {plageEffective.fin}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between pt-1">
-                    <p className="text-xs text-muted-foreground">
-                      Du {plageEffective.de} au {plageEffective.fin}
-                    </p>
-                    <button
-                      type="button"
-                      className="text-xs font-medium text-primary hover:underline"
-                      onClick={() => {
-                        setAnneeDe(null);
-                        setAnneeFin(null);
-                      }}
-                    >
-                      Toutes
-                    </button>
-                  </div>
-                </div>
-                <div className="space-y-1">
-                  <Label>Profil d'activité</Label>
-                  <Select value={profil} onValueChange={(v) => setProfil(v === "tous" ? "" : v)}>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Tous" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="tous">Tous</SelectItem>
-                      <SelectItem value="principal">Principal</SelectItem>
-                      <SelectItem value="secondaire">Secondaire</SelectItem>
-                      <SelectItem value="occasionnel">Occasionnel</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-1">
-                  <Label>Activité</Label>
-                  <Select
-                    value={activite}
-                    onValueChange={(v) => setActivite(v === "toute" ? "" : v)}
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Toutes périodes" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="toute">Toutes périodes</SelectItem>
-                      <SelectItem value="annee">Actif sur l'année</SelectItem>
-                      <SelectItem value="3ans">Actif sur 3 ans</SelectItem>
-                      <SelectItem value="5ans">Actif sur 5 ans</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="flex flex-wrap items-end gap-4">
-                  <div className="flex items-center gap-2">
-                    <Checkbox
-                      id="sansCmd"
-                      checked={sansCmdVisible}
-                      onCheckedChange={(v) => setSansCmdVisible(v !== false)}
-                    />
-                    <Label htmlFor="sansCmd" className="text-sm font-normal leading-none">
-                      Afficher les entreprises sans commande
-                    </Label>
-                  </div>
-                  <Button
-                    variant={favorisOnly ? "default" : "outline"}
-                    onClick={() => setFavorisOnly((v) => !v)}
-                    disabled={!favorisDisponibles}
-                  >
-                    <Star className={`size-4 ${favorisOnly ? "fill-current" : ""}`} /> Favoris
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-
-            {error ? (
-              <EtatErreur erreur={error} surReessayer={() => void refetch()} />
-            ) : isPending ? (
-              <EtatChargement libelle="Chargement des fournisseurs…" />
-            ) : (
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-base">
-                    {triees.length} entreprise{triees.length > 1 ? "s" : ""}
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="p-0">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead className="w-10">★</TableHead>
-                        <TableHead
-                          className="cursor-pointer select-none"
-                          onClick={() => sortClick("ref_isis")}
-                        >
-                          Ref ISIS {sortIndicator("ref_isis")}
-                        </TableHead>
-                        <TableHead
-                          className="cursor-pointer select-none"
-                          onClick={() => sortClick("nom")}
-                        >
-                          Entreprise {sortIndicator("nom")}
-                        </TableHead>
-                        <TableHead
-                          className="cursor-pointer select-none"
-                          onClick={() => sortClick("activites")}
-                        >
-                          Activités principales {sortIndicator("activites")}
-                        </TableHead>
-                        <TableHead
-                          className="cursor-pointer select-none"
-                          onClick={() => sortClick("famille")}
-                        >
-                          Famille {sortIndicator("famille")}
-                        </TableHead>
-                        <TableHead
-                          className="cursor-pointer select-none"
-                          onClick={() => sortClick("derniere_commande_date")}
-                        >
-                          Dernière commande {sortIndicator("derniere_commande_date")}
-                        </TableHead>
-                        <TableHead
-                          className="cursor-pointer select-none text-right"
-                          onClick={() => sortClick("commandes_annee")}
-                        >
-                          Commandes {sortIndicator("commandes_annee")}
-                        </TableHead>
-                        <TableHead
-                          className="cursor-pointer select-none text-right"
-                          onClick={() => sortClick("montant_annee")}
-                        >
-                          Montant {sortIndicator("montant_annee")}
-                        </TableHead>
-                        <TableHead
-                          className="cursor-pointer select-none text-right"
-                          onClick={() => sortClick("evolution_montant")}
-                        >
-                          Évolution {sortIndicator("evolution_montant")}
-                        </TableHead>
-                        <TableHead
-                          className="cursor-pointer select-none text-right"
-                          onClick={marcheClick}
-                        >
-                          {marche.sort
-                            ? marche.mode === "principaux"
-                              ? "Part de marché — principaux"
-                              : "Part de marché — tous"
-                            : "Part de marché"}{" "}
-                          {marche.sort ? (
-                            marche.sort === "desc" ? (
-                              <ArrowDown className="ml-1 inline size-3.5" />
-                            ) : (
-                              <ArrowUp className="ml-1 inline size-3.5" />
-                            )
-                          ) : null}
-                        </TableHead>
-                        <TableHead
-                          className="cursor-pointer select-none text-right"
-                          onClick={() => sortClick("nb_corps_etat")}
-                        >
-                          Nb corps d'état {sortIndicator("nb_corps_etat")}
-                        </TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {triees.length === 0 ? (
-                        <TableRow>
-                          <TableCell
-                            colSpan={11}
-                            className="py-6 text-center text-sm text-muted-foreground"
-                          >
-                            Aucun fournisseur ne correspond aux critères.
-                          </TableCell>
-                        </TableRow>
-                      ) : (
-                        triees.map((l) => (
-                          <TableRow key={l.id ?? `ref:${l.ref_isis ?? l.identifiants[0] ?? "?"}`}>
-                            <TableCell>
-                              {favorisDisponibles && l.id ? (
-                                <button
-                                  onClick={() => onToggleFavori(l)}
-                                  title={
-                                    estFavori(l.id) ? "Retirer des favoris" : "Ajouter aux favoris"
-                                  }
-                                  className="text-warning hover:scale-110"
-                                >
-                                  <Star
-                                    className={`size-4 ${estFavori(l.id) ? "fill-current" : ""}`}
-                                  />
-                                </button>
-                              ) : (
-                                <span className="text-muted-foreground">
-                                  <Star className="size-4" />
-                                </span>
-                              )}
-                            </TableCell>
-                            <TableCell className="whitespace-nowrap">
-                              {l.ref_isis ? (
-                                l.id ? (
-                                  <Link
-                                    to="/fournisseurs/$fournisseurId"
-                                    params={{ fournisseurId: l.id }}
-                                    search={{ cmd: undefined, annee: undefined }}
-                                    className="font-mono text-sm font-semibold text-primary hover:underline"
-                                  >
-                                    {l.ref_isis}
-                                  </Link>
-                                ) : (
-                                  <Button
-                                    size="sm"
-                                    variant="outline"
-                                    className="h-6 gap-1 px-1.5 font-mono text-xs"
-                                    onClick={() => renseignerRef(l.ref_isis as string)}
-                                    title="Créer la fiche fournisseur depuis cette Ref ISIS"
-                                  >
-                                    {l.ref_isis} <Plus className="size-3" />
-                                  </Button>
-                                )
-                              ) : (
-                                "—"
-                              )}
-                            </TableCell>
-                            <TableCell>
-                              {l.id ? (
-                                <Link
-                                  to="/fournisseurs/$fournisseurId"
-                                  params={{ fournisseurId: l.id }}
-                                  search={{ cmd: undefined, annee: undefined }}
-                                  className="font-medium text-primary hover:underline"
-                                >
-                                  {libelleEntreprise(l.nom)}
-                                </Link>
-                              ) : (
-                                <span className="italic text-muted-foreground">
-                                  Entreprise non renseignée
-                                </span>
-                              )}
-                              {/* V8.16p — pastille jaune « à compléter » (nom ou email manquant) */}
-                              {l.a_completer &&
-                                (l.id ? (
-                                  <Link
-                                    to="/fournisseurs/$fournisseurId"
-                                    params={{ fournisseurId: l.id }}
-                                    search={{ cmd: undefined, annee: undefined }}
-                                    className="ml-1.5 inline-block size-2.5 rounded-full bg-warning align-middle"
-                                    title="Fiche à compléter : email fournisseur manquant"
-                                  />
-                                ) : (
-                                  <button
-                                    type="button"
-                                    onClick={() => l.ref_isis && renseignerRef(l.ref_isis)}
-                                    className="ml-1.5 inline-block size-2.5 rounded-full bg-warning align-middle"
-                                    title="Créer la fiche fournisseur (nom/email manquants)"
-                                  />
-                                ))}
-                              <div className="text-xs text-muted-foreground">
-                                {(l.identifiants ?? []).join(", ") || "aucun identifiant"}
-                              </div>
-                            </TableCell>
-                            <TableCell>{ActivitesPrincipalesCell({ ligne: l })}</TableCell>
-                            <TableCell>
-                              <FamilleCell famille={l.famille} />
-                            </TableCell>
-                            <TableCell className="whitespace-nowrap">
-                              {l.derniere_commande_date ? (
-                                <span className="flex items-center gap-1">
-                                  <span>{formatDateCommandeFr(l.derniere_commande_date)}</span>
-                                  {l.derniere_commande_numero ? (
-                                    <Link
-                                      to="/dashboard-travaux"
-                                      search={{
-                                        commande: l.derniere_commande_numero,
-                                        de: undefined,
-                                        a: undefined,
-                                      }}
-                                      className="font-semibold text-primary hover:underline"
-                                    >
-                                      #{l.derniere_commande_numero}
-                                    </Link>
-                                  ) : null}
-                                </span>
-                              ) : (
-                                "—"
-                              )}
-                            </TableCell>
-                            <TableCell className="text-right">{l.commandes_annee}</TableCell>
-                            <TableCell className="text-right font-semibold">
-                              {money2(l.montant_annee)}
-                            </TableCell>
-                            <TableCell className="text-right">
-                              <EvoCell v={l.evolution_montant} />
-                            </TableCell>
-                            <TableCell className="text-right">
-                              {pct(
-                                marche.mode === "principaux"
-                                  ? l.part_marche_annee_principaux
-                                  : l.part_marche_annee,
-                              )}
-                            </TableCell>
-                            <TableCell className="text-right">{l.nb_corps_etat}</TableCell>
-                          </TableRow>
-                        ))
-                      )}
-                    </TableBody>
-                  </Table>
-                </CardContent>
-              </Card>
-            )}
+            <BandeauChiffres
+              className="overflow-hidden rounded-lg border"
+              chiffres={[
+                { label: "Entreprises", valeur: triees.length },
+                {
+                  label: "Commandes",
+                  valeur: triees.reduce((n, l) => n + l.commandes_annee, 0),
+                  note: `De ${plageEffective.de} à ${plageEffective.fin}`,
+                },
+                {
+                  label: "Montant commandé",
+                  valeur: money0(triees.reduce((n, l) => n + l.montant_annee, 0)),
+                },
+                { label: "Montant moyen par commande", valeur: montantMoyen(triees) },
+              ]}
+            />
+            <section aria-label="Entreprises" className="overflow-hidden rounded-lg border bg-card">
+              <div className="tableau-cadre">
+                <table className="tableau">
+                  <thead>
+                    <tr>
+                      <th className="w-10">
+                        <span className="sr-only">Favori</span>
+                      </th>
+                      <EnTeteTris
+                        tri={triAffiche}
+                        surTri={sortClick}
+                        tris={[
+                          { cle: "nom", label: "Entreprise" },
+                          { cle: "ref_isis", label: "Ref ISIS" },
+                        ]}
+                      />
+                      <EnTeteTris
+                        tri={triAffiche}
+                        surTri={sortClick}
+                        tris={[
+                          { cle: "activites", label: "Activités principales" },
+                          { cle: "famille", label: "Famille" },
+                          { cle: "nb_corps_etat", label: "Nb corps d'état" },
+                        ]}
+                      />
+                      <EnTeteTri cle="derniere_commande_date" tri={triAffiche} surTri={sortClick}>
+                        Dernière commande
+                      </EnTeteTri>
+                      <EnTeteTri cle="commandes_annee" tri={triAffiche} surTri={sortClick} droite>
+                        Commandes
+                      </EnTeteTri>
+                      <EnTeteTri cle="montant_annee" tri={triAffiche} surTri={sortClick} droite>
+                        Montant
+                      </EnTeteTri>
+                      <EnTeteTri cle="evolution_montant" tri={triAffiche} surTri={sortClick} droite>
+                        Évolution
+                      </EnTeteTri>
+                      <EnTeteTri cle="part" tri={triAffiche} surTri={marcheClick} droite>
+                        {marche.sort ? `Part de marché, ${marche.mode}` : "Part de marché"}
+                      </EnTeteTri>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {triees.length === 0 ? (
+                      <tr>
+                        <td colSpan={8} className="py-8! text-center text-muted-foreground">
+                          Aucun fournisseur ne correspond aux critères.
+                        </td>
+                      </tr>
+                    ) : null}
+                    {triees.map((l) => (
+                      <LigneEntreprise
+                        key={l.id ?? `ref:${l.ref_isis ?? l.identifiants[0] ?? "?"}`}
+                        l={l}
+                        favori={favorisDisponibles && l.id ? estFavori(l.id) : null}
+                        surFavori={() => onToggleFavori(l)}
+                        surCreer={renseignerRef}
+                        part={partDe(l, marche.mode)}
+                        partMax={partMax}
+                      />
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
           </>
         )}
       </main>
@@ -871,307 +685,145 @@ function FournisseursPage() {
   );
 }
 
-function AjouterFournisseurDialog({
-  open,
-  onClose,
-  onSave,
-  pending,
+const partDe = (l: LigneFournisseurListe, mode: "tous" | "principaux") =>
+  mode === "principaux" ? l.part_marche_annee_principaux : l.part_marche_annee;
+
+function Choix({
+  label,
+  tous,
+  valeur,
+  surChange,
+  options,
 }: {
-  open: boolean;
-  onClose: () => void;
-  onSave: (payload: Record<string, unknown>) => void;
-  pending: boolean;
+  label: string;
+  tous: string;
+  valeur: string;
+  surChange: (v: string) => void;
+  options: Record<string, string>;
 }) {
-  const [form, setForm] = useState({
-    nom: "",
-    adresse: "",
-    complementAdresse: "",
-    codePostal: "",
-    ville: "",
-    pays: "",
-    siteWeb: "",
-    notes: "",
-    contact1Nom: "",
-    contact1Fonction: "",
-    contact1Email: "",
-    contact1Telephone: "",
-    contact2Nom: "",
-    contact2Fonction: "",
-    contact2Email: "",
-    contact2Telephone: "",
-    aliasSuivi: "",
-    aliasPsp: "",
-  });
-  const set = (k: keyof typeof form) => (e: ChangeEvent<HTMLInputElement>) =>
-    setForm((p) => ({ ...p, [k]: e.target.value }));
-
-  const submit = () => {
-    if (!form.nom.trim()) {
-      toast.error("Le nom est obligatoire.");
-      return;
-    }
-    const contacts = [
-      {
-        nom: form.contact1Nom,
-        fonction: form.contact1Fonction,
-        email: form.contact1Email,
-        telephone: form.contact1Telephone,
-      },
-      {
-        nom: form.contact2Nom,
-        fonction: form.contact2Fonction,
-        email: form.contact2Email,
-        telephone: form.contact2Telephone,
-      },
-    ]
-      .filter((c) => c.nom.trim() !== "")
-      .map((c) => ({
-        nom: c.nom.trim(),
-        fonction: c.fonction.trim() || null,
-        email: c.email.trim() || null,
-        telephone: c.telephone.trim() || null,
-      }));
-    const aliases: {
-      source: "travaux_commandes" | "psp_import_rows";
-      identifiantSource: string;
-    }[] = [];
-    if (form.aliasSuivi.trim())
-      aliases.push({ source: "travaux_commandes", identifiantSource: form.aliasSuivi.trim() });
-    if (form.aliasPsp.trim())
-      aliases.push({ source: "psp_import_rows", identifiantSource: form.aliasPsp.trim() });
-
-    onSave({
-      nom: form.nom.trim(),
-      adresse: form.adresse.trim() || null,
-      complementAdresse: form.complementAdresse.trim() || null,
-      codePostal: form.codePostal.trim() || null,
-      ville: form.ville.trim() || null,
-      pays: form.pays.trim() || null,
-      siteWeb: form.siteWeb.trim() || null,
-      notes: form.notes.trim() || null,
-      contacts,
-      aliases,
-    });
-  };
-
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Plus className="size-4" /> Ajouter un fournisseur
-          </DialogTitle>
-          <DialogDescription>
-            Le fournisseur est identifié par son UUID interne. Les identifiants issus des Excel
-            (suivi annuel, FRAN_NUM Historique CMD) sont saisis comme alias : ils peuvent être
-            différents et pointer vers le même fournisseur, sans jamais modifier les sources.
-          </DialogDescription>
-        </DialogHeader>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Labeled label="Nom *">
-            <Input value={form.nom} onChange={set("nom")} placeholder="Entreprise Dupont" />
-          </Labeled>
-          <div className="space-y-1">
-            <Label className="text-xs">Identifiants sources (alias)</Label>
-            <div className="grid grid-cols-1 gap-2">
-              <Input
-                value={form.aliasSuivi}
-                onChange={set("aliasSuivi")}
-                placeholder="Suivi annuel — ex. 12562"
-              />
-              <Input
-                value={form.aliasPsp}
-                onChange={set("aliasPsp")}
-                placeholder="Historique CMD (FRAN_NUM) — ex. 218021"
-              />
-            </div>
-          </div>
-          <Labeled label="Adresse">
-            <Input value={form.adresse} onChange={set("adresse")} />
-          </Labeled>
-          <Labeled label="Complément adresse">
-            <Input value={form.complementAdresse} onChange={set("complementAdresse")} />
-          </Labeled>
-          <Labeled label="Code postal">
-            <Input value={form.codePostal} onChange={set("codePostal")} />
-          </Labeled>
-          <Labeled label="Ville">
-            <Input value={form.ville} onChange={set("ville")} />
-          </Labeled>
-          <Labeled label="Pays">
-            <Input value={form.pays} onChange={set("pays")} />
-          </Labeled>
-          <Labeled label="Site web">
-            <Input value={form.siteWeb} onChange={set("siteWeb")} />
-          </Labeled>
-          <div className="sm:col-span-2">
-            <Labeled label="Notes">
-              <Input value={form.notes} onChange={set("notes")} />
-            </Labeled>
-          </div>
-          <div className="space-y-3 rounded-lg border p-3 sm:col-span-2">
-            <p className="text-xs font-semibold text-muted-foreground">Responsable 1</p>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <Labeled label="Nom">
-                <Input value={form.contact1Nom} onChange={set("contact1Nom")} />
-              </Labeled>
-              <Labeled label="Fonction">
-                <Input value={form.contact1Fonction} onChange={set("contact1Fonction")} />
-              </Labeled>
-              <Labeled label="Email">
-                <Input value={form.contact1Email} onChange={set("contact1Email")} />
-              </Labeled>
-              <Labeled label="Téléphone">
-                <Input value={form.contact1Telephone} onChange={set("contact1Telephone")} />
-              </Labeled>
-            </div>
-            <p className="pt-2 text-xs font-semibold text-muted-foreground">Responsable 2</p>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <Labeled label="Nom">
-                <Input value={form.contact2Nom} onChange={set("contact2Nom")} />
-              </Labeled>
-              <Labeled label="Fonction">
-                <Input value={form.contact2Fonction} onChange={set("contact2Fonction")} />
-              </Labeled>
-              <Labeled label="Email">
-                <Input value={form.contact2Email} onChange={set("contact2Email")} />
-              </Labeled>
-              <Labeled label="Téléphone">
-                <Input value={form.contact2Telephone} onChange={set("contact2Telephone")} />
-              </Labeled>
-            </div>
-          </div>
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
-            Annuler
-          </Button>
-          <Button onClick={submit} disabled={pending}>
-            {pending ? "Création…" : "Créer le fournisseur"}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <Select value={valeur || "tous"} onValueChange={(v) => surChange(v === "tous" ? "" : v)}>
+      <SelectTrigger aria-label={label} className="w-44">
+        <SelectValue>{options[valeur] ?? tous}</SelectValue>
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value="tous">{tous}</SelectItem>
+        {Object.entries(options).map(([v, texte]) => (
+          <SelectItem key={v} value={v}>
+            {texte}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   );
 }
 
-function CorpsEtatMultiSelect({
-  options,
-  selected,
-  onChange,
+function LigneEntreprise({
+  l,
+  favori,
+  surFavori,
+  surCreer,
+  part,
+  partMax,
 }: {
-  options: string[];
-  selected: string[];
-  onChange: (v: string[]) => void;
+  l: LigneFournisseurListe;
+  /** `null` : favoris indisponibles pour cette ligne. */
+  favori: boolean | null;
+  surFavori: () => void;
+  surCreer: (ref: string) => void;
+  part: number | null | undefined;
+  partMax: number;
 }) {
-  const [search, setSearch] = useState("");
-  const [open, setOpen] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
-
-  // Recherche sur le libellé complet (le code est conservé en préfixe : « (j) Couvertures »).
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    const list = q ? options.filter((o) => o.toLowerCase().includes(q)) : options;
-    return [...list].sort((a, b) => a.localeCompare(b));
-  }, [options, search]);
-
-  const toggle = (c: string) =>
-    onChange(selected.includes(c) ? selected.filter((x) => x !== c) : [...selected, c]);
-  const tout = () => onChange(options.length ? [...options] : []);
-  const effacer = () => onChange([]);
-
-  // ENTER → sélectionne la première proposition PERTINENTE non déjà cochée
-  // (jamais de doublon, jamais de suppression des sélections existantes).
-  const onEnter = () => {
-    const ajout = premierePropositionCorpsEtat(search, options, selected);
-    if (ajout) onChange([...selected, ajout]);
-    setSearch("");
-    setOpen(false);
-  };
-
-  // Fermeture au clic extérieur.
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener("mousedown", onDown);
-    return () => document.removeEventListener("mousedown", onDown);
-  }, [open]);
-
-  const premiere = premierePropositionCorpsEtat(search, options, selected);
-
+  const identifiants = (l.identifiants ?? []).join(", ") || "Aucun identifiant";
   return (
-    <div ref={containerRef} className="relative">
-      <div className="flex min-h-[36px] flex-wrap items-center gap-1 rounded-lg border bg-card px-2 py-1.5 focus-within:ring-1 focus-within:ring-ring">
-        {selected.map((c) => (
-          <Badge key={c} variant="outline" className="gap-1">
-            {c}
-            <button
-              onClick={() => toggle(c)}
-              className="text-muted-foreground hover:text-destructive"
-              aria-label={`Retirer ${c}`}
+    <tr>
+      <td>
+        <button
+          type="button"
+          disabled={favori === null}
+          onClick={surFavori}
+          title={favori ? "Retirer des favoris" : "Ajouter aux favoris"}
+          aria-label={favori ? "Retirer des favoris" : "Ajouter aux favoris"}
+          className="flex cursor-pointer text-warning disabled:cursor-default disabled:text-muted-foreground/50"
+        >
+          <Star className={cn("size-4", favori && "fill-current")} />
+        </button>
+      </td>
+      <td className="min-w-52">
+        {l.id ? (
+          <>
+            <Link
+              to="/fournisseurs/$fournisseurId"
+              params={{ fournisseurId: l.id }}
+              search={{ cmd: undefined, annee: undefined }}
+              className="font-medium text-primary hover:underline"
             >
-              <X className="size-3" />
-            </button>
-          </Badge>
-        ))}
-        <input
-          value={search}
-          onChange={(e) => {
-            setSearch(e.target.value);
-            setOpen(true);
-          }}
-          onFocus={() => setOpen(true)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              onEnter();
-            } else if (e.key === "Escape") {
-              setOpen(false);
-            }
-          }}
-          placeholder={
-            selected.length === 0 ? "Rechercher un corps d'état… (ex. plomberie, j)" : "Ajouter…"
-          }
-          className="min-w-[140px] flex-1 border-none bg-transparent text-xs outline-none placeholder:text-muted-foreground"
-          aria-label="Rechercher un corps d'état"
-        />
-      </div>
-      {open ? (
-        <div className="absolute z-50 mt-1 w-full rounded-lg border bg-popover p-2">
-          <div className="flex justify-between px-1 pb-1 text-xs font-semibold">
-            <button className="text-primary hover:underline" onClick={tout}>
-              Tout sélectionner
-            </button>
-            <button className="text-destructive hover:underline" onClick={effacer}>
-              Effacer
-            </button>
-          </div>
-          <div className="max-h-52 space-y-0.5 overflow-y-auto">
-            {filtered.length === 0 ? (
-              <p className="py-2 text-center text-xs text-muted-foreground">Aucun corps d'état.</p>
-            ) : (
-              filtered.map((c) => (
-                <label
-                  key={c}
-                  className="flex cursor-pointer items-start gap-2 rounded p-1 hover:bg-muted/50"
+              {libelleEntreprise(l.nom)}
+            </Link>
+            <span className="block text-xs text-muted-foreground">
+              {identifiants}
+              {l.a_completer ? (
+                <span
+                  className="ml-2 font-medium text-warning-text"
+                  title="Fiche à compléter : email fournisseur manquant"
                 >
-                  <Checkbox checked={selected.includes(c)} onCheckedChange={() => toggle(c)} />
-                  <span className="text-xs font-medium">{c}</span>
-                </label>
-              ))
-            )}
-          </div>
-          {search.trim() !== "" ? (
-            <p className="mt-1 border-t pt-1 text-xs text-muted-foreground">
-              {premiere
-                ? `Entrée ↵ → sélectionner « ${premiere} »`
-                : "Toutes les propositions sont déjà sélectionnées (Entrée sans effet)."}
-            </p>
-          ) : null}
-        </div>
-      ) : null}
-    </div>
+                  E-mail à compléter
+                </span>
+              ) : null}
+            </span>
+          </>
+        ) : (
+          <>
+            <span className="text-muted-foreground">Entreprise non renseignée</span>
+            <span className="flex items-center gap-2 text-xs text-muted-foreground">
+              {identifiants}
+              {l.ref_isis ? (
+                <button
+                  type="button"
+                  onClick={() => surCreer(l.ref_isis!)}
+                  title="Créer la fiche fournisseur depuis cette Ref ISIS"
+                  className="cursor-pointer font-medium text-primary hover:underline"
+                >
+                  Créer la fiche
+                </button>
+              ) : null}
+            </span>
+          </>
+        )}
+      </td>
+      <td className="min-w-48">
+        <ActivitesPrincipalesCell ligne={l} />
+        <span className="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground">
+          <FamilleCell famille={l.famille} />
+          {l.nb_corps_etat} corps d'état
+        </span>
+      </td>
+      <td className="whitespace-nowrap">
+        {l.derniere_commande_date ? formatDateCommandeFr(l.derniere_commande_date) : "–"}
+        {l.derniere_commande_date && l.derniere_commande_numero ? (
+          <Link
+            to="/dashboard-travaux"
+            search={{ commande: l.derniere_commande_numero, de: undefined, a: undefined }}
+            className="block text-xs font-medium text-primary hover:underline"
+          >
+            N° {l.derniere_commande_numero}
+          </Link>
+        ) : null}
+      </td>
+      <td className="tabnum text-right">{l.commandes_annee}</td>
+      <td className="tabnum whitespace-nowrap text-right font-medium">{money0(l.montant_annee)}</td>
+      <td className="tabnum whitespace-nowrap text-right">
+        <EvoCell v={l.evolution_montant} />
+      </td>
+      <td className="tabnum whitespace-nowrap text-right">
+        {pct(part)}
+        <span className="mt-1 flex h-1 justify-end" aria-hidden>
+          <span
+            className="block rounded-full bg-primary/60"
+            style={{ width: `${partMax > 0 ? ((part ?? 0) / partMax) * 100 : 0}%` }}
+          />
+        </span>
+      </td>
+    </tr>
   );
 }

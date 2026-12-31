@@ -11,10 +11,11 @@ import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ChevronDown, ChevronRight, Search } from "lucide-react";
+import { Search } from "lucide-react";
 
+import { EtatChargement, EtatErreur, EtatVide } from "@/components/commun/Etats";
+import Panneau from "@/components/pilotage/Panneau";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { getEntreprisesParLot } from "@/lib/psp/prep.supabase.functions";
 import { libelleEntrepriseAvecNumero } from "@/lib/psp/prep.v7";
@@ -27,7 +28,7 @@ const sansAccents = (v: string) =>
 
 export default function FournisseursParLot() {
   const fetchLots = useServerFn(getEntreprisesParLot);
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["fournisseurs-par-lot"],
     queryFn: () => fetchLots(),
     staleTime: 1000 * 60 * 10,
@@ -47,108 +48,92 @@ export default function FournisseursParLot() {
       );
   }, [data, filtre]);
 
-  if (isLoading) {
-    return <p className="text-sm text-muted-foreground">Classement des entreprises…</p>;
-  }
-  if (error) {
-    return (
-      <p className="text-sm text-destructive">
-        Classement indisponible : {(error as Error).message}
-      </p>
-    );
-  }
+  if (error) return <EtatErreur erreur={error} surReessayer={() => void refetch()} />;
+  if (isLoading) return <EtatChargement libelle="Chargement du classement…" />;
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         <div className="relative w-full max-w-sm">
           <Search className="absolute left-3 top-2.5 size-4 text-muted-foreground" />
           <Input
+            aria-label="Lot ou entreprise"
             value={filtre}
             onChange={(e) => setFiltre(e.target.value)}
-            placeholder="Lot (ex. plomberie) ou entreprise…"
+            placeholder="Lot (ex. plomberie) ou entreprise"
             className="pl-9"
           />
         </div>
-        <p className="text-xs text-muted-foreground">
-          {lots.length} lot(s). Classement d'après les commandes passées et les activités ajustées
-          sur les fiches. Les entreprises cochées d'office dans les demandes de devis groupées sont
-          les premières de chaque lot qui ont un e-mail.
+        <p className="max-w-3xl flex-1 basis-80 text-xs text-muted-foreground">
+          Classement d'après les commandes passées et les activités ajustées sur les fiches. Les
+          entreprises cochées d'office dans les demandes de devis groupées sont les premières de
+          chaque lot qui ont un e-mail.
         </p>
       </div>
 
-      {lots.length === 0 && (
-        <Card>
-          <CardContent className="p-4 text-sm text-muted-foreground">
-            Aucun lot ne correspond.
-          </CardContent>
-        </Card>
-      )}
+      {lots.length === 0 ? <EtatVide titre="Aucun lot ne correspond" /> : null}
 
-      <div className="grid gap-3 lg:grid-cols-2">
+      <div className="grid items-start gap-4 lg:grid-cols-2">
         {lots.map((lot) => {
           const ouvert = ouverts[lot.corps_etat] ?? false;
           const visibles = ouvert ? lot.entreprises : lot.entreprises.slice(0, 5);
           const sansEmail = lot.entreprises.filter((e) => !e.email).length;
           return (
-            <Card key={lot.corps_etat}>
-              <CardContent className="space-y-2 p-4">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-semibold">{lot.corps_etat}</span>
-                  <Badge variant="secondary">{lot.entreprises.length} entreprise(s)</Badge>
-                  {sansEmail > 0 && <Badge variant="attention">{sansEmail} sans e-mail</Badge>}
-                </div>
-                <ol className="space-y-1">
-                  {visibles.map((e, i) => (
-                    <li
-                      key={e.fournisseur_id}
-                      className="flex flex-wrap items-center gap-2 rounded border px-2 py-1 text-sm"
-                    >
-                      <span className="w-5 text-xs text-muted-foreground">{i + 1}.</span>
+            <Panneau
+              key={lot.corps_etat}
+              titre={lot.corps_etat}
+              compte={lot.entreprises.length}
+              action={
+                sansEmail > 0 ? (
+                  <span className="text-xs font-medium text-warning-text">
+                    {sansEmail} sans e-mail
+                  </span>
+                ) : null
+              }
+            >
+              <ol className="divide-y text-sm">
+                {visibles.map((e, i) => (
+                  <li key={e.fournisseur_id} className="flex items-baseline gap-3 px-4 py-2">
+                    <span className="tabnum w-4 shrink-0 text-xs text-muted-foreground">
+                      {i + 1}
+                    </span>
+                    <span className="min-w-0 flex-1">
                       <Link
                         to="/fournisseurs/$fournisseurId"
                         params={{ fournisseurId: e.fournisseur_id }}
                         search={{ cmd: undefined, annee: undefined }}
-                        className="font-medium hover:underline"
+                        className="font-medium text-primary hover:underline"
                       >
                         {libelleEntrepriseAvecNumero(e.nom, e.numero)}
                       </Link>
-                      <span className="text-xs text-muted-foreground">
-                        {e.commandes_corps_etat > 0
-                          ? `${e.commandes_corps_etat} commande(s) sur ce lot`
-                          : "activité compatible"}
-                      </span>
-                      {e.correspondance === "forte" && (
-                        <Badge className="bg-success text-xs text-success-foreground">
-                          Habituelle
-                        </Badge>
-                      )}
-                      <span className="ml-auto text-xs">
-                        {e.email ? (
-                          <span className="text-muted-foreground">{e.email}</span>
-                        ) : (
-                          <span className="font-semibold text-warning-text">e-mail manquant</span>
+                      <span className="block break-all text-xs text-muted-foreground">
+                        {e.email ?? (
+                          <span className="font-medium text-warning-text">E-mail manquant</span>
                         )}
                       </span>
-                    </li>
-                  ))}
-                </ol>
-                {lot.entreprises.length > 5 && (
-                  <button
-                    type="button"
-                    className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
-                    onClick={() => setOuverts((p) => ({ ...p, [lot.corps_etat]: !ouvert }))}
-                  >
-                    {ouvert ? (
-                      <ChevronDown className="size-3" />
-                    ) : (
-                      <ChevronRight className="size-3" />
-                    )}
-                    {ouvert ? "Réduire" : `Voir les ${lot.entreprises.length} entreprises`}
-                  </button>
-                )}
-              </CardContent>
-            </Card>
+                    </span>
+                    {e.correspondance === "forte" ? (
+                      <Badge variant="succes">Habituelle</Badge>
+                    ) : null}
+                    <span className="tabnum shrink-0 text-right text-xs text-muted-foreground">
+                      {e.commandes_corps_etat > 0
+                        ? `${e.commandes_corps_etat} commande${e.commandes_corps_etat > 1 ? "s" : ""}`
+                        : "Activité compatible"}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+              {lot.entreprises.length > 5 ? (
+                <button
+                  type="button"
+                  aria-expanded={ouvert}
+                  className="cursor-pointer border-t px-4 py-2 text-left text-sm font-medium text-primary hover:underline"
+                  onClick={() => setOuverts((p) => ({ ...p, [lot.corps_etat]: !ouvert }))}
+                >
+                  {ouvert ? "Réduire" : `Voir les ${lot.entreprises.length} entreprises`}
+                </button>
+              ) : null}
+            </Panneau>
           );
         })}
       </div>

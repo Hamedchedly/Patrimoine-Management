@@ -1,4 +1,5 @@
 /** Lecture de l'export « Factures ER » et règles de suivi de la facturation. */
+import { ECART_ARRONDI } from "../travaux/suivi.stats.ts";
 import { chargerXlsx } from "../xlsx.ts";
 
 export type Facture = {
@@ -127,7 +128,8 @@ export const COLONNES_FACTURE_SUIVI = "id, numero_commande, montant, stade, date
 
 /**
  * Une facture visée est facturée, même en attente de paiement. Le « payé » d'une commande est donc
- * complété par ses factures visées ou payées, sans dépasser l'engagé. La base n'est pas modifiée.
+ * complété par ses factures visées ou payées, sans dépasser l'engagé. Visée en totalité, les
+ * travaux sont réalisés ; en partie, c'est un acompte ou une situation. La base n'est pas modifiée.
  */
 export const avecFacturesVisees = <
   T extends { numero_commande?: string | null; engage?: number | null; paye?: number | null },
@@ -144,6 +146,8 @@ export const avecFacturesVisees = <
   return commandes.map((c) => {
     const total = Math.round((visees.get(c.numero_commande ?? "") ?? 0) * 100) / 100;
     const facture = c.engage ? Math.min(total, Number(c.engage)) : total;
-    return facture > Number(c.paye ?? 0) ? { ...c, paye: facture } : c;
+    if (facture <= Number(c.paye ?? 0)) return c;
+    const totale = Number(c.engage) > 0 && facture >= Number(c.engage) - ECART_ARRONDI;
+    return { ...c, paye: facture, ...(totale ? { etat_travaux: "Terminés" } : {}) };
   });
 };

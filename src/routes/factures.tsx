@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import ZoneImport from "@/components/imports/ZoneImport";
 import SuiviEntreprises from "@/components/pilotage/SuiviEntreprises";
 import { estEchue } from "@/lib/pilotage/entreprises";
-import { etatFacture, LIBELLE_ETAT, parseFacturesWorkbook } from "@/lib/factures";
+import { etatFacture, LIBELLE_A_PART, LIBELLE_ETAT, parseFacturesWorkbook } from "@/lib/factures";
 import {
   classerFactures,
   getFactures,
@@ -30,7 +30,7 @@ export const Route = createFileRoute("/factures")({
   component: FacturesPage,
 });
 
-type Vue = "a_suivre" | "payees" | "syndic" | "toutes";
+type Vue = "a_suivre" | "payees" | "a_part" | "toutes";
 
 const jour = (d: string | null) => (d ? d.split("-").reverse().join("/") : "");
 const somme = (liste: FactureSuivie[]) => liste.reduce((t, f) => t + (f.montant ?? 0), 0);
@@ -62,7 +62,7 @@ function FacturesPage() {
       await cache.invalidateQueries({ queryKey: ["factures"] });
       const { data: apres } = await factures.refetch();
       const manquantes = (apres ?? []).filter(
-        (f) => !f.commande && f.categorie !== "syndic" && etatFacture(f) !== "annulee",
+        (f) => !f.commande && !f.aPart && etatFacture(f) !== "annulee",
       ).length;
       if (manquantes)
         setBilan(
@@ -98,21 +98,24 @@ function FacturesPage() {
     () => (factures.data ?? []).filter((f) => !secteurSeul || f.commande),
     [factures.data, secteurSeul],
   );
+  // Les factures à part ne comptent ni dans les montants ni dans les vues de suivi.
+  const suivies = perimetre.filter((f) => !f.aPart);
+  const aPart = perimetre.filter((f) => f.aPart);
   const de = (etat: ReturnType<typeof etatFacture>) =>
-    perimetre.filter((f) => etatFacture(f) === etat);
+    suivies.filter((f) => etatFacture(f) === etat);
   const aViser = de("a_viser");
   const enAttente = de("en_validation");
   const payees = de("payee");
   const aujourdhui = new Date().toLocaleDateString("sv", { timeZone: "Europe/Paris" });
-  const echues = perimetre.filter((f) => estEchue(f, aujourdhui));
-  const syndic = perimetre.filter((f) => f.categorie === "syndic");
+  const echues = suivies.filter((f) => estEchue(f, aujourdhui));
   const affichees = useMemo(() => {
     const liste =
       vue === "toutes"
         ? [...perimetre]
-        : vue === "syndic"
-          ? perimetre.filter((f) => f.categorie === "syndic")
+        : vue === "a_part"
+          ? perimetre.filter((f) => f.aPart)
           : perimetre.filter((f) => {
+              if (f.aPart) return false;
               const e = etatFacture(f);
               return vue === "payees" ? e === "payee" : e === "a_viser" || e === "en_validation";
             });
@@ -190,10 +193,7 @@ function FacturesPage() {
                 ton="succes"
               />
             </section>
-            <SuiviEntreprises
-              factures={perimetre.filter((f) => f.categorie !== "syndic")}
-              aujourdhui={aujourdhui}
-            />
+            <SuiviEntreprises factures={suivies} aujourdhui={aujourdhui} />
             <div className="flex flex-wrap items-center gap-3">
               <Segments<Vue>
                 label="Factures affichées"
@@ -206,7 +206,7 @@ function FacturesPage() {
                     compte: aViser.length + enAttente.length,
                   },
                   { valeur: "payees", label: "Payées", compte: payees.length },
-                  { valeur: "syndic", label: "Syndic", compte: syndic.length },
+                  { valeur: "a_part", label: "À part", compte: aPart.length },
                   { valeur: "toutes", label: "Toutes", compte: perimetre.length },
                 ]}
               />
@@ -293,8 +293,10 @@ function FacturesPage() {
                       </td>
                       <td className="tabnum px-3 py-2">{f.numero_commande}</td>
                       <td className="px-3 py-2">
-                        {f.categorie === "syndic" ? (
-                          <span className="mr-2 rounded border px-1.5 text-xs">Syndic</span>
+                        {f.aPart ? (
+                          <span className="mr-2 whitespace-nowrap rounded border px-1.5 text-xs">
+                            {LIBELLE_A_PART[f.aPart]}
+                          </span>
                         ) : null}
                         {f.commande ? (
                           `${f.commande.tranche_code ?? ""} ${f.commande.descriptif ?? ""}`

@@ -248,6 +248,10 @@ Paramètres d'URL : `commande` (fiche ouverte), `de`, `a` (bornes d'années). Re
 | SUI-11 | Modèles de mail (`ModeleMailEditor`) | Sujet, corps, délai de réponse (défaut 7 jours), variables, Enregistrer / Réinitialiser ; table `mail_modeles` (repli constantes si absente) | [ ] Variables remplacées correctement · [ ] Partagé entre envoi unitaire et groupé |
 | SUI-12 | Historique de l'opération | Événements historisés | [ ] — |
 | SUI-13 | Liens Préparation PSP / Dashboard travaux | Boutons d'en-tête | [ ] — |
+| OPS-NAV | Vues Tableau, Kanban, Planning, Devis et À rapprocher | « Devis » regroupe la campagne, la liste de contrôle et les devis reçus ; les adresses `?vue=campagne`, `preparer` et `devis-recus` restent valables | [ ] Anciens liens |
+| OPS-FIL | Barre de filtres (`FiltresOperations`, `lib/kanban/filtres.ts`) | Recherche, chargé, ville, corps d'état, entreprise et pastille se cumulent, restent d'une vue à l'autre et sont dans l'adresse de la page ; chaque filtre actif se retire d'un clic | [ ] Rechargement de la page |
+| OPS-ACT | Actions par ligne (`MenuLigne`) | Étape suivante ou fin de travaux en direct ; menu ⋯ : fiche, dates et points avant travaux, demande et saisie de devis, tranche dans Adresses, retrait d'un signalement, suppression d'une commande saisie | [ ] Mêmes actions dans le tableau et le Kanban |
+| OPS-TAB | Tableau | Échéance en rouge si la fin prévue est dépassée ; budget et ligne, entreprise et chargé partagent une colonne avec un tri chacun | [ ] Actions toujours visibles |
 | OPS-PLN | Vue « Planning » | Frise de l'année par opération datée, dates à poser pour les autres | [ ] Retards en rouge |
 | OPS-VUE | Vues enregistrées (Opérations et Budget) | Filtres nommés, gardés dans le navigateur utilisé | [ ] — |
 | CMD-PAN | Fiche commande | S'ouvre en panneau latéral | [ ] — |

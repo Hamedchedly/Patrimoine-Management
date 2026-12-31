@@ -5,6 +5,7 @@ import OperationsPage, {
   type RechercheOperations,
 } from "@/components/operations/OperationsPage";
 import { GROUPES_KANBAN } from "@/lib/kanban/view";
+import { PASTILLES } from "@/lib/pilotage/pastille";
 
 const texte = (v: unknown): string | undefined =>
   (typeof v === "string" && v) || typeof v === "number" ? String(v) : undefined;
@@ -18,6 +19,10 @@ export const Route = createFileRoute("/operations")({
       etat: GROUPES_KANBAN.find((g) => g.code === s["etat"])?.code,
       q: texte(s["q"]),
       cc: texte(s["cc"]),
+      ville: texte(s["ville"]),
+      corps: texte(s["corps"]),
+      entreprise: texte(s["entreprise"]),
+      suivi: PASTILLES.find((p) => p.code === s["suivi"])?.code,
       op: texte(s["op"]),
       creer: s["creer"] === true || s["creer"] === "true" ? true : undefined,
     };

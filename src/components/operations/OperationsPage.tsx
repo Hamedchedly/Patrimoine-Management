@@ -4,25 +4,24 @@
  */
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useHydrated } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { Link } from "@tanstack/react-router";
 import {
   AlertTriangle,
   CalendarRange,
-  ClipboardCheck,
   Columns3,
-  Inbox,
   Link2,
   Plus,
   Send,
   Table2,
   Search,
+  type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 
 import { EtatChargement, EtatErreur, EtatVide } from "@/components/commun/Etats";
 import { KpiOperations } from "@/components/commun/Indicateurs";
-import { ChampRecherche } from "@/components/commun/ChampRecherche";
 import { suggestions } from "@/lib/pilotage/suggestions";
 import { Segments } from "@/components/commun/Segments";
 import { CLE_PREPARATION } from "@/components/operations/AvantTravaux";
@@ -35,6 +34,7 @@ import DevisRecus from "@/components/operations/DevisRecus";
 import EtapeSuivanteDialog from "@/components/operations/EtapeSuivanteDialog";
 import NouvelleDemandeDialog from "@/components/operations/NouvelleDemandeDialog";
 import ListeControle from "@/components/operations/ListeControle";
+import FiltresOperations, { SANS_FILTRE } from "@/components/operations/FiltresOperations";
 import FiltrePastilles from "@/components/operations/FiltrePastilles";
 import PlanifierDialog from "@/components/operations/PlanifierDialog";
 import type { CouleurPastille } from "@/lib/pilotage/pastille";
@@ -72,13 +72,13 @@ import {
 } from "@/lib/kanban/functions";
 import {
   cleLigne,
-  correspondRecherche,
   estEcartee,
   groupeDeLigne,
   kpiExercice,
   trierLignes,
   type LigneOperation,
 } from "@/lib/kanban/lignes";
+import { choixFiltres, filtrerOperations } from "@/lib/kanban/filtres";
 import {
   GROUPES_KANBAN,
   RANG_COLONNE_KANBAN,
@@ -116,14 +116,27 @@ export type RechercheOperations = {
   etat?: GroupeKanban | undefined;
   q?: string | undefined;
   cc?: string | undefined;
+  ville?: string | undefined;
+  corps?: string | undefined;
+  entreprise?: string | undefined;
+  /** Couleur de pastille. */
+  suivi?: CouleurPastille | undefined;
   /** Opération dont la fiche est ouverte. */
   op?: string | undefined;
   /** Arrivée depuis le bouton « Créer » : ouvre la nouvelle demande. */
   creer?: boolean | undefined;
 };
 
-const TOUS = "__tous__";
-const SANS_CC = "__sans_cc__";
+/** Vues réunies sous l'onglet « Devis » ; chacune garde son adresse. */
+const VUES_DEVIS = ["campagne", "preparer", "devis-recus"] as const;
+type VueDevis = (typeof VUES_DEVIS)[number];
+const estVueDevis = (v: string): v is VueDevis => (VUES_DEVIS as readonly string[]).includes(v);
+
+const ORDRES: Record<TriCartesKanban, string> = {
+  recent: "Modifiées récemment",
+  tranche: "Par tranche",
+  etat: "Par avancement",
+};
 const CLES = [
   "psp-suivi-annuel",
   "psp-suivi-operations",
@@ -141,6 +154,8 @@ export default function OperationsPage({
 }) {
   const queryClient = useQueryClient();
   const vue = recherche.vue ?? "tableau";
+  // Le menu latéral charge ce compteur avant la page : ne l'afficher qu'une fois la page reprise.
+  const hydrate = useHydrated();
 
   const {
     etatSite,
@@ -207,15 +222,8 @@ export default function OperationsPage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q]);
   const [tri, setTri] = useState<TriCartesKanban>("recent");
-  const [couleur, setCouleur] = useState<CouleurPastille | null>(null);
 
-  const ccListe = useMemo(
-    () =>
-      [...new Set(toutes.map((l) => (l.cc ?? "").trim()).filter(Boolean))].sort((a, b) =>
-        a.localeCompare(b, "fr"),
-      ),
-    [toutes],
-  );
+  const choix = useMemo(() => choixFiltres(toutes), [toutes]);
   const propositions = useMemo(
     () =>
       suggestions([
@@ -228,16 +236,21 @@ export default function OperationsPage({
       ]),
     [toutes],
   );
+  const { cc, ville, corps, entreprise, suivi } = recherche;
+  // Avant la pastille : sa légende compte ce que chaque couleur montrerait.
+  const sansPastille = useMemo(
+    () => filtrerOperations(toutes, { q, cc, ville, corps, entreprise }),
+    [toutes, q, cc, ville, corps, entreprise],
+  );
   const filtrees = useMemo(
     () =>
-      toutes.filter((l) => {
-        const cc = (l.cc ?? "").trim();
-        if (recherche.cc === SANS_CC ? cc : recherche.cc && cc !== recherche.cc) return false;
-        if (couleur && pastilles.get(l.key)?.couleur !== couleur) return false;
-        return correspondRecherche(l, q);
-      }),
-    [toutes, recherche.cc, q, couleur, pastilles],
+      suivi ? sansPastille.filter((l) => pastilles.get(l.key)?.couleur === suivi) : sansPastille,
+    [sansPastille, suivi, pastilles],
   );
+  const effacer = () => {
+    setQ("");
+    surRecherche(SANS_FILTRE);
+  };
   const parGroupe = useMemo(() => {
     const m = new Map<GroupeKanban, LigneOperation[]>(GROUPES_KANBAN.map((g) => [g.code, []]));
     for (const l of filtrees) m.get(groupeDeLigne(l))?.push(l);
@@ -319,6 +332,11 @@ export default function OperationsPage({
     alertes,
     pastilles,
     surPlanifier: setPlanifiee,
+    surSaisirDevis: (l) => setSaisie(l.key),
+    surDemanderDevis: (l) => {
+      setSelection(new Set([l.key]));
+      setDevisGroupes(true);
+    },
     surFiche: (l) => {
       if (l.kind === "op") surRecherche({ op: l.key });
       else setDeclaree(l);
@@ -361,67 +379,21 @@ export default function OperationsPage({
           <Segments
             label="Affichage"
             variante="onglets"
-            valeur={vue}
-            surChange={(v) => surRecherche({ vue: v })}
+            valeur={estVueDevis(vue) ? "devis" : vue}
+            surChange={(v) => surRecherche({ vue: v === "devis" ? "campagne" : v })}
             options={[
+              { valeur: "tableau", label: onglet(Table2, "Tableau") },
+              { valeur: "kanban", label: onglet(Columns3, "Kanban") },
+              { valeur: "planning", label: onglet(CalendarRange, "Planning") },
               {
-                valeur: "tableau",
-                label: (
-                  <>
-                    <Table2 aria-hidden /> Tableau
-                  </>
-                ),
-              },
-              {
-                valeur: "kanban",
-                label: (
-                  <>
-                    <Columns3 aria-hidden /> Kanban
-                  </>
-                ),
-              },
-              {
-                valeur: "preparer",
-                label: (
-                  <>
-                    <ClipboardCheck aria-hidden /> Liste de contrôle
-                  </>
-                ),
-                ...(nbUrgentes > 0 ? { compte: nbUrgentes } : {}),
-              },
-              {
-                valeur: "planning",
-                label: (
-                  <>
-                    <CalendarRange aria-hidden /> Planning
-                  </>
-                ),
-              },
-              {
-                valeur: "campagne",
-                label: (
-                  <>
-                    <Send aria-hidden /> Campagne de devis
-                  </>
-                ),
-              },
-              {
-                valeur: "devis-recus",
-                label: (
-                  <>
-                    <Inbox aria-hidden /> Devis reçus
-                  </>
-                ),
+                valeur: "devis",
+                label: onglet(Send, "Devis"),
                 ...(nbDevisRecus > 0 ? { compte: nbDevisRecus } : {}),
               },
               {
                 valeur: "rapprocher",
-                label: (
-                  <>
-                    <Link2 aria-hidden /> À rapprocher
-                  </>
-                ),
-                ...(etatSite.data && etatSite.data.exercice === exercice
+                label: onglet(Link2, "À rapprocher"),
+                ...(hydrate && etatSite.data?.exercice === exercice
                   ? { compte: etatSite.data.aRapprocher }
                   : {}),
               },
@@ -429,49 +401,55 @@ export default function OperationsPage({
           />
         }
         bas={
-          <div className="flex flex-wrap items-center gap-2">
-            {vue !== "devis-recus" ? (
-              <ChampRecherche
-                className="min-w-52 flex-1 sm:max-w-sm"
-                label="Filtrer les opérations"
-                placeholder="Filtrer : tranche, adresse, travaux, entreprise…"
-                valeur={q}
-                surChange={setQ}
-                propositions={propositions}
-              />
-            ) : null}
-            {vue !== "rapprocher" && vue !== "devis-recus" ? (
-              <Select
-                value={recherche.cc ?? TOUS}
-                onValueChange={(v) => surRecherche({ cc: v === TOUS ? undefined : v })}
-              >
-                <SelectTrigger className="w-44" aria-label="Chargé de clientèle">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={TOUS}>Tous les chargés</SelectItem>
-                  {ccListe.map((c) => (
-                    <SelectItem key={c} value={c}>
-                      {c}
-                    </SelectItem>
-                  ))}
-                  <SelectItem value={SANS_CC}>Sans chargé</SelectItem>
-                </SelectContent>
-              </Select>
-            ) : null}
+          <FiltresOperations
+            q={q}
+            surQ={setQ}
+            recherche={recherche}
+            surRecherche={surRecherche}
+            choix={choix}
+            propositions={propositions}
+            visible={vue !== "devis-recus"}
+            criteres={vue !== "rapprocher" && vue !== "devis-recus"}
+            parEtat={vue === "tableau"}
+            surEffacer={effacer}
+            avant={
+              estVueDevis(vue) ? (
+                <Segments<VueDevis>
+                  label="Étape des devis"
+                  valeur={vue}
+                  surChange={(v) => surRecherche({ vue: v })}
+                  options={[
+                    { valeur: "campagne", label: "Campagne de devis" },
+                    {
+                      valeur: "preparer",
+                      label: "Liste de contrôle",
+                      ...(nbUrgentes > 0 ? { compte: nbUrgentes } : {}),
+                    },
+                    {
+                      valeur: "devis-recus",
+                      label: "Devis reçus",
+                      ...(nbDevisRecus > 0 ? { compte: nbDevisRecus } : {}),
+                    },
+                  ]}
+                />
+              ) : null
+            }
+          >
             {vue === "kanban" ? (
               <Select value={tri} onValueChange={(v) => setTri(v as TriCartesKanban)}>
-                <SelectTrigger className="w-44" aria-label="Ordre des cartes">
-                  <SelectValue />
+                <SelectTrigger className="w-52" aria-label="Ordre des cartes">
+                  <SelectValue>{ORDRES[tri]}</SelectValue>
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="recent">Modifiées récemment</SelectItem>
-                  <SelectItem value="tranche">Par tranche</SelectItem>
-                  <SelectItem value="etat">Par avancement</SelectItem>
+                  {(Object.keys(ORDRES) as TriCartesKanban[]).map((t) => (
+                    <SelectItem key={t} value={t}>
+                      {ORDRES[t]}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             ) : null}
-          </div>
+          </FiltresOperations>
         }
       >
         <VuesEnregistrees
@@ -479,12 +457,16 @@ export default function OperationsPage({
           actuelle={{
             vue: recherche.vue,
             etat: recherche.etat,
-            cc: recherche.cc,
             q: recherche.q,
+            cc,
+            ville,
+            corps,
+            entreprise,
+            suivi,
           }}
           surAppliquer={(v) => {
             setQ(v.q ?? "");
-            surRecherche({ vue: v.vue ?? "tableau", etat: v.etat, cc: v.cc, q: v.q });
+            surRecherche({ ...SANS_FILTRE, ...v, vue: v.vue ?? "tableau" });
           }}
         />
         <Button variant="outline" onClick={() => setDemande(true)}>
@@ -504,10 +486,10 @@ export default function OperationsPage({
       <main className={cn(LARGEUR_PAGE.large, "space-y-4 pt-4")}>
         {!erreur && !chargement && ["tableau", "kanban", "planning"].includes(vue) ? (
           <FiltrePastilles
-            lignes={toutes}
+            lignes={sansPastille}
             pastilles={pastilles}
-            choisie={couleur}
-            surChoix={setCouleur}
+            choisie={suivi ?? null}
+            surChoix={(c) => surRecherche({ suivi: c ?? undefined })}
           />
         ) : null}
         {erreur ? (
@@ -582,56 +564,52 @@ export default function OperationsPage({
           <>
             <KpiOperations kpi={kpi} />
 
-            {nbUrgentes > 0 ? (
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-destructive/40 bg-destructive/5 px-4 py-2 text-sm">
-                <AlertTriangle className="size-4 text-destructive" aria-hidden />
-                {nbUrgentes === 1
-                  ? "1 opération a un point à régler d'urgence avant travaux."
-                  : `${nbUrgentes} opérations ont un point à régler d'urgence avant travaux.`}
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => surRecherche({ vue: "preparer" })}
-                >
-                  Voir
-                </Button>
-              </div>
-            ) : null}
-
-            {conflits.length > 0 || aConfirmer > 0 ? (
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-warning/40 bg-warning/10 px-4 py-2 text-sm">
-                <AlertTriangle className="size-4 text-warning-text" aria-hidden />
+            {nbUrgentes > 0 || conflits[0] || aConfirmer > 0 ? (
+              <ul
+                aria-label="À vérifier"
+                className="flex flex-wrap divide-y rounded-lg border border-l-4 border-l-warning bg-card text-sm lg:divide-x lg:divide-y-0"
+              >
+                {nbUrgentes > 0 ? (
+                  <Verifier
+                    texte={
+                      nbUrgentes === 1
+                        ? "1 opération a un point urgent avant travaux."
+                        : `${nbUrgentes} opérations ont un point urgent avant travaux.`
+                    }
+                    action="Voir"
+                    surAction={() => surRecherche({ vue: "preparer" })}
+                    urgent
+                  />
+                ) : null}
                 {conflits[0] ? (
-                  <span className="flex items-center gap-2">
-                    {conflits.length} états fixés à la main ne correspondent plus à l'import.
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => setEtape(conflits[0] ?? null)}
-                    >
-                      Examiner
-                    </Button>
-                  </span>
+                  <Verifier
+                    texte={
+                      conflits.length === 1
+                        ? "1 état fixé à la main ne correspond plus à l'import."
+                        : `${conflits.length} états fixés à la main ne correspondent plus à l'import.`
+                    }
+                    action="Examiner"
+                    surAction={() => setEtape(conflits[0] ?? null)}
+                  />
                 ) : null}
                 {aConfirmer > 0 ? (
-                  <span className="flex items-center gap-2">
-                    {aConfirmer} commandes saisies attendent l'import.
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() =>
-                        void agir(
-                          () => confronterFn({ data: { exercice: exercice as number } }),
-                          "Comparaison avec l'import terminée.",
-                          "Comparaison impossible.",
-                        )
-                      }
-                    >
-                      Comparer avec l'import
-                    </Button>
-                  </span>
+                  <Verifier
+                    texte={
+                      aConfirmer === 1
+                        ? "1 commande saisie attend l'import."
+                        : `${aConfirmer} commandes saisies attendent l'import.`
+                    }
+                    action="Comparer avec l'import"
+                    surAction={() =>
+                      void agir(
+                        () => confronterFn({ data: { exercice: exercice as number } }),
+                        "Comparaison avec l'import terminée.",
+                        "Comparaison impossible.",
+                      )
+                    }
+                  />
                 ) : null}
-              </div>
+              </ul>
             ) : null}
 
             {toutes.length === 0 ? (
@@ -698,18 +676,14 @@ export default function OperationsPage({
                   </div>
                 </div>
                 {affichees.length === 0 ? (
-                  <AucunResultat
-                    surEffacer={() => {
-                      setQ("");
-                      surRecherche({ q: undefined, cc: undefined, etat: undefined });
-                    }}
-                  />
+                  <AucunResultat surEffacer={effacer} />
                 ) : (
                   <TableauOperations
                     lignes={affichees}
                     actions={actions}
                     selection={selection}
                     surSelection={setSelection}
+                    planning={planningParOp}
                     etiquettesParTranche={etiquettesParTranche}
                   />
                 )}
@@ -827,6 +801,41 @@ export default function OperationsPage({
         onEnvoye={rafraichir}
       />
     </div>
+  );
+}
+
+const onglet = (Icone: LucideIcon, label: string) => (
+  <>
+    <Icone aria-hidden /> {label}
+  </>
+);
+
+function Verifier({
+  texte,
+  action,
+  surAction,
+  urgent,
+}: {
+  texte: string;
+  action: string;
+  surAction: () => void;
+  urgent?: boolean;
+}) {
+  return (
+    <li className="flex items-center gap-2 px-4 py-2">
+      <AlertTriangle
+        className={cn("size-4 shrink-0", urgent ? "text-destructive" : "text-warning-text")}
+        aria-hidden
+      />
+      {texte}
+      <button
+        type="button"
+        onClick={surAction}
+        className="cursor-pointer whitespace-nowrap font-medium text-primary hover:underline"
+      >
+        {action}
+      </button>
+    </li>
   );
 }
 

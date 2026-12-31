@@ -50,7 +50,7 @@ export function BarreEmpilee({
 }) {
   const somme = segments.reduce((s, x) => s + Math.max(0, x.valeur), 0);
   return (
-    <div className="rounded-lg border bg-card px-4 py-3">
+    <div className="px-4 py-3">
       <p className="flex items-baseline justify-between gap-2 text-xs text-muted-foreground">
         {titre}
         {total ? (
@@ -91,7 +91,7 @@ export function KpiOperations({ kpi }: { kpi: KpiExercice }) {
   const reste = kpi.budget - kpi.engage;
   const autres = Math.max(0, kpi.totalOperations - kpi.enCours - kpi.terminees);
   return (
-    <div className="grid gap-3 md:grid-cols-3">
+    <div className="grid divide-y overflow-hidden rounded-lg border bg-card md:grid-cols-3 md:divide-x md:divide-y-0">
       <BarreEmpilee
         titre="Budget programmé"
         total={kpi.budget > 0 ? money0(kpi.budget) : "À définir"}

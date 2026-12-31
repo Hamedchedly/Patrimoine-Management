@@ -2,6 +2,9 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
+import { toutLire } from "@/lib/lecture";
+import { commandesHorsSuivi } from "./alertes";
+
 export type ReponseAlerte = {
   cle: string;
   titre: string;
@@ -46,3 +49,29 @@ export const repondreAlerte = createServerFn({ method: "POST" })
     if (error) throw new Error(`Réponse non enregistrée : ${error.message}`);
     return { ok: true };
   });
+
+/** Commandes de l'export des commandes (12 derniers mois) absentes du suivi annuel. */
+export const getCommandesHorsSuivi = createServerFn({ method: "GET" }).handler(async () => {
+  const { supabaseAdmin } = await import("@/integrations/supabase-ext/client.server");
+  const db = supabaseAdmin as any;
+  const [importees, suivies] = await Promise.all([
+    toutLire(() =>
+      db
+        .from("psp_import_rows")
+        .select(
+          "id, numero:numero_commande_interne, nature:nature_analytique, tranche:tranche_er, etat, montant_engage, montant_budget, date:date_commande, descriptif:donnees_brutes->>descriptif, importe_le:created_at",
+        ),
+    ),
+    toutLire(() => db.from("travaux_commandes").select("id, numero_commande")),
+  ]);
+  const erreur = importees.error ?? suivies.error;
+  if (erreur) throw new Error(`Comparaison avec le suivi : ${erreur.message}`);
+  return commandesHorsSuivi(
+    (importees.data ?? []).map((c) => ({
+      ...c,
+      montant: Number(c.montant_engage) || Number(c.montant_budget) || null,
+    })),
+    new Set((suivies.data ?? []).map((c) => String(c.numero_commande))),
+    new Date(),
+  );
+});

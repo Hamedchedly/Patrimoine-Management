@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { calculerAlertes } from "../src/lib/pilotage/alertes.ts";
+import { calculerAlertes, commandesHorsSuivi } from "../src/lib/pilotage/alertes.ts";
 
 const l = (champs: Record<string, unknown>) =>
   ({
@@ -60,7 +60,8 @@ test("factures à viser et commandes inconnues", () => {
   );
   assert.deepEqual(
     a.map((x) => x.cle),
-    ["a_viser:1", "sans_commande:2"],
+    // Payée ou non, une commande absente du suivi est signalée.
+    ["a_viser:1", "sans_commande:2", "sans_commande:3"],
   );
 });
 
@@ -84,4 +85,56 @@ test("une commande sans facture reste en alerte, même ancienne si elle est enco
       ["sans_facture:3", true],
     ],
   );
+});
+
+test("une commande de l'export absente du suivi est signalée, avec sa facture une seule fois", () => {
+  const c = (numero: string, champs: Record<string, unknown> = {}) => ({
+    numero,
+    nature: "CP",
+    descriptif: "Toiture",
+    tranche: null,
+    montant: 100,
+    etat: null,
+    date: "Mon Apr 20 2026 23:59:39 GMT+0200",
+    importe_le: "2026-12-30",
+    ...champs,
+  });
+  const jour = new Date("2026-12-31");
+  const hors = commandesHorsSuivi(
+    [
+      c("1"),
+      c("2"),
+      c("3", { nature: "HO" }),
+      c("4", { etat: "Annulée" }),
+      c("5", { descriptif: "Travaux d'adaptation PMR" }),
+      c("6", { date: "Mon Apr 14 2025 10:00:00 GMT+0200" }),
+    ],
+    new Set(["2"]),
+    jour,
+  );
+  assert.deepEqual(
+    hors.map((x) => [x.numero, x.attendue]),
+    [
+      ["1", true],
+      ["3", false],
+      ["4", false],
+      ["5", false],
+    ],
+  );
+  const f = (numero_facture: string, numero_commande: string) =>
+    ({
+      numero_facture,
+      numero_commande,
+      etat: "payee",
+      connue: false,
+      montant: 1,
+      date_echeance: null,
+      date_facture: "2026-05-01",
+    }) as never;
+  const a = calculerAlertes([], [f("F1", "1"), f("F3", "3"), f("F9", "9")], 2026, hors, jour);
+  assert.deepEqual(
+    a.map((x) => x.cle),
+    ["absente_suivi:1", "sans_commande:F9"],
+  );
+  assert.match(a[0]!.detail, /facture F1/);
 });

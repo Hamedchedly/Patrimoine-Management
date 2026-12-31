@@ -60,6 +60,15 @@ function FacturesPage() {
         `${lues.length} factures lues : ${r.nouvelles} nouvelles, ${r.modifiees} mises à jour, ${r.inchangees} inchangées.`,
       );
       await cache.invalidateQueries({ queryKey: ["factures"] });
+      const { data: apres } = await factures.refetch();
+      const manquantes = (apres ?? []).filter(
+        (f) => !f.commande && f.categorie !== "syndic" && etatFacture(f) !== "annulee",
+      ).length;
+      if (manquantes)
+        setBilan(
+          (b) =>
+            `${b} ${manquantes} factures portent une commande absente du SUIVSECT : voir les Alertes.`,
+        );
     } catch (e) {
       setErreur(e instanceof Error ? e.message : "Import impossible.");
     } finally {

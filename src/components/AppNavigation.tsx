@@ -14,12 +14,14 @@ import {
   ListChecks,
   Mail,
   Menu,
+  Moon,
   PanelLeft,
   Plus,
   ReceiptText,
   Search,
   Send,
   Settings,
+  Sun,
   TriangleAlert,
   Truck,
   Upload,
@@ -37,6 +39,7 @@ import * as Tiroir from "@radix-ui/react-dialog";
 import { construireSearchAdresses } from "@/lib/adresses";
 import { LABELS, rechercheExercice, ROUTES } from "@/lib/navigation";
 import { getEtatSite } from "@/lib/site.functions";
+import { basculerTheme, useSombre } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
 // Écrans d'administration : chargés seulement à l'ouverture.
@@ -172,7 +175,7 @@ function BoutonMenu({
       aria-label={label}
       onClick={onClick}
       className={cn(
-        "flex size-8 cursor-pointer items-center justify-center rounded-md text-sidebar-foreground/70 hover:bg-white/5 hover:text-sidebar-foreground",
+        "flex size-7 cursor-pointer items-center justify-center rounded-md text-sidebar-foreground/70 hover:bg-white/5 hover:text-sidebar-foreground",
         className,
       )}
     >
@@ -193,6 +196,7 @@ export default function AppNavigation() {
     const t = setTimeout(() => setClochePrete(true), 2500);
     return () => clearTimeout(t);
   }, []);
+  const sombre = useSombre();
   const fetchEtat = useServerFn(getEtatSite);
   const { data: etat } = useQuery({
     queryKey: ["etat-site"],
@@ -308,19 +312,32 @@ export default function AppNavigation() {
           </div>
         ))}
       </div>
-      <div className="flex shrink-0 flex-wrap items-center gap-0.5 border-t border-white/10 p-2">
+      <div className="flex shrink-0 flex-wrap items-center border-t border-white/10 p-2">
         {dateImport ? (
           <Link
             to={ROUTES.importSuivi}
             className={cn(
-              "libelle-menu mr-auto rounded-md px-2 py-1 text-xs hover:bg-white/5",
+              "libelle-menu mr-auto whitespace-nowrap rounded-md px-1.5 py-1 text-xs hover:bg-white/5",
               anciennete > 31 ? "text-warning" : "text-sidebar-foreground/60",
             )}
             title="Date du dernier import du suivi annuel. Cliquez pour importer un fichier plus récent."
           >
-            Données du {dateImport.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}
+            Données du{" "}
+            {dateImport
+              .toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short" })
+              .replace(/20(\d\d)$/, "$1")}
           </Link>
         ) : null}
+        <BoutonMenu
+          label={sombre ? "Passer en mode clair" : "Passer en mode sombre"}
+          onClick={basculerTheme}
+        >
+          {sombre ? (
+            <Sun className="size-4" aria-hidden />
+          ) : (
+            <Moon className="size-4" aria-hidden />
+          )}
+        </BoutonMenu>
         <BoutonMenu label="Signaler un problème" onClick={signalerBug}>
           <Bug className="size-4" aria-hidden />
         </BoutonMenu>

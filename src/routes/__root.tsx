@@ -12,6 +12,7 @@ import type { ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { Toaster } from "@/components/ui/sonner";
 import AppNavigation from "@/components/AppNavigation";
+import { SCRIPT_THEME } from "@/lib/theme";
 import { BugReportLauncher } from "@/components/bugs/BugReportWidget";
 
 function NotFoundComponent() {
@@ -102,8 +103,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="fr">
+    // Le thème est posé avant l'hydratation : la classe du serveur peut donc différer.
+    <html lang="fr" suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: SCRIPT_THEME }} />
         <HeadContent />
       </head>
       <body>

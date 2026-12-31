@@ -69,7 +69,7 @@
   --accent-foreground: #174e48;
   --destructive: #b83b3b;
   --destructive-foreground: #ffffff;
-  --success: #2e7d5b;
+  --success: #2a7354;
   --success-foreground: #ffffff;
   --warning: #d5a34a;
   --warning-foreground: #2b1f06;
@@ -89,6 +89,7 @@
 }
 
 .dark {
+  color-scheme: dark;
   /* Même famille que le mode clair : fonds ardoise, accent sarcelle. */
   --background: #0f1a27;
   --foreground: #e8eef5;
@@ -105,7 +106,7 @@
   --muted-foreground: #9fb0c3;
   --accent: #1d3d45;
   --accent-foreground: #d5efeb;
-  --destructive: #e58282;
+  --destructive: #eb9191;
   --destructive-foreground: #2a0c0c;
   --success: #62c096;
   --success-foreground: #0b2419;
@@ -292,4 +293,28 @@
   .repere-menu {
     display: none;
   }
+}
+
+/* Fond de carte assombri ; les repères gardent leurs couleurs. */
+.dark .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.85);
+}
+.dark .leaflet-container {
+  background: var(--surface);
+}
+.dark .leaflet-container :is(.leaflet-popup-content-wrapper, .leaflet-popup-tip, .leaflet-tooltip),
+.dark .leaflet-container :is(.leaflet-bar a, .leaflet-control-attribution) {
+  background: var(--popover);
+  color: var(--popover-foreground);
+  border-color: var(--border);
+}
+
+/* Le contenu d'une page apparaît en douceur (coupé si l'on préfère moins d'animations). */
+@keyframes apparition {
+  from {
+    opacity: 0;
+  }
+}
+#contenu main {
+  animation: apparition 160ms ease-out;
 }

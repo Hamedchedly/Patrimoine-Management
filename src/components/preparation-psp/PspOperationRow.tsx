@@ -143,7 +143,7 @@ export default function PspOperationRow({
               className={
                 montant > 0
                   ? "tabnum text-xs font-semibold text-foreground"
-                  : "text-xs text-muted-foreground/40"
+                  : "text-xs text-muted-foreground"
               }
             >
               {montant > 0 ? money0(montant) : "—"}

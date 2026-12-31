@@ -115,8 +115,8 @@ export default function TableauFactures({
   );
 
   const rang = (f: FactureSuivie) => (
-    <tr key={f.id} className="border-b last:border-0">
-      <td className="px-3 py-2 align-top">
+    <tr key={f.id}>
+      <td className="align-top">
         <input
           type="checkbox"
           aria-label={`Cocher la facture ${f.reference ?? f.numero_facture}`}
@@ -129,7 +129,7 @@ export default function TableauFactures({
         return (
           <td
             key={c.cle}
-            className={`px-3 py-2 align-top ${c.classe ?? ""} ${echue ? "font-semibold text-destructive" : ""}`}
+            className={`align-top ${c.classe ?? ""} ${echue ? "font-semibold text-destructive" : ""}`}
           >
             {c.texte(f) || <span className="text-muted-foreground">—</span>}
             {echue ? " · échue" : ""}
@@ -140,20 +140,18 @@ export default function TableauFactures({
   );
 
   return (
-    <div className="overflow-x-auto rounded-xl border bg-card">
-      <table className="w-full text-sm">
-        <thead className="border-b text-left text-xs text-muted-foreground">
+    <div className="tableau-cadre rounded-lg border bg-card">
+      <table className="tableau">
+        <thead>
           <tr>
-            <th className="w-10 px-3 py-2">
-              {caseTout(lignes, "Cocher toutes les factures affichées")}
-            </th>
+            <th className="w-10">{caseTout(lignes, "Cocher toutes les factures affichées")}</th>
             {colonnes.map((c) => (
               <th
                 key={c.cle}
                 aria-sort={
                   tri.cle === c.cle ? (tri.sens === 1 ? "ascending" : "descending") : "none"
                 }
-                className="px-3 py-2 align-top font-medium"
+                className="align-top"
               >
                 <button
                   type="button"
@@ -189,11 +187,9 @@ export default function TableauFactures({
                 const ouvert = ouverts.has(motif);
                 return (
                   <Fragment key={motif}>
-                    <tr className="border-b bg-muted/60">
-                      <td className="px-3 py-2">
-                        {caseTout(liste, `Cocher ${LIBELLE_A_PART[motif]}`)}
-                      </td>
-                      <td colSpan={colonnes.length} className="px-3 py-2">
+                    <tr className="bg-muted/60">
+                      <td>{caseTout(liste, `Cocher ${LIBELLE_A_PART[motif]}`)}</td>
+                      <td colSpan={colonnes.length}>
                         <button
                           type="button"
                           aria-expanded={ouvert}

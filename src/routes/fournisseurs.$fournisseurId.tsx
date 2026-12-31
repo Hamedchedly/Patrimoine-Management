@@ -74,7 +74,7 @@ import {
 import { useFavorisLocal } from "@/lib/fournisseurs/favoris.hooks";
 import {
   ORDRE_NIVEAU,
-  PROFIL_BADGE,
+  PROFIL_TON,
   extraireAdressePhysique,
   timestampDateCommande,
   trancheDeCommande,
@@ -594,11 +594,10 @@ function FournisseurFiche() {
                   <div className="flex items-center gap-2">
                     <span className="text-muted-foreground">Famille :</span>
                     <Badge
-                      variant="outline"
-                      className={
-                        PROFIL_BADGE[
+                      variant={
+                        PROFIL_TON[
                           profil?.est_tce ? "TCE" : (profil?.famille_principale ?? "AUTRE")
-                        ] ?? ""
+                        ] ?? "outline"
                       }
                     >
                       {profil?.est_tce
@@ -1110,7 +1109,7 @@ function FournisseurFiche() {
                               >
                                 État
                                 {filtresEtat.length > 0 ? (
-                                  <span className="rounded-full bg-primary px-1.5 text-[11px] font-semibold text-primary-foreground">
+                                  <span className="rounded-full bg-primary px-1.5 text-xs font-semibold text-primary-foreground">
                                     {filtresEtat.length}
                                   </span>
                                 ) : (

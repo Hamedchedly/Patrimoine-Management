@@ -416,7 +416,7 @@ function AdressesPage() {
 
                 {/* VILLES */}
                 {resultatsRecherche.villes.length > 0 && (
-                  <section className="overflow-hidden rounded-xl border bg-card">
+                  <section className="overflow-hidden rounded-lg border bg-card">
                     <header className="border-b bg-muted/50 px-4 py-2.5">
                       <h3 className="text-sm font-semibold">Villes</h3>
                     </header>
@@ -445,7 +445,7 @@ function AdressesPage() {
 
                 {/* ADRESSES */}
                 {resultatsRecherche.adresses.length > 0 && (
-                  <section className="overflow-hidden rounded-xl border bg-card">
+                  <section className="overflow-hidden rounded-lg border bg-card">
                     <header className="border-b bg-muted/50 px-4 py-2.5">
                       <h3 className="text-sm font-semibold">Adresses</h3>
                     </header>
@@ -480,7 +480,7 @@ function AdressesPage() {
 
                 {/* TRANCHES (V8.16q — recherche par numéro de tranche) */}
                 {resultatsRecherche.tranches.length > 0 && (
-                  <section className="overflow-hidden rounded-xl border bg-card">
+                  <section className="overflow-hidden rounded-lg border bg-card">
                     <header className="border-b bg-muted/50 px-4 py-2.5">
                       <h3 className="text-sm font-semibold">Tranches</h3>
                     </header>
@@ -514,7 +514,7 @@ function AdressesPage() {
 
                 {/* LOCATAIRES */}
                 {resultatsRecherche.locataires.length > 0 && (
-                  <section className="overflow-hidden rounded-xl border bg-card">
+                  <section className="overflow-hidden rounded-lg border bg-card">
                     <header className="border-b bg-muted/50 px-4 py-2.5">
                       <h3 className="text-sm font-semibold">Locataires</h3>
                     </header>
@@ -559,7 +559,7 @@ function AdressesPage() {
 
                 {/* ER (identifiants patrimoine) */}
                 {resultatsRecherche.ers.length > 0 && (
-                  <section className="overflow-hidden rounded-xl border bg-card">
+                  <section className="overflow-hidden rounded-lg border bg-card">
                     <header className="border-b bg-muted/50 px-4 py-2.5">
                       <h3 className="text-sm font-semibold">ER</h3>
                     </header>
@@ -613,7 +613,7 @@ function AdressesPage() {
 
             {/* Niveau Ville */}
             {!ville && !q && (
-              <section className="overflow-hidden rounded-xl border bg-card">
+              <section className="overflow-hidden rounded-lg border bg-card">
                 <header className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/50 px-4 py-2.5">
                   <h2 className="flex items-center gap-2 text-sm font-semibold">
                     <MapPin className="size-4 text-primary" /> Villes
@@ -627,22 +627,20 @@ function AdressesPage() {
                         )} lots`}
                   </span>
                 </header>
-                <div className="overflow-x-auto">
-                  <table className="w-full border-collapse text-left text-sm">
-                    <thead className="border-b bg-muted/50 font-medium text-muted-foreground">
+                <div className="tableau-cadre">
+                  <table className="tableau">
+                    <thead>
                       <tr>
-                        <th className="w-full px-2.5 py-3 sm:px-4">Ville</th>
-                        <th className="whitespace-nowrap px-2.5 py-3 sm:px-4">Tranches</th>
-                        <th className="whitespace-nowrap px-2.5 py-3 sm:px-4">Lots</th>
-                        <th className="w-16 whitespace-nowrap px-2.5 py-3 sm:px-4 text-right">
-                          Actions
-                        </th>
+                        <th className="w-full">Ville</th>
+                        <th>Tranches</th>
+                        <th>Lots</th>
+                        <th className="w-16 text-right">Actions</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y">
+                    <tbody>
                       {villeRows.map((row) => (
-                        <tr key={row.ville} className="hover:bg-muted/50 transition-colors">
-                          <td className="px-2.5 py-3 sm:px-4 font-medium">
+                        <tr key={row.ville}>
+                          <td className="font-medium">
                             <button
                               onClick={() => navigate({ search: { ville: row.ville } })}
                               className="flex w-full items-center gap-2 text-left text-primary hover:underline"
@@ -654,11 +652,9 @@ function AdressesPage() {
                               />
                             </button>
                           </td>
-                          <td className="px-2.5 py-3 sm:px-4 text-muted-foreground">
-                            {row.tranches}
-                          </td>
-                          <td className="px-2.5 py-3 sm:px-4 text-muted-foreground">{row.lots}</td>
-                          <td className="px-2.5 py-3 sm:px-4 text-right">
+                          <td className="text-muted-foreground">{row.tranches}</td>
+                          <td className="text-muted-foreground">{row.lots}</td>
+                          <td className="text-right">
                             <Button
                               variant="ghost"
                               size="icon"
@@ -696,7 +692,7 @@ function AdressesPage() {
                   </span>
                 </header>
                 {groupesAdresses.map((t) => (
-                  <section key={t.code} className="overflow-hidden rounded-xl border bg-card">
+                  <section key={t.code} className="overflow-hidden rounded-lg border bg-card">
                     <header className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/50 px-4 py-2.5">
                       <h3 className="flex items-center gap-2 text-sm font-semibold">
                         <Building2 className="size-4 text-primary" /> Tranche {t.code}
@@ -760,7 +756,7 @@ function AdressesPage() {
 
             {/* Niveau Adresse */}
             {ville && tranche && !rue && !q && (
-              <section className="overflow-hidden rounded-xl border bg-card">
+              <section className="overflow-hidden rounded-lg border bg-card">
                 <header className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/50 px-4 py-2.5">
                   <h2 className="flex items-center gap-2 text-sm font-semibold">
                     <MapPin className="size-4 text-primary" /> Adresses · {ville}
@@ -783,21 +779,19 @@ function AdressesPage() {
                     </span>
                   </div>
                 </header>
-                <div className="overflow-x-auto">
-                  <table className="w-full border-collapse text-left text-sm">
-                    <thead className="border-b bg-muted/50 font-medium text-muted-foreground">
+                <div className="tableau-cadre">
+                  <table className="tableau">
+                    <thead>
                       <tr>
-                        <th className="w-full px-2.5 py-3 sm:px-4">Adresse</th>
-                        <th className="whitespace-nowrap px-2.5 py-3 sm:px-4">Lots</th>
-                        <th className="w-16 whitespace-nowrap px-2.5 py-3 sm:px-4 text-right">
-                          Actions
-                        </th>
+                        <th className="w-full">Adresse</th>
+                        <th>Lots</th>
+                        <th className="w-16 text-right">Actions</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y">
+                    <tbody>
                       {rueRows.map((row) => (
-                        <tr key={row.adresse} className="hover:bg-muted/50 transition-colors">
-                          <td className="px-2.5 py-3 sm:px-4 font-medium">
+                        <tr key={row.adresse}>
+                          <td className="font-medium">
                             <button
                               onClick={() =>
                                 navigate({ search: { ville, tranche, rue: row.adresse } })
@@ -811,8 +805,8 @@ function AdressesPage() {
                               />
                             </button>
                           </td>
-                          <td className="px-2.5 py-3 sm:px-4 text-muted-foreground">{row.lots}</td>
-                          <td className="px-2.5 py-3 sm:px-4 text-right">
+                          <td className="text-muted-foreground">{row.lots}</td>
+                          <td className="text-right">
                             <Button
                               variant="ghost"
                               size="icon"
@@ -838,7 +832,7 @@ function AdressesPage() {
 
             {/* Niveau Lots */}
             {(rue || adresse) && (
-              <section className="overflow-hidden rounded-xl border bg-card">
+              <section className="overflow-hidden rounded-lg border bg-card">
                 <header className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/50 px-4 py-2.5">
                   <h2 className="flex items-center gap-2 text-sm font-semibold">
                     <Building2 className="size-4 text-primary" /> Lots
@@ -848,25 +842,20 @@ function AdressesPage() {
                     {visibleLots.length} lot{visibleLots.length > 1 ? "s" : ""}
                   </span>
                 </header>
-                <div className="overflow-x-auto">
-                  <table className="w-full border-collapse text-left text-sm">
-                    <thead className="border-b bg-muted/50 font-medium text-muted-foreground">
+                <div className="tableau-cadre">
+                  <table className="tableau">
+                    <thead>
                       <tr>
-                        <th className="w-full px-2.5 py-3 sm:px-4">Lot</th>
-                        <th className="whitespace-nowrap px-2.5 py-3 sm:px-4">Bâtiment / Porte</th>
-                        <th className="whitespace-nowrap px-2.5 py-3 sm:px-4">Locataire</th>
-                        <th className="w-16 whitespace-nowrap px-2.5 py-3 sm:px-4 text-right">
-                          Actions
-                        </th>
+                        <th className="w-full">Lot</th>
+                        <th>Bâtiment / Porte</th>
+                        <th>Locataire</th>
+                        <th className="w-16 text-right">Actions</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y">
+                    <tbody>
                       {visibleLots.map((lot) => (
-                        <tr
-                          key={lot.code_patrimoine}
-                          className="hover:bg-muted/50 transition-colors"
-                        >
-                          <td className="px-2.5 py-3 sm:px-4 font-medium">
+                        <tr key={lot.code_patrimoine}>
+                          <td className="font-medium">
                             <button
                               onClick={() => ouvrirFicheLot(lot.code_patrimoine)}
                               className="flex w-full items-center gap-2 text-left text-primary hover:underline"
@@ -878,10 +867,10 @@ function AdressesPage() {
                               />
                             </button>
                           </td>
-                          <td className="px-2.5 py-3 sm:px-4 text-muted-foreground">
+                          <td className="text-muted-foreground">
                             {lot.batiment || "—"} {lot.porte ? ` / ${lot.porte}` : ""}
                           </td>
-                          <td className="px-2.5 py-3 sm:px-4">
+                          <td>
                             {lot.locataire_nom ? (
                               <button
                                 onClick={() => setSelectedLocataire(lot)}
@@ -893,7 +882,7 @@ function AdressesPage() {
                               "—"
                             )}
                           </td>
-                          <td className="px-2.5 py-3 sm:px-4 text-right">
+                          <td className="text-right">
                             <Button
                               variant="ghost"
                               size="icon"

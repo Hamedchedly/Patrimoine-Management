@@ -107,13 +107,13 @@ export default function PspFournisseurSearch({
                     {libelleEntreprise(f.nom, f.codes[0])}
                   </span>
                   {f.codes[0] ? (
-                    <span className="shrink-0 font-mono text-[11px] text-muted-foreground">
+                    <span className="shrink-0 font-mono text-xs text-muted-foreground">
                       #{f.codes[0]}
                     </span>
                   ) : null}
                 </span>
                 {f.corps && f.corps.length > 0 ? (
-                  <span className="truncate text-[11px] text-muted-foreground">
+                  <span className="truncate text-xs text-muted-foreground">
                     {f.corps.slice(0, 3).join(" · ")}
                   </span>
                 ) : null}

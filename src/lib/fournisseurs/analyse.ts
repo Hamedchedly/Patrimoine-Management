@@ -8,6 +8,7 @@
  * Le corps d'état réel reste conservé et affichable (code en préfixe).
  */
 
+import type { TonStatut } from "../statuts.ts";
 import {
   matchVille,
   villeDeCommande,
@@ -875,14 +876,14 @@ export const NIVEAU_LABEL: Record<string, string> = {
   occasionnel: "Occasionnel",
 };
 
-export const NIVEAU_COULEUR: Record<string, string> = {
-  principal: "bg-success/15 text-success",
-  secondaire: "bg-warning/15 text-warning-text",
-  occasionnel: "bg-muted text-muted-foreground",
+export const NIVEAU_TON: Record<string, TonStatut> = {
+  principal: "succes",
+  secondaire: "info",
+  occasionnel: "neutre",
 };
 
-export const PROFIL_BADGE: Record<string, string> = {
-  TCE: "bg-primary/10 text-primary",
-  CEA: "bg-success/15 text-success",
-  "CVC-P": "bg-info/15 text-info-text",
+export const PROFIL_TON: Record<string, TonStatut> = {
+  TCE: "accent",
+  CEA: "succes",
+  "CVC-P": "info",
 };

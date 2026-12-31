@@ -37,19 +37,19 @@ export default function DashboardMap({
       points={points}
       overlay={
         /* Légende : investissement faible (jaune) → élevé (rouge) */
-        <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-[1000] rounded-xl border border-border bg-card px-4 py-2 backdrop-blur">
+        <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-[1000] rounded-lg border border-border bg-card px-4 py-2 backdrop-blur">
           <div className="flex items-center gap-2">
-            <span className="text-[11px] font-semibold text-muted-foreground">Peu investi</span>
+            <span className="text-xs font-semibold text-muted-foreground">Peu investi</span>
             <div
               className="h-2 w-32 rounded-full"
               style={{
                 background: "linear-gradient(90deg, #facc15 0%, #f97316 50%, #ef4444 100%)",
               }}
             />
-            <span className="text-[11px] font-semibold text-muted-foreground">Très investi</span>
+            <span className="text-xs font-semibold text-muted-foreground">Très investi</span>
           </div>
           {missing > 0 && (
-            <p className="mt-1 text-center text-[11px] font-semibold text-warning-text">
+            <p className="mt-1 text-center text-xs font-semibold text-warning-text">
               {missing} ville{missing > 1 ? "s" : ""} non localisée{missing > 1 ? "s" : ""}
             </p>
           )}

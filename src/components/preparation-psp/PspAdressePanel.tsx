@@ -51,7 +51,7 @@ export default function PspAdressePanel({ rec }: { rec: Rec }) {
                 <button
                   type="button"
                   onClick={rec.reouvrirNumeros}
-                  className="text-[11px] font-semibold text-muted-foreground hover:text-primary"
+                  className="text-xs font-semibold text-muted-foreground hover:text-primary"
                   title="Modifier la sélection (numéros / lots)"
                 >
                   Modifier
@@ -68,7 +68,7 @@ export default function PspAdressePanel({ rec }: { rec: Rec }) {
             </span>
           </div>
           {rec.resumeSelection.detail ? (
-            <p className="mt-0.5 truncate text-[11px] font-medium text-muted-foreground">
+            <p className="mt-0.5 truncate text-xs font-medium text-muted-foreground">
               {rec.resumeSelection.detail}
             </p>
           ) : null}
@@ -127,7 +127,7 @@ export default function PspAdressePanel({ rec }: { rec: Rec }) {
             <button
               type="button"
               onClick={rec.retourRues}
-              className="text-[11px] font-semibold text-muted-foreground hover:text-primary"
+              className="text-xs font-semibold text-muted-foreground hover:text-primary"
               title="Changer de rue"
             >
               ← Rues
@@ -140,7 +140,7 @@ export default function PspAdressePanel({ rec }: { rec: Rec }) {
               />
               Toute la rue
             </label>
-            <label className="flex items-center gap-1.5 rounded px-1 py-0.5 text-[11px] text-muted-foreground hover:bg-accent">
+            <label className="flex items-center gap-1.5 rounded px-1 py-0.5 text-xs text-muted-foreground hover:bg-accent">
               <input
                 type="checkbox"
                 checked={rec.afficherGarages}
@@ -166,7 +166,7 @@ export default function PspAdressePanel({ rec }: { rec: Rec }) {
                     {lots.map((l) => (
                       <label
                         key={l.id}
-                        className="flex items-center gap-1.5 rounded px-1 py-0.5 text-[11px] hover:bg-accent"
+                        className="flex items-center gap-1.5 rounded px-1 py-0.5 text-xs hover:bg-accent"
                       >
                         <input
                           type="checkbox"
@@ -185,7 +185,7 @@ export default function PspAdressePanel({ rec }: { rec: Rec }) {
             );
           })}
           {rec.numeros.length === 0 ? (
-            <p className="px-1 py-0.5 text-[11px] text-muted-foreground">
+            <p className="px-1 py-0.5 text-xs text-muted-foreground">
               Aucun numéro détaillé — toute la rue.
             </p>
           ) : null}
@@ -241,7 +241,7 @@ export default function PspAdressePanel({ rec }: { rec: Rec }) {
           {rec.lotsChoisis.map((l) => (
             <span
               key={l.id}
-              className="inline-flex items-center gap-1 rounded border border-primary/40 bg-primary/5 px-1.5 py-0.5 font-mono text-[11px] font-semibold"
+              className="inline-flex items-center gap-1 rounded border border-primary/40 bg-primary/5 px-1.5 py-0.5 font-mono text-xs font-semibold"
             >
               {l.code_patrimoine}
               <button

@@ -20,14 +20,18 @@ import { getPatrimoine } from "@/lib/isis/functions";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/")({
+  validateSearch: (s: Record<string, unknown>): { exercice?: number | undefined } => {
+    const annee = Number(s["exercice"]);
+    return annee >= 2000 && annee <= 2100 ? { exercice: annee } : {};
+  },
   head: () => ({
     meta: [
-      { title: "Accueil, carte du patrimoine" },
+      { title: "Vue d'ensemble · Patrimoine S11" },
       {
         name: "description",
         content: "Carte des bâtiments gérés et dernières adresses consultées.",
       },
-      { property: "og:title", content: "Accueil, carte du patrimoine" },
+      { property: "og:title", content: "Vue d'ensemble · Patrimoine S11" },
       {
         property: "og:description",
         content: "Carte des bâtiments gérés et dernières adresses consultées.",
@@ -48,7 +52,7 @@ function Index() {
     queryFn: () => fetchPatrimoine(),
   });
 
-  const [exercice, setExercice] = useState<number | undefined>(undefined);
+  const { exercice } = Route.useSearch();
   const [recents, setRecents] = useState<RecentAdresse[]>([]);
   useEffect(() => setRecents(loadRecents()), []);
 
@@ -69,10 +73,10 @@ function Index() {
   return (
     <div className="min-h-screen bg-background">
       <PageHeader
-        title="Accueil"
+        title="Vue d'ensemble"
         subtitle="Votre budget en bref, ce qui vous attend cette semaine, le planning."
       >
-        <Button asChild>
+        <Button asChild variant="outline">
           <Link to="/adresses">
             <ListTree className="size-4" /> Voir toutes les adresses
           </Link>
@@ -83,7 +87,7 @@ function Index() {
         <IndicesExercice annee={exercice} versBudget />
         <ChiffresDuJour annee={exercice} />
         <div id="a-faire">
-          <ASemaine choix={exercice} setChoix={setExercice} />
+          <ASemaine choix={exercice} />
         </div>
         <div className="grid gap-3 xl:grid-cols-[3fr_2fr]">
           <PlanningPeriode annee={exercice} />
@@ -99,7 +103,7 @@ function Index() {
           ) : isPending ? (
             <div
               role="status"
-              className="flex h-[420px] animate-pulse items-center justify-center rounded-xl border bg-card text-sm text-muted-foreground"
+              className="flex h-[420px] animate-pulse items-center justify-center rounded-lg border bg-card text-sm text-muted-foreground"
             >
               Chargement de la carte…
             </div>
@@ -114,7 +118,7 @@ function Index() {
               <CarteChiffre label="Lots" valeur={chiffre(totaux.lots)} />
               <CarteChiffre label="Logements" valeur={chiffre(totaux.logements)} />
             </Link>
-            <div className="rounded-xl border bg-card">
+            <div className="rounded-lg border bg-card">
               <h2 className="border-b px-4 py-3 text-sm font-semibold">Dernières adresses vues</h2>
               {recents.length === 0 ? (
                 <p className="p-4 text-sm text-muted-foreground">

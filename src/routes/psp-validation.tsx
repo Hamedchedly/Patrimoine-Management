@@ -23,6 +23,7 @@ import PageHeader, { LARGEUR_PAGE } from "@/components/PageHeader";
 import { EtatChargement, EtatErreur, EtatVide } from "@/components/commun/Etats";
 import { CarteChiffre } from "@/components/commun/Indicateurs";
 import { cn } from "@/lib/utils";
+import type { TonStatut } from "@/lib/statuts";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -99,21 +100,17 @@ export const Route = createFileRoute("/psp-validation")({
 // ── Petits helpers d'affichage ──────────────────────────────────────────────
 
 function BadgePriorite({ niveau }: { niveau: PspNiveauPriorite }) {
-  const styles: Record<PspNiveauPriorite, string> = {
-    elevee: "bg-destructive/10 text-destructive border-destructive/30",
-    moyenne: "bg-warning/15 text-warning-text border-warning/40",
-    faible: "bg-muted text-muted-foreground border-border",
+  const tons: Record<PspNiveauPriorite, TonStatut> = {
+    elevee: "danger",
+    moyenne: "attention",
+    faible: "neutre",
   };
   const labels: Record<PspNiveauPriorite, string> = {
     elevee: "Élevée",
     moyenne: "Moyenne",
     faible: "Faible",
   };
-  return (
-    <Badge variant="outline" className={styles[niveau]}>
-      {labels[niveau]}
-    </Badge>
-  );
+  return <Badge variant={tons[niveau]}>{labels[niveau]}</Badge>;
 }
 
 function BadgePerimetre({
@@ -126,11 +123,7 @@ function BadgePerimetre({
   estPmr: boolean;
 }) {
   if (perimetre === "eligible") {
-    return (
-      <Badge variant="outline" className="border-success/40 bg-success/10 text-success">
-        Éligible
-      </Badge>
-    );
+    return <Badge variant="succes">Éligible</Badge>;
   }
   if (perimetre === "hors_psp") {
     const label = estPmr
@@ -140,17 +133,9 @@ function BadgePerimetre({
         : motif === "naac_hors_psp"
           ? "Hors PSP · AC/HO"
           : "Hors PSP";
-    return (
-      <Badge variant="outline" className="border-border bg-muted text-muted-foreground">
-        {label}
-      </Badge>
-    );
+    return <Badge variant="neutre">{label}</Badge>;
   }
-  return (
-    <Badge variant="outline" className="border-warning/40 bg-warning/15 text-warning-text">
-      À examiner
-    </Badge>
-  );
+  return <Badge variant="attention">À examiner</Badge>;
 }
 
 const fmtConf = (c: number) => c.toFixed(2);
@@ -444,7 +429,7 @@ function PspValidationPage() {
   const entete = (
     <PageHeader
       largeur="large"
-      title="Historique des commandes"
+      title="Commandes"
       subtitle="Vérifiez le classement des anciennes commandes et repérez celles qui relèvent de la programmation."
     >
       <Button variant="outline" asChild>
@@ -741,7 +726,7 @@ function PspValidationPage() {
             {apercu.groupes.length === 0 ? (
               <p className="text-sm text-muted-foreground">Aucun groupe à valider.</p>
             ) : (
-              <div className="overflow-x-auto rounded-xl border bg-card">
+              <div className="overflow-x-auto rounded-lg border bg-card">
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -805,7 +790,7 @@ function PspValidationPage() {
           </TabsContent>
 
           <TabsContent value="commandes" className="mt-3">
-            <div className="overflow-x-auto rounded-xl border bg-card">
+            <div className="overflow-x-auto rounded-lg border bg-card">
               <Table>
                 <TableHeader>
                   <TableRow>

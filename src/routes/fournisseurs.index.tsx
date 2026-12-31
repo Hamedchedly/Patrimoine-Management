@@ -49,7 +49,7 @@ import {
 } from "@/lib/fournisseurs/functions";
 import { useFavorisLocal } from "@/lib/fournisseurs/favoris.hooks";
 import { libelleEntreprise, premierePropositionCorpsEtat } from "@/lib/fournisseurs";
-import { ORDRE_NIVEAU, PROFIL_BADGE, trierLignes } from "@/lib/fournisseurs/analyse";
+import { ORDRE_NIVEAU, PROFIL_TON, trierLignes } from "@/lib/fournisseurs/analyse";
 import { money0, money2, pct } from "@/lib/formats";
 import { formatDateCommandeFr } from "@/lib/psp/validation";
 import { CarteChiffre } from "@/components/commun/Indicateurs";
@@ -171,7 +171,7 @@ function ActivitesPrincipalesCell({ ligne }: { ligne: LigneFournisseurListe }) {
 /** Colonne « Famille » : classification métier CEA / CVC-P / TCE / AUTRE (jamais un corps). */
 function FamilleCell({ famille }: { famille: string }) {
   return (
-    <Badge variant="outline" className={PROFIL_BADGE[famille] ?? ""}>
+    <Badge variant={PROFIL_TON[famille] ?? "outline"}>
       {famille === "AUTRE" ? "Autre" : famille}
     </Badge>
   );
@@ -423,9 +423,10 @@ function FournisseursPage() {
         largeur="large"
         title="Fournisseurs"
         subtitle="Qui travaille pour vous, dans quels corps d'état et pour quel montant commandé."
-        bas={
+        onglets={
           <Segments
             label="Affichage"
+            variante="onglets"
             valeur={vue}
             surChange={setVue}
             options={[

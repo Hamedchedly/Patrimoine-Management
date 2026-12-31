@@ -394,7 +394,7 @@ function LigneReportRow({
         <span className="font-mono text-xs">{ligne.commande ?? "—"}</span>
       </TableCell>
       <TableCell className="py-2">
-        <Badge className={cn("border text-[11px]", statut.className)}>{statut.label}</Badge>
+        <Badge className={cn("border text-xs", statut.className)}>{statut.label}</Badge>
         {ligne.ligne_suivi ? (
           <span className="mt-0.5 block text-xs text-muted-foreground">
             état suivi : {ligne.etat}
@@ -404,7 +404,7 @@ function LigneReportRow({
       <TableCell className="py-2 font-mono text-xs">{ligne.annee_initiale}</TableCell>
       <TableCell className="py-2 text-right">
         {decision ? (
-          <Badge className="border-success/40 bg-success/10 text-success">{decision}</Badge>
+          <Badge variant="succes">{decision}</Badge>
         ) : (
           <ActionsLigne
             ligne={ligne}
@@ -554,9 +554,7 @@ function ModificationsCard({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <Badge className="border-warning/40 bg-warning/15 text-warning-text">
-                        {m.type}
-                      </Badge>
+                      <Badge variant="attention">{m.type}</Badge>
                       <span className="text-xs text-muted-foreground">
                         Ligne {m.ligne}
                         {m.date ? ` · import du ${m.date.slice(0, 10)}` : ""}
@@ -570,9 +568,7 @@ function ModificationsCard({
                     </p>
                   </div>
                   {confirmee ? (
-                    <Badge className="border-success/40 bg-success/10 text-success">
-                      Confirmée
-                    </Badge>
+                    <Badge variant="succes">Confirmée</Badge>
                   ) : (
                     <Button
                       variant="outline"

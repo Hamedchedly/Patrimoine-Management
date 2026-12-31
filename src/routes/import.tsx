@@ -120,7 +120,7 @@ function ImportPage() {
         ) : null}
 
         {report ? (
-          <div className="space-y-2 rounded-xl border bg-card p-4 text-sm">
+          <div className="space-y-2 rounded-lg border bg-card p-4 text-sm">
             <h2 className="font-semibold">Rapport d'import</h2>
             <ul className="space-y-1 text-muted-foreground">
               <li>{report.tranchesActives} tranches actives</li>

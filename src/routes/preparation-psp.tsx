@@ -94,7 +94,7 @@ import {
 export const Route = createFileRoute("/preparation-psp")({
   head: () => ({
     meta: [
-      { title: "Préparation PSP · Patrimoine S11" },
+      { title: "Programmation · Patrimoine S11" },
       {
         name: "description",
         content:
@@ -885,7 +885,7 @@ function PreparationPspPage() {
         ) : (
           <>
             {fichierAffiche ? (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-warning/40 bg-warning/10 px-4 py-2 text-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warning/40 bg-warning/10 px-4 py-2 text-sm">
                 <p>
                   Vous regardez le fichier <strong>{fichierAffiche}</strong>, sans l'avoir
                   enregistré.

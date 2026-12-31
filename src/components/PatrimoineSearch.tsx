@@ -243,13 +243,13 @@ export default function PatrimoineSearch({
       {open && total > 0 ? (
         <div className="absolute right-0 z-40 mt-1 max-h-80 w-72 overflow-auto rounded-lg border bg-popover p-1">
           {jokerActif ? (
-            <p className="px-2 py-1 text-[11px] font-medium text-muted-foreground">
+            <p className="px-2 py-1 text-xs font-medium text-muted-foreground">
               « * » = n&apos;importe quelle suite de caractères
             </p>
           ) : null}
           {groupes.map((g) => (
             <div key={g.titre} className="mb-0.5">
-              <p className="flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-muted-foreground">
+              <p className="flex items-center gap-1 px-2 py-1 text-xs font-semibold text-muted-foreground">
                 <g.icone className="size-3" /> {g.titre}
               </p>
               {g.items.map((item) => {

@@ -284,9 +284,7 @@ export default function PspOperationForm({
             Corps d'état (GE / GT / CP)
           </Label>
           <PspCorpsEtatSelect value={corpsEtat} onValueChange={setCorpsEtat} />
-          <p className="text-[11px] text-muted-foreground">
-            Catégorie C recalculée automatiquement.
-          </p>
+          <p className="text-xs text-muted-foreground">Catégorie C recalculée automatiquement.</p>
         </div>
 
         <div className="space-y-1 sm:col-span-2">

@@ -26,17 +26,18 @@ import {
   type LotInfo,
   type PerimetreLigne,
 } from "@/lib/psp/prep.v7";
+import type { TonStatut } from "@/lib/statuts";
 import { cn } from "@/lib/utils";
 
-const STATUT_STYLES: Record<string, string> = {
-  a_definir: "border-warning/40 bg-warning/15 text-warning-text",
-  attente_agence: "border-primary/40 bg-primary/10 text-primary",
-  attente_confirmation: "border-info/40 bg-info/10 text-info-text",
+const STATUT_TONS: Record<string, TonStatut> = {
+  a_definir: "attention",
+  attente_agence: "accent",
+  attente_confirmation: "info",
 };
-const PRIORITE_STYLES: Record<string, string> = {
-  prioritaire: "border-destructive/40 bg-destructive/10 text-destructive",
-  normale: "border-border bg-muted text-foreground",
-  non_prioritaire: "border-border bg-muted text-muted-foreground",
+const PRIORITE_TONS: Record<string, TonStatut> = {
+  prioritaire: "danger",
+  normale: "neutre",
+  non_prioritaire: "neutre",
 };
 
 /**
@@ -128,7 +129,7 @@ export default function PspOperationRow({
             {op.nature_travaux}
           </span>
           {op.reportee ? (
-            <Badge className="shrink-0 border-warning/40 bg-warning/15 px-1.5 py-0 text-[11px] font-semibold text-warning-text">
+            <Badge variant="attention" className="shrink-0 px-1.5 py-0">
               Reporté{op.ancienne_annee ? ` de ${op.ancienne_annee}` : ""}
             </Badge>
           ) : null}
@@ -174,16 +175,14 @@ export default function PspOperationRow({
 
       {/* Priorité — affichage (édition via le formulaire étendu sous la ligne). */}
       <TableCell className="py-2" onClick={(e) => e.stopPropagation()}>
-        <Badge
-          className={cn("font-semibold", PRIORITE_STYLES[priorite] ?? PRIORITE_STYLES["normale"])}
-        >
+        <Badge variant={PRIORITE_TONS[priorite] ?? "neutre"}>
           {PRIORITE_LABELS[priorite] ?? priorite}
         </Badge>
       </TableCell>
 
       {/* Statut / Notes — affichage (édition via le formulaire étendu sous la ligne). */}
       <TableCell className="max-w-[150px] py-2" onClick={(e) => e.stopPropagation()}>
-        <Badge className={cn("font-semibold", STATUT_STYLES[statut] ?? STATUT_STYLES["a_definir"])}>
+        <Badge variant={STATUT_TONS[statut] ?? "attention"}>
           {STATUT_LABELS[statut] ?? statut.replace(/_/g, " ")}
         </Badge>
         <p

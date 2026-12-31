@@ -13,9 +13,9 @@ export const PASTILLES = [
   { code: "rouge", label: "Sans devis", classe: "bg-destructive" },
   { code: "jaune", label: "Il manque quelque chose", classe: "bg-warning" },
   { code: "vert", label: "Planifié", classe: "bg-success" },
-  { code: "bleu", label: "Réalisé", classe: "bg-[#3979c7]" },
+  { code: "bleu", label: "Réalisé", classe: "bg-info" },
   { code: "gris", label: "Facturé et payé", classe: "bg-muted-foreground/40" },
-  { code: "violet", label: "Non réalisée, avec devis", classe: "bg-[#7c4dbd]" },
+  { code: "violet", label: "Non réalisée, avec devis", classe: "bg-violet" },
   { code: "vide", label: "Non réalisée", classe: "border-2 border-muted-foreground/60" },
 ] as const;
 export type CouleurPastille = (typeof PASTILLES)[number]["code"];

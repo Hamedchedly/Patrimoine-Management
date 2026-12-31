@@ -5,23 +5,15 @@ import { Link } from "@tanstack/react-router";
 
 import RelancesDialog from "@/components/pilotage/RelancesDialog";
 import { EtatChargement, EtatErreur } from "@/components/commun/Etats";
-import { Segments } from "@/components/commun/Segments";
 import { useSemaine } from "@/components/pilotage/useSemaine";
 import { Button } from "@/components/ui/button";
-import { exerciceCourant } from "@/lib/dates";
 import { money0 } from "@/lib/formats";
 import type { LigneOperation } from "@/lib/kanban/lignes";
 import type { RechercheOperations } from "@/components/operations/OperationsPage";
 
 const APERCU = 4;
 
-export default function ASemaine({
-  choix,
-  setChoix,
-}: {
-  choix: number | undefined;
-  setChoix: (exercice: number) => void;
-}) {
+export default function ASemaine({ choix }: { choix: number | undefined }) {
   const { exercice, ops, registre, preparation, relances, semaine, nbRelances } = useSemaine(choix);
   const queryClient = useQueryClient();
   const [relancer, setRelancer] = useState(false);
@@ -38,21 +30,12 @@ export default function ASemaine({
   if (!ops.data || !registre.data || !exercice)
     return <EtatChargement libelle="Recherche des actions à mener…" lignes={3} />;
 
-  const courant = exerciceCourant();
   const devisRecus = preparation.data?.devisRecus ?? [];
   const nom = (l: LigneOperation) => `${l.tranche} · ${l.nature ?? "Sans description"}`;
 
   return (
     <section aria-label="À faire cette semaine" className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <h2 className="mr-auto text-base font-semibold">À faire cette semaine</h2>
-        <Segments
-          label="Exercice"
-          valeur={String(exercice)}
-          surChange={(v) => setChoix(Number(v))}
-          options={[courant, courant + 1].map((a) => ({ valeur: String(a), label: String(a) }))}
-        />
-      </div>
+      <h2 className="text-base font-semibold">À faire cette semaine</h2>
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
         <Carte
           titre="Devis à relancer"
@@ -199,7 +182,7 @@ function Carte({
   exercice?: number;
 }) {
   return (
-    <article className="flex flex-col rounded-xl border bg-card">
+    <article className="flex flex-col rounded-lg border bg-card">
       <header className="flex items-center justify-between gap-2 border-b px-4 py-2.5">
         <h3 className="text-sm font-semibold">{titre}</h3>
         <span className={`tabnum text-lg font-semibold ${nombre ? "" : "text-muted-foreground"}`}>

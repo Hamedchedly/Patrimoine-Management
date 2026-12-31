@@ -129,7 +129,7 @@ function AlertesPage() {
             {actif ? (
               <Libre envoyer={envoyer} />
             ) : (
-              <p className="rounded-xl border border-warning/60 bg-warning/10 px-4 py-2 text-sm">
+              <p className="rounded-lg border border-warning/60 bg-warning/10 px-4 py-2 text-sm">
                 L'enregistrement des réponses n'est pas encore activé : la base attend une mise à
                 jour.
               </p>
@@ -211,7 +211,7 @@ function CarteAlerte({
   const [commentaire, setCommentaire] = useState("");
   const [envoi, setEnvoi] = useState(false);
   return (
-    <li className="space-y-2 rounded-xl border bg-card p-4">
+    <li className="space-y-2 rounded-lg border bg-card p-4">
       <p className="text-xs text-muted-foreground">{TYPES_ALERTE[alerte.type]}</p>
       <p className="text-sm font-semibold">{alerte.titre}</p>
       <p className="text-sm">{alerte.detail}</p>
@@ -267,7 +267,7 @@ function CarteAlerte({
 function Libre({ envoyer }: { envoyer: (e: Envoi) => Promise<boolean> }) {
   const [texte, setTexte] = useState("");
   return (
-    <section aria-label="Remarque libre" className="space-y-2 rounded-xl border bg-card p-4">
+    <section aria-label="Remarque libre" className="space-y-2 rounded-lg border bg-card p-4">
       <h2 className="text-sm font-semibold">Une remarque ou une correction à demander</h2>
       <Textarea
         aria-label="Remarque libre"
@@ -297,7 +297,7 @@ function Libre({ envoyer }: { envoyer: (e: Envoi) => Promise<boolean> }) {
 
 function Repondues({ reponses }: { reponses: ReponseAlerte[] }) {
   return (
-    <section aria-label="Vos réponses" className="rounded-xl border bg-card">
+    <section aria-label="Vos réponses" className="rounded-lg border bg-card">
       <h2 className="border-b px-4 py-3 text-sm font-semibold">Vos réponses · {reponses.length}</h2>
       <ul className="divide-y">
         {reponses.map((r) => (

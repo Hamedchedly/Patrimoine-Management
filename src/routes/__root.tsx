@@ -124,7 +124,7 @@ function RootComponent() {
       {/* Formulaire « Signaler un problème », ouvert depuis le menu Admin. */}
       <BugReportLauncher />
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <div id="contenu" tabIndex={-1} className="outline-none lg:ml-[var(--menu,15rem)]">
+      <div id="contenu" tabIndex={-1} className="outline-none md:ml-[var(--menu)]">
         <Outlet />
       </div>
       <Toaster position="bottom-right" />

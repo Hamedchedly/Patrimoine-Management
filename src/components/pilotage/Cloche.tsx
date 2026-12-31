@@ -56,11 +56,11 @@ export default function Cloche() {
             type="button"
             className="relative shrink-0 cursor-pointer rounded-md p-2 hover:bg-muted"
           >
-            <Bell className="size-5" aria-hidden />
+            <Bell className="size-4.5" aria-hidden />
             {notes.length > 0 ? (
               <span
                 aria-hidden
-                className="tabnum absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-warning px-1 text-[10px] font-semibold text-warning-foreground"
+                className="tabnum absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-warning px-1 text-xs font-semibold text-warning-foreground"
               >
                 {notes.length}
               </span>

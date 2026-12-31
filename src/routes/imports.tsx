@@ -8,7 +8,7 @@ import { detecterType, garderFichier, TYPES_FICHIER } from "@/lib/imports/detect
 import { chargerXlsx } from "@/lib/xlsx";
 
 export const Route = createFileRoute("/imports")({
-  head: () => ({ meta: [{ title: "Déposer un fichier · Patrimoine S11" }] }),
+  head: () => ({ meta: [{ title: "Imports et données · Patrimoine S11" }] }),
   component: ImportsPage,
 });
 
@@ -45,7 +45,7 @@ function ImportsPage() {
   return (
     <div className="min-h-screen bg-background">
       <PageHeader
-        title="Déposer un fichier"
+        title="Imports et données"
         subtitle="Le site reconnaît l'export et ouvre le bon import. Vous gardez la main avant tout enregistrement."
       />
       <main className="w-full space-y-4 px-4 py-6 sm:px-6">

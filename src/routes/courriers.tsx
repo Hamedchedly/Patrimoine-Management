@@ -154,7 +154,7 @@ function Courrier({
   const { sujet, corps } = texteCourrier(annee, sousSecteur, valeurs.charge_nom, lignes);
   const lien = lienCourrier(valeurs, sujet, corps);
   return (
-    <section aria-label={`Sous-secteur ${sousSecteur}`} className="rounded-xl border bg-card p-4">
+    <section aria-label={`Sous-secteur ${sousSecteur}`} className="rounded-lg border bg-card p-4">
       <header className="mb-3 flex flex-wrap items-center gap-2">
         <h2 className="mr-auto text-sm font-semibold">
           Sous-secteur {sousSecteur} · {lignes.length} travaux

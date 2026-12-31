@@ -59,7 +59,7 @@ export default function PspHeader({
         largeur="large"
         title={
           <>
-            Préparation PSP {ANNEES_PSP_OFFICIEL[0]}-{ANNEES_PSP_OFFICIEL.at(-1)}
+            Programmation {ANNEES_PSP_OFFICIEL[0]}-{ANNEES_PSP_OFFICIEL.at(-1)}
             <Badge variant={figee ? "secondary" : "outline"}>{figee ? "Figée" : "Brouillon"}</Badge>
           </>
         }

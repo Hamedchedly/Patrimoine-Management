@@ -226,9 +226,7 @@ export default function PspQuickAddRow({
             {rec.trPanelOuvert && (rec.sugTranches.length > 0 || rec.sugLotsVisibles.length > 0) ? (
               <div className="absolute z-40 mt-1 max-h-52 w-72 overflow-auto rounded-lg border bg-popover p-1">
                 <div className="flex items-center justify-between px-1 py-0.5">
-                  <span className="text-[11px] font-semibold text-muted-foreground">
-                    Suggestions
-                  </span>
+                  <span className="text-xs font-semibold text-muted-foreground">Suggestions</span>
                   <button
                     onClick={() => rec.setTrPanelOuvert(false)}
                     className="text-muted-foreground hover:text-destructive"
@@ -238,7 +236,7 @@ export default function PspQuickAddRow({
                 </div>
                 {rec.sugTranches.length > 0 ? (
                   <>
-                    <p className="px-1 text-[11px] font-semibold text-primary">Tranches</p>
+                    <p className="px-1 text-xs font-semibold text-primary">Tranches</p>
                     {rec.sugTranches.map((t) => (
                       <button
                         key={t.code}
@@ -255,7 +253,7 @@ export default function PspQuickAddRow({
                 ) : null}
                 {rec.sugLotsVisibles.length > 0 ? (
                   <>
-                    <p className="px-1 text-[11px] font-semibold text-primary">Lots</p>
+                    <p className="px-1 text-xs font-semibold text-primary">Lots</p>
                     {rec.sugLotsVisibles.map((l) => (
                       <button
                         key={l.id}
@@ -299,7 +297,7 @@ export default function PspQuickAddRow({
         <Input value={rec.cc} readOnly placeholder="auto" className="h-8 text-xs" />
         {rec.alerteCc ? (
           <p
-            className="mt-0.5 max-w-[150px] text-[11px] font-semibold leading-tight text-warning-text"
+            className="mt-0.5 max-w-[150px] text-xs font-semibold leading-tight text-warning-text"
             title={rec.alerteCc}
           >
             {rec.alerteCc}
@@ -397,7 +395,7 @@ export default function PspQuickAddRow({
               ) : null}
             </div>
             {fournisseur ? (
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 {fournisseur.nom}
                 {fournisseur.codes.length > 0 ? ` · ${fournisseur.codes.join(" / ")}` : ""}
                 {fournisseur.ville ? ` · ${fournisseur.ville}` : ""}
@@ -482,17 +480,17 @@ export default function PspQuickAddRow({
             Enregistrer
           </Button>
           {rec.tranche && !anneeValide ? (
-            <p className="max-w-[180px] text-[11px] leading-tight text-muted-foreground">
+            <p className="max-w-[180px] text-xs leading-tight text-muted-foreground">
               Brouillon : corps d'état, montant et année facultatifs — la complétude est vérifiée au
               moment de l'export.
             </p>
           ) : null}
           {rec.conflit ? (
-            <p className="max-w-[180px] text-[11px] font-semibold leading-tight text-destructive">
+            <p className="max-w-[180px] text-xs font-semibold leading-tight text-destructive">
               {rec.conflit}
             </p>
           ) : null}
-          <span className="text-[11px] text-muted-foreground">
+          <span className="text-xs text-muted-foreground">
             Ch. Op. : {CHARGE_OPERATION} · C : {categorie}
           </span>
         </div>

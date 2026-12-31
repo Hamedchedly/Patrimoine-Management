@@ -55,7 +55,7 @@ export default function ZoneImport({
           if (f && !occupe) surFichier(f);
         }}
         className={cn(
-          "space-y-5 rounded-xl border border-dashed bg-card p-8 text-center",
+          "space-y-5 rounded-lg border border-dashed bg-card p-8 text-center",
           survol && "border-primary bg-primary/5",
         )}
       >

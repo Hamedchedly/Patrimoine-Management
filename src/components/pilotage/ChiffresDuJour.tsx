@@ -25,7 +25,7 @@ export default function ChiffresDuJour({ annee }: { annee: number | undefined })
       search: { vue: "devis-recus" as const },
     },
   ];
-  const classe = "rounded-xl border bg-card p-3 text-left";
+  const classe = "rounded-lg border bg-card p-3 text-left";
   return (
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       {chiffres.map((c) => {

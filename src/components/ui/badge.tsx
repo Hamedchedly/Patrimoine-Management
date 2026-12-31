@@ -12,6 +12,13 @@ const badgeVariants = cva(
         secondary: "border-transparent bg-secondary text-secondary-foreground",
         destructive: "border-transparent bg-destructive text-destructive-foreground",
         outline: "text-foreground",
+        // Statuts : une couleur, un sens, partout dans le site.
+        neutre: "border-transparent bg-muted text-muted-foreground",
+        accent: "border-transparent bg-primary/10 text-primary",
+        succes: "border-transparent bg-success/10 text-success",
+        attention: "border-transparent bg-warning/15 text-warning-text",
+        danger: "border-transparent bg-destructive/10 text-destructive",
+        info: "border-transparent bg-info/10 text-info-text",
       },
     },
     defaultVariants: {

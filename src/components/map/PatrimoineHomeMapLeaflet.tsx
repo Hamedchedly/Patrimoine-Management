@@ -233,7 +233,7 @@ export default function PatrimoineHomeMapLeaflet({ lots }: { lots?: LotItem[] | 
   const nonGeolocalisees = ville ? 0 : nonGeolocaliseesAdresses;
 
   return (
-    <div className="overflow-hidden rounded-xl border bg-card">
+    <div className="overflow-hidden rounded-lg border bg-card">
       <div className="relative h-[420px] w-full">
         <MapContainer
           center={[48.8566, 2.3522]}
@@ -295,7 +295,7 @@ export default function PatrimoineHomeMapLeaflet({ lots }: { lots?: LotItem[] | 
                         )}
                         {a.tranches.length > 1 && (
                           <div className="mt-1.5 border-t border-border pt-1.5">
-                            <p className="mb-1 text-[11px] font-semibold text-muted-foreground">
+                            <p className="mb-1 text-xs font-semibold text-muted-foreground">
                               Répartis sur {a.tranches.length} tranches
                             </p>
                             {a.tranches.map((t) => (
@@ -388,18 +388,16 @@ export default function PatrimoineHomeMapLeaflet({ lots }: { lots?: LotItem[] | 
         )}
 
         {/* Légende : peu de lots (jaune) → beaucoup de lots (rouge) */}
-        <div className="absolute bottom-3 left-1/2 z-[1000] -translate-x-1/2 rounded-xl border border-border bg-card px-4 py-2 backdrop-blur">
+        <div className="absolute bottom-3 left-1/2 z-[1000] -translate-x-1/2 rounded-lg border border-border bg-card px-4 py-2 backdrop-blur">
           <div className="flex items-center gap-2">
-            <span className="text-[11px] font-semibold text-muted-foreground">Peu de lots</span>
+            <span className="text-xs font-semibold text-muted-foreground">Peu de lots</span>
             <div
               className="h-2 w-32 rounded-full"
               style={{
                 background: "linear-gradient(90deg, #facc15 0%, #f97316 50%, #ef4444 100%)",
               }}
             />
-            <span className="text-[11px] font-semibold text-muted-foreground">
-              Beaucoup de lots
-            </span>
+            <span className="text-xs font-semibold text-muted-foreground">Beaucoup de lots</span>
           </div>
         </div>
       </div>

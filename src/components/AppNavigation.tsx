@@ -6,32 +6,36 @@ import {
   Bug,
   Building2,
   CalendarRange,
-  ChevronDown,
+  ChevronRight,
   ClipboardList,
   Database,
+  History,
   LayoutDashboard,
   ListChecks,
   Mail,
   Menu,
-  PanelLeftClose,
-  PanelLeftOpen,
+  PanelLeft,
   Plus,
+  ReceiptText,
   Search,
+  Send,
   Settings,
   TriangleAlert,
   Truck,
+  Upload,
   Wallet,
   type LucideIcon,
 } from "lucide-react";
 
 import { signalerBug } from "@/components/bugs/BugReportWidget";
+import ChoixExercice from "@/components/ChoixExercice";
 import { Logo } from "@/components/Logo";
 import { RechercheGlobale } from "@/components/RechercheGlobale";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import * as Tiroir from "@radix-ui/react-dialog";
 import { construireSearchAdresses } from "@/lib/adresses";
-import { LABELS, ROUTES } from "@/lib/navigation";
+import { LABELS, rechercheExercice, ROUTES } from "@/lib/navigation";
 import { getEtatSite } from "@/lib/site.functions";
 import { cn } from "@/lib/utils";
 
@@ -45,47 +49,56 @@ const BugReportsDashboard = lazy(() =>
 const Cloche = lazy(() => import("@/components/pilotage/Cloche"));
 
 const CREATIONS = [
-  { label: "Nouvelle demande de travaux", to: ROUTES.operations, search: { creer: true } },
-  { label: "Demander des devis", to: ROUTES.operations, search: { vue: "preparer" } },
-  { label: "Préparer la programmation PSP", to: ROUTES.preparation, search: {} },
-  { label: "Déposer un export Excel", to: ROUTES.imports, search: {} },
+  {
+    label: "Nouvelle demande de travaux",
+    icone: ClipboardList,
+    to: ROUTES.operations,
+    search: { creer: true },
+  },
+  { label: "Demander des devis", icone: Send, to: ROUTES.operations, search: { vue: "preparer" } },
+  {
+    label: "Préparer la programmation PSP",
+    icone: CalendarRange,
+    to: ROUTES.preparation,
+    search: {},
+  },
+  { label: "Déposer un export Excel", icone: Upload, to: ROUTES.imports, search: {} },
 ];
 
 type Panneau = "parametres" | "signalements" | null;
-type Lien = { to: string; label: string; search?: unknown; exact?: boolean; icone?: LucideIcon };
-type Groupe = { label: string; icone: LucideIcon; liens: Lien[] };
+type Lien = {
+  to: string;
+  label: string;
+  icone: LucideIcon;
+  search?: unknown;
+  exact?: boolean;
+  /** Écrans ouverts depuis cette page, sans entrée propre dans le menu. */
+  sous?: Array<{ to: string; label: string }>;
+};
+type Commande = { label: string; icone: LucideIcon; panneau: Exclude<Panneau, null> };
 
-const PROGRAMMATION: Groupe = {
-  label: "Programmation",
-  icone: CalendarRange,
-  liens: [{ to: ROUTES.preparation, label: LABELS.preparation }],
-};
-const DONNEES: Groupe = {
-  label: "Imports et données",
-  icone: Database,
-  liens: [
-    { to: ROUTES.imports, label: LABELS.imports },
-    { to: ROUTES.donnees, label: LABELS.donnees },
-    { to: ROUTES.factures, label: LABELS.factures },
-  ],
-};
-// Rangés par ce qu'on vient faire : piloter, suivre le budget, préparer, consulter.
-const SECTIONS: Array<{ titre: string; entrees: Array<Lien | Groupe> }> = [
+// Rangés par ce qu'on vient faire : piloter, traiter, consulter, administrer.
+const SECTIONS: Array<{ titre: string; entrees: Array<Lien | Commande> }> = [
   {
-    titre: "Au quotidien",
+    titre: "Pilotage",
     entrees: [
       { to: ROUTES.accueil, label: LABELS.accueil, exact: true, icone: LayoutDashboard },
       { to: ROUTES.operations, label: LABELS.operations, icone: ClipboardList },
+      { to: ROUTES.preparation, label: LABELS.preparation, icone: CalendarRange },
+      { to: ROUTES.dashboard, label: LABELS.dashboard, icone: Wallet },
+    ],
+  },
+  {
+    titre: "Gestion technique",
+    entrees: [
+      { to: ROUTES.donnees, label: LABELS.donnees, icone: History },
+      { to: ROUTES.factures, label: LABELS.factures, icone: ReceiptText },
       { to: ROUTES.alertes, label: LABELS.alertes, icone: TriangleAlert },
       { to: ROUTES.courriers, label: LABELS.courriers, icone: Mail },
     ],
   },
   {
-    titre: "Budget",
-    entrees: [{ to: ROUTES.dashboard, label: LABELS.dashboard, icone: Wallet }, PROGRAMMATION],
-  },
-  {
-    titre: "Référentiel",
+    titre: "Référentiels",
     entrees: [
       {
         to: ROUTES.adresses,
@@ -94,100 +107,81 @@ const SECTIONS: Array<{ titre: string; entrees: Array<Lien | Groupe> }> = [
         icone: Building2,
       },
       { to: ROUTES.fournisseurs, label: LABELS.fournisseurs, icone: Truck },
-      DONNEES,
+    ],
+  },
+  {
+    titre: "Administration",
+    entrees: [
+      {
+        to: ROUTES.imports,
+        label: LABELS.imports,
+        icone: Database,
+        sous: [
+          { to: ROUTES.importSuivi, label: LABELS.importSuivi },
+          { to: ROUTES.importPatrimoine, label: LABELS.importPatrimoine },
+          { to: ROUTES.importCmd, label: LABELS.importCmd },
+        ],
+      },
+      { label: "Paramètres", icone: Settings, panneau: "parametres" },
+      { label: "Signalements", icone: ListChecks, panneau: "signalements" },
     ],
   },
 ];
-const MENU = SECTIONS.flatMap((s) => s.entrees);
+/** « ouvert » ou « reduit » ; vide : selon la largeur de l'écran (voir styles.css). */
 const CLE_MENU = "patrimoine:menu-reduit";
 
-/** Page courante : « Programmation / Arbitrages » pour le fil d'Ariane. */
-const filDAriane = (chemin: string): string[] => {
-  // Les écrans d'import s'ouvrent depuis « Déposer un fichier », pas depuis le menu.
-  const importe = (
-    [
-      [ROUTES.importSuivi, LABELS.importSuivi],
-      [ROUTES.importPatrimoine, LABELS.importPatrimoine],
-      [ROUTES.importCmd, LABELS.importCmd],
-    ] as const
-  ).find(([to]) => chemin === to);
-  if (importe) return [LABELS.imports, importe[1]];
-  for (const e of MENU) {
-    if ("liens" in e) {
-      // Le chemin le plus long d'abord : « /import » est aussi le début de « /import-psp ».
-      const l = [...e.liens]
-        .sort((a, b) => b.to.length - a.to.length)
-        .find((x) => chemin.startsWith(x.to));
-      if (l) return [e.label, l.label];
-    } else if (e.exact ? chemin === e.to : chemin.startsWith(e.to)) return [e.label];
-  }
+const estSous = (chemin: string, to: string) => chemin === to || chemin.startsWith(`${to}/`);
+
+type Etape = { label: string; to?: string; search?: unknown };
+/** Fil d'Ariane : rubrique, page, puis écran ouvert depuis cette page. */
+const filDAriane = (chemin: string): Etape[] => {
+  for (const { titre, entrees } of SECTIONS)
+    for (const e of entrees) {
+      if (!("to" in e)) continue;
+      const page: Etape = { label: e.label, to: e.to, search: e.search };
+      const sous = e.sous?.find((x) => estSous(chemin, x.to));
+      if (sous) return [{ label: titre }, page, { label: sous.label }];
+      if (e.exact ? chemin === e.to : estSous(chemin, e.to))
+        return chemin === e.to
+          ? [{ label: titre }, { label: e.label }]
+          : [{ label: titre }, page, { label: "Fiche" }];
+    }
   return [];
 };
 
 const CLASSE_LIEN =
-  "flex h-9 w-full cursor-pointer items-center gap-3 rounded-md px-3 text-left text-sm text-sidebar-foreground/75 transition-colors hover:bg-white/5 hover:text-sidebar-foreground";
+  "relative flex h-8 w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-left text-sm text-sidebar-foreground/75 transition-colors hover:bg-white/5 hover:text-sidebar-foreground";
 const CLASSE_ACTIF =
-  "bg-white/10 font-medium text-sidebar-foreground shadow-[inset_2px_0_0_var(--sidebar-accent)]";
+  "bg-white/10 font-medium text-sidebar-foreground [&>svg]:text-sidebar-accent before:absolute before:-left-2 before:inset-y-1.5 before:w-0.5 before:rounded-full before:bg-sidebar-accent";
 
-function Liens({
-  liens,
-  compteur,
-  decale,
+function BoutonMenu({
+  label,
+  onClick,
+  className,
+  children,
 }: {
-  liens: Lien[];
-  compteur?: ReactNode;
-  decale?: boolean;
+  label: string;
+  onClick: () => void;
+  className?: string;
+  children: ReactNode;
 }) {
   return (
-    <>
-      {liens.map((l) => (
-        <Link
-          key={l.to}
-          to={l.to as never}
-          search={(l.search ?? {}) as never}
-          title={l.label}
-          className={cn(CLASSE_LIEN, decale && "pl-10")}
-          activeProps={{
-            className: cn(CLASSE_LIEN, decale && "pl-10", CLASSE_ACTIF),
-            "aria-current": "page",
-          }}
-          activeOptions={{ exact: l.exact ?? false, includeSearch: false }}
-        >
-          {l.icone ? <l.icone className="size-4 shrink-0" aria-hidden /> : null}
-          <span className="libelle-menu min-w-0 flex-1 truncate">{l.label}</span>
-          {l.to === ROUTES.operations ? compteur : null}
-        </Link>
-      ))}
-    </>
+    <button
+      type="button"
+      title={label}
+      aria-label={label}
+      onClick={onClick}
+      className={cn(
+        "flex size-8 cursor-pointer items-center justify-center rounded-md text-sidebar-foreground/70 hover:bg-white/5 hover:text-sidebar-foreground",
+        className,
+      )}
+    >
+      {children}
+    </button>
   );
 }
 
-function GroupeMenu({ groupe, chemin }: { groupe: Groupe; chemin: string }) {
-  const actif = groupe.liens.some((l) => chemin.startsWith(l.to));
-  const [ouvert, setOuvert] = useState(false);
-  const deplie = ouvert || actif;
-  return (
-    <div>
-      <button
-        type="button"
-        className={CLASSE_LIEN}
-        aria-expanded={deplie}
-        title={groupe.label}
-        onClick={() => setOuvert(!deplie)}
-      >
-        <groupe.icone className="size-4 shrink-0" aria-hidden />
-        <span className="libelle-menu min-w-0 flex-1 truncate">{groupe.label}</span>
-        <ChevronDown
-          className={cn("libelle-menu size-3.5 transition-transform", deplie && "rotate-180")}
-          aria-hidden
-        />
-      </button>
-      {deplie ? <Liens liens={groupe.liens} decale /> : null}
-    </div>
-  );
-}
-
-/** Menu latéral permanent et barre supérieure (fil d'Ariane, recherche). */
+/** Menu latéral permanent et barre supérieure (fil d'Ariane, recherche, exercice, notifications, création). */
 export default function AppNavigation() {
   const [panneau, setPanneau] = useState<Panneau>(null);
   const [recherche, setRecherche] = useState(false);
@@ -212,80 +206,131 @@ export default function AppNavigation() {
   const chemin = useRouterState({ select: (r) => r.location.pathname });
   const fil = filDAriane(chemin);
 
+  // Exercice choisi : gardé d'une page à l'autre, sans passer par un réglage enregistré.
+  const annee = useRouterState({
+    select: (r) => {
+      const q = r.location.search as { exercice?: number; de?: number; a?: number };
+      return q.exercice ?? (q.de === q.a ? q.de : undefined);
+    },
+  });
+  const [exercice, setExercice] = useState<number | undefined>(undefined);
+  useEffect(() => {
+    if (annee) setExercice(annee);
+  }, [annee]);
+
   const compteur = etat?.aRapprocher ? (
-    <span
-      className="libelle-menu tabnum rounded-full bg-warning px-1.5 text-xs font-medium text-warning-foreground"
-      title={`${etat.aRapprocher} commandes ${etat.exercice} à rapprocher d'une opération`}
-    >
-      {etat.aRapprocher}
-    </span>
+    <>
+      <span
+        className="libelle-menu tabnum rounded-md bg-white/10 px-1.5 text-xs font-medium text-sidebar-foreground"
+        title={`${etat.aRapprocher} commandes ${etat.exercice} à rapprocher d'une opération`}
+      >
+        {etat.aRapprocher}
+      </span>
+      <span
+        className="repere-menu absolute right-1.5 top-1.5 size-1.5 rounded-full bg-warning"
+        aria-hidden
+      />
+    </>
   ) : null;
 
-  const [reduit, setReduit] = useState(false);
-  useEffect(() => setReduit(localStorage.getItem(CLE_MENU) === "1"), []);
+  const [menuChoisi, setMenuChoisi] = useState<"" | "reduit" | "ouvert">("");
   useEffect(() => {
-    document.documentElement.dataset["menu"] = reduit ? "reduit" : "";
-  }, [reduit]);
+    const garde = localStorage.getItem(CLE_MENU);
+    setMenuChoisi(garde === "1" ? "reduit" : garde === "0" ? "ouvert" : "");
+  }, []);
+  useEffect(() => {
+    document.documentElement.dataset["menu"] = menuChoisi;
+  }, [menuChoisi]);
   const basculerMenu = () => {
+    const large = window.matchMedia("(min-width: 80rem)").matches;
+    const reduit = menuChoisi ? menuChoisi === "reduit" : !large;
     localStorage.setItem(CLE_MENU, reduit ? "0" : "1");
-    setReduit(!reduit);
+    setMenuChoisi(reduit ? "ouvert" : "reduit");
   };
 
-  const outils = [
-    { label: "Paramètres", icone: Settings, action: () => setPanneau("parametres") },
-    { label: "Signaler un problème", icone: Bug, action: signalerBug },
-    { label: "Signalements", icone: ListChecks, action: () => setPanneau("signalements") },
-  ];
-
   const menu = (
-    <div className="flex h-full flex-col gap-1 overflow-y-auto p-3">
-      <Link to="/" className="mb-2 flex items-center gap-2.5 px-1.5 py-1" title="Accueil">
+    <div className="flex h-full flex-col">
+      <Link
+        to="/"
+        className="flex h-[var(--barre)] shrink-0 items-center gap-2.5 px-3.5"
+        title={LABELS.accueil}
+      >
         <Logo className="size-8 shrink-0" />
         <span className="libelle-menu min-w-0 leading-tight">
           <span className="block text-sm font-semibold text-sidebar-foreground">Patrimoine</span>
-          <span className="block text-xs text-sidebar-accent">Secteur 11</span>
+          <span className="block text-xs text-sidebar-foreground/60">Secteur 11</span>
         </span>
       </Link>
-      {SECTIONS.map((section) => (
-        <div key={section.titre} className="space-y-0.5 pt-2">
-          <p className="libelle-menu px-3 pb-0.5 text-[11px] font-medium uppercase tracking-wider text-sidebar-foreground/45">
-            {section.titre}
-          </p>
-          {section.entrees.map((e) =>
-            "liens" in e ? (
-              <GroupeMenu key={e.label} groupe={e} chemin={chemin} />
-            ) : (
-              <Liens key={e.to} liens={[e]} compteur={compteur} />
-            ),
-          )}
-        </div>
-      ))}
-      <div className="mt-auto flex flex-wrap gap-1 border-t border-white/10 pt-2">
-        {outils.map((o) => (
-          <button
-            key={o.label}
-            type="button"
-            title={o.label}
-            aria-label={o.label}
-            onClick={o.action}
-            className="flex size-9 cursor-pointer items-center justify-center rounded-md text-sidebar-foreground/75 hover:bg-white/5 hover:text-sidebar-foreground"
-          >
-            <o.icone className="size-4" aria-hidden />
-          </button>
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-3 py-3 [scrollbar-width:none]">
+        {SECTIONS.map((section) => (
+          <div key={section.titre} role="group" aria-label={section.titre} className="space-y-0.5">
+            <p className="libelle-menu px-2.5 pb-1 text-xs font-medium text-sidebar-foreground/55">
+              {section.titre}
+            </p>
+            {section.entrees.map((e) => {
+              if (!("to" in e))
+                return (
+                  <button
+                    key={e.label}
+                    type="button"
+                    title={e.label}
+                    aria-label={e.label}
+                    onClick={() => setPanneau(e.panneau)}
+                    className={CLASSE_LIEN}
+                  >
+                    <e.icone className="size-4 shrink-0" aria-hidden />
+                    <span className="libelle-menu min-w-0 flex-1 truncate">{e.label}</span>
+                  </button>
+                );
+              const actif = e.exact
+                ? chemin === e.to
+                : [e, ...(e.sous ?? [])].some((x) => estSous(chemin, x.to));
+              return (
+                <Link
+                  key={e.to}
+                  to={e.to as never}
+                  search={
+                    (e.search ??
+                      (exercice ? rechercheExercice(e.to, exercice) : null) ??
+                      {}) as never
+                  }
+                  title={e.label}
+                  aria-label={e.label}
+                  aria-current={actif ? "page" : undefined}
+                  className={cn(CLASSE_LIEN, actif && CLASSE_ACTIF)}
+                >
+                  <e.icone className="size-4 shrink-0" aria-hidden />
+                  <span className="libelle-menu min-w-0 flex-1 truncate">{e.label}</span>
+                  {e.to === ROUTES.operations ? compteur : null}
+                </Link>
+              );
+            })}
+          </div>
         ))}
-        <button
-          type="button"
+      </div>
+      <div className="flex shrink-0 flex-wrap items-center gap-0.5 border-t border-white/10 p-2">
+        {dateImport ? (
+          <Link
+            to={ROUTES.importSuivi}
+            className={cn(
+              "libelle-menu mr-auto rounded-md px-2 py-1 text-xs hover:bg-white/5",
+              anciennete > 31 ? "text-warning" : "text-sidebar-foreground/60",
+            )}
+            title="Date du dernier import du suivi annuel. Cliquez pour importer un fichier plus récent."
+          >
+            Données du {dateImport.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}
+          </Link>
+        ) : null}
+        <BoutonMenu label="Signaler un problème" onClick={signalerBug}>
+          <Bug className="size-4" aria-hidden />
+        </BoutonMenu>
+        <BoutonMenu
+          label="Réduire ou agrandir le menu"
           onClick={basculerMenu}
-          title={reduit ? "Agrandir le menu" : "Réduire le menu"}
-          aria-label={reduit ? "Agrandir le menu" : "Réduire le menu"}
-          className="ml-auto hidden size-9 cursor-pointer items-center justify-center rounded-md text-sidebar-foreground/75 hover:bg-white/5 hover:text-sidebar-foreground lg:flex"
+          className="hidden md:flex"
         >
-          {reduit ? (
-            <PanelLeftOpen className="size-4" aria-hidden />
-          ) : (
-            <PanelLeftClose className="size-4" aria-hidden />
-          )}
-        </button>
+          <PanelLeft className="size-4" aria-hidden />
+        </BoutonMenu>
       </div>
     </div>
   );
@@ -300,15 +345,15 @@ export default function AppNavigation() {
       </a>
       <nav
         aria-label="Navigation principale"
-        className="menu-lateral fixed inset-y-0 left-0 z-40 hidden w-[var(--menu,15rem)] bg-sidebar lg:block"
+        className="menu-lateral fixed inset-y-0 left-0 z-40 hidden w-[var(--menu)] bg-sidebar transition-[width] duration-150 md:block"
       >
         {menu}
       </nav>
       <Tiroir.Root open={menuMobile} onOpenChange={setMenuMobile}>
         <Tiroir.Portal>
-          <Tiroir.Overlay className="fixed inset-0 z-40 bg-black/50 lg:hidden" />
+          <Tiroir.Overlay className="fixed inset-0 z-40 bg-black/50 md:hidden" />
           <Tiroir.Content
-            className="fixed inset-y-0 left-0 z-50 w-64 max-w-[85vw] bg-sidebar lg:hidden"
+            className="menu-lateral fixed inset-y-0 left-0 z-50 w-64 max-w-[85vw] bg-sidebar md:hidden"
             onClick={(e) => {
               if ((e.target as HTMLElement).closest("a")) setMenuMobile(false);
             }}
@@ -320,35 +365,62 @@ export default function AppNavigation() {
         </Tiroir.Portal>
       </Tiroir.Root>
 
-      <div className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-card px-4 sm:px-6 lg:ml-[var(--menu,15rem)]">
+      <div className="sticky top-0 z-30 flex h-[var(--barre)] items-center gap-2 border-b bg-card px-4 sm:px-6 md:ml-[var(--menu)]">
         <button
           type="button"
-          className="cursor-pointer rounded-md p-2 hover:bg-muted lg:hidden"
+          className="-ml-2 cursor-pointer rounded-md p-2 hover:bg-muted md:hidden"
           onClick={() => setMenuMobile(true)}
         >
           <Menu className="size-5" />
           <span className="sr-only">Menu</span>
         </button>
-        <p className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
-          {fil.map((f, i) => (
-            <span key={f} className={cn(i === fil.length - 1 && "font-medium text-foreground")}>
-              {i ? " / " : ""}
-              {f}
-            </span>
-          ))}
-        </p>
-        {dateImport ? (
-          <Link
-            to={ROUTES.importSuivi}
-            className={cn(
-              "hidden shrink-0 rounded-md px-2 py-1 text-xs hover:bg-muted md:block",
-              anciennete > 31 ? "text-warning-text" : "text-muted-foreground",
-            )}
-            title="Date du dernier import du suivi annuel. Cliquez pour importer un fichier plus récent."
-          >
-            Données du {dateImport.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}
-          </Link>
-        ) : null}
+        <nav aria-label="Fil d'Ariane" className="min-w-0 flex-1">
+          <ol className="flex items-center gap-1.5 text-sm text-muted-foreground">
+            {fil.map((f, i) => {
+              const dernier = i === fil.length - 1;
+              return (
+                <li
+                  key={f.label}
+                  aria-current={dernier ? "page" : undefined}
+                  className={cn(
+                    "items-center gap-1.5",
+                    dernier
+                      ? "flex min-w-0 font-medium text-foreground"
+                      : "hidden shrink-0 lg:flex",
+                  )}
+                >
+                  {f.to ? (
+                    <Link
+                      to={f.to as never}
+                      search={(f.search ?? {}) as never}
+                      className="hover:text-foreground hover:underline"
+                    >
+                      {f.label}
+                    </Link>
+                  ) : (
+                    <span className="truncate">{f.label}</span>
+                  )}
+                  {dernier ? null : (
+                    <ChevronRight className="size-3.5 text-muted-foreground/60" aria-hidden />
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        </nav>
+        <button
+          type="button"
+          onClick={() => setRecherche(true)}
+          className="flex h-8 cursor-pointer items-center gap-2 rounded-md border bg-background px-2.5 text-sm text-muted-foreground transition-colors hover:border-input hover:text-foreground lg:w-72"
+        >
+          <Search className="size-4" aria-hidden />
+          <span className="hidden flex-1 text-left lg:inline">Rechercher partout</span>
+          <kbd className="hidden rounded border bg-card px-1 font-sans text-xs lg:inline">
+            Ctrl K
+          </kbd>
+          <span className="sr-only lg:hidden">Rechercher</span>
+        </button>
+        <ChoixExercice etat={etat} />
         {clochePrete ? (
           <Suspense fallback={null}>
             <Cloche />
@@ -356,38 +428,27 @@ export default function AppNavigation() {
         ) : null}
         <Popover open={creer} onOpenChange={setCreer}>
           <PopoverTrigger asChild>
-            <Button size="sm" className="h-9 shrink-0">
+            <Button size="sm" className="shrink-0">
               <Plus className="size-4" />
               <span className="hidden sm:inline">Créer</span>
               <span className="sr-only sm:hidden">Créer</span>
             </Button>
           </PopoverTrigger>
-          <PopoverContent align="end" className="w-60 p-1">
+          <PopoverContent align="end" className="w-72 p-1">
             {CREATIONS.map((c) => (
               <Link
                 key={c.label}
                 to={c.to}
                 search={c.search as never}
                 onClick={() => setCreer(false)}
-                className="block rounded-md px-3 py-2 text-sm hover:bg-muted"
+                className="flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm hover:bg-muted"
               >
+                <c.icone className="size-4 text-muted-foreground" aria-hidden />
                 {c.label}
               </Link>
             ))}
           </PopoverContent>
         </Popover>
-        <button
-          type="button"
-          onClick={() => setRecherche(true)}
-          className="flex h-9 cursor-pointer items-center gap-2 rounded-md border bg-background px-3 text-sm text-muted-foreground transition-colors hover:text-foreground sm:w-64"
-        >
-          <Search className="size-4" aria-hidden />
-          <span className="hidden flex-1 text-left sm:inline">Rechercher</span>
-          <kbd className="hidden rounded border bg-card px-1 font-sans text-xs sm:inline">
-            Ctrl K
-          </kbd>
-          <span className="sr-only sm:hidden">Rechercher</span>
-        </button>
       </div>
 
       <RechercheGlobale ouvert={recherche} surOuvert={setRecherche} />

@@ -79,10 +79,10 @@ export default function TableauOperations({
   const fige2 = "md:sticky md:left-24 z-10 bg-card md:border-r";
 
   return (
-    <div className="rounded-xl border bg-card">
-      <div className="max-h-[calc(100dvh-9rem)] overflow-auto rounded-xl">
-        <table className="w-full min-w-[1080px] border-separate border-spacing-0 text-sm">
-          <thead className="sticky top-0 z-20 text-left text-xs text-muted-foreground">
+    <div className="rounded-lg border bg-card">
+      <div className="tableau-cadre rounded-lg">
+        <table className="tableau min-w-[1080px]">
+          <thead>
             <tr>
               {COLONNES.map((c, i) => (
                 <th
@@ -91,10 +91,9 @@ export default function TableauOperations({
                     tri.cle === c.cle ? (tri.sens === 1 ? "ascending" : "descending") : "none"
                   }
                   className={cn(
-                    "whitespace-nowrap border-b bg-card px-3 py-2 font-medium",
                     c.droite && "text-right",
-                    i === 0 && cn(fige1, "z-30 min-w-24"),
-                    i === 1 && cn(fige2, "z-30"),
+                    i === 0 && "z-30 min-w-24 md:left-0",
+                    i === 1 && "z-30 md:left-24 md:border-r",
                   )}
                 >
                   {i === 0 && selection ? (
@@ -129,15 +128,15 @@ export default function TableauOperations({
                   </button>
                 </th>
               ))}
-              <th className="border-b bg-card px-3 py-2">
+              <th>
                 <span className="sr-only">Action</span>
               </th>
             </tr>
           </thead>
           <tbody>
             {triees.slice(0, limite).map((l) => (
-              <tr key={l.key} className="group [&>td]:border-b [&>td]:px-3 [&>td]:py-2">
-                <td className={cn(fige1, "whitespace-nowrap align-top group-hover:bg-background")}>
+              <tr key={l.key} className="group">
+                <td className={cn(fige1, "whitespace-nowrap align-top group-hover:bg-surface")}>
                   {selection ? (
                     <input
                       type="checkbox"
@@ -154,18 +153,18 @@ export default function TableauOperations({
                     className="mt-0.5 flex w-fit"
                   />
                 </td>
-                <td className={cn(fige2, "align-top group-hover:bg-background")}>
-                  <span className="block w-52 truncate" title={l.adresse ?? undefined}>
+                <td className={cn(fige2, "align-top group-hover:bg-surface")}>
+                  <span className="block w-40 truncate" title={l.adresse ?? undefined}>
                     {l.adresse ?? "Adresse à préciser"}
                   </span>
-                  <span className="block w-52 truncate text-xs text-muted-foreground">
+                  <span className="block w-40 truncate text-xs text-muted-foreground">
                     {l.ville}
                   </span>
                 </td>
                 <td className="align-top">
                   <button
                     type="button"
-                    className="line-clamp-2 min-w-56 max-w-md cursor-pointer text-left hover:underline"
+                    className="line-clamp-2 min-w-48 max-w-md cursor-pointer text-left hover:underline"
                     onClick={() => actions.surFiche(l)}
                   >
                     {l.nature ?? "Sans description"}

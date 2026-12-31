@@ -22,8 +22,8 @@ export default function FournisseurVillesMap({ villes }: { villes: VilleFourniss
       points={points}
       overlay={
         /* Légende : taille = volume de commandes (jamais le montant). */
-        <div className="absolute bottom-3 left-1/2 z-[1000] -translate-x-1/2 rounded-xl border border-border bg-card px-4 py-2 backdrop-blur">
-          <span className="text-[11px] font-semibold text-muted-foreground">
+        <div className="absolute bottom-3 left-1/2 z-[1000] -translate-x-1/2 rounded-lg border border-border bg-card px-4 py-2 backdrop-blur">
+          <span className="text-xs font-semibold text-muted-foreground">
             Taille du cercle ∝ nombre de commandes
           </span>
         </div>

@@ -83,14 +83,24 @@
 
 | ID | Fonctionnalité | Règles / comportement | À vérifier |
 | --- | --- | --- | --- |
-| NAV-01 | Menu latéral permanent (tiroir sur mobile) et barre du haut | Accueil · Adresses · Programmation (Préparation PSP) · Opérations (compteur à rapprocher) · Budget · Fournisseurs · Imports et données ; en bas : Paramètres, Modèles de mail, signalements. Barre du haut : fil d'Ariane, date des données, notifications (relances, devis reçus, urgences avant travaux, commandes à passer, retards), « Créer » (demande de travaux, demande de devis, programmation PSP, import du suivi), recherche (Ctrl+K) | [ ] Lien actif surligné · [ ] Le tiroir se ferme au clic |
-| NAV-02 | Groupes du menu | « Programmation » et « Imports et données » se déplient ; le groupe de la page ouverte reste déplié | [ ] Chaque entrée ouvre la bonne page |
-| NAV-03 | Menu « Admin » — section Import | Import Patrimoine (ISIS), Import Suivi budgétaire annuel, Import Historique CMD | [ ] Liens fonctionnels |
+| NAV-01 | Menu latéral permanent et barre du haut | Quatre rubriques : Pilotage (Vue d'ensemble, Opérations avec compteur à rapprocher, Programmation, Budgets), Gestion technique (Commandes, Facturation, Alertes, Courriers), Référentiels (Adresses, Fournisseurs), Administration (Imports et données, Paramètres, Signalements). En bas : date des données, signaler un problème, réduire. Icônes seules sur tablette, tiroir sur téléphone ; le choix réduit/ouvert est gardé dans le navigateur. Barre du haut : fil d'Ariane cliquable, recherche (Ctrl+K), exercice, notifications, « Créer » | [ ] Lien actif surligné · [ ] Le tiroir se ferme au clic |
+| NAV-02 | Exercice commun (`ChoixExercice`) | Choisi une seule fois dans la barre du haut, porté par l'adresse de la page (`exercice`, ou `de` et `a` pour Budgets) et gardé d'une page à l'autre. Affiché seulement sur Vue d'ensemble, Opérations et Budgets ; Budgets garde en plus son curseur de plusieurs années | [ ] Changer d'exercice vide la sélection d'opérations |
+| NAV-03 | Imports | Menu « Imports et données » : dépôt d'un fichier reconnu automatiquement, puis Patrimoine (ISIS), Suivi annuel ou Historique CMD | [ ] Liens fonctionnels |
 | NAV-04 | Admin › Paramètres | Ouvre `ParametresDialog` : référentiel Chargés clientèle et Corps d'état | [ ] Dialogue s'ouvre / se ferme · [ ] Modifications persistées |
 | NAV-05 | Admin › « Historique de changements » | Pointe vers `/dashboard-travaux` (journal des versions et résolutions) | [ ] **Pas de page dédiée** : l'utilisateur trouve-t-il le journal ? |
 | NAV-06 | Admin › « Rapports d'import » | Pointe vers `/import-travaux` | [ ] **Pas de page dédiée** : le rapport d'un import passé est-il consultable ? |
 | NAV-07 | Admin › Support › Signalements de bugs | Ouvre le tableau des signalements (BUG-03) | [ ] Ouverture |
 | NAV-08 | Source unique des chemins/libellés | `ROUTES` / `LABELS` dans `lib/navigation.ts` | [ ] Aucun libellé divergent entre barre et raccourcis de l'accueil |
+
+### 2.1 bis Design system
+
+| Élément | Où | Règle |
+| --- | --- | --- |
+| Couleurs, arrondis | `src/styles.css` | Uniquement les variables ; aucun code couleur dans un écran |
+| Statuts | variantes de `ui/badge` (`TonStatut`) | neutre, accent, succès, attention, danger, info : une couleur, un sens |
+| Tableaux | `ui/table`, ou classes `.tableau` et `.tableau-cadre` | En-tête fixe, lignes serrées, montants à droite |
+| En-tête de page | `PageHeader` | Titre, actions, `onglets` (vues), `bas` (filtres, visibles au défilement) |
+| Texte | — | Rien sous 12 px |
 
 ### 2.2 Gestion des erreurs
 

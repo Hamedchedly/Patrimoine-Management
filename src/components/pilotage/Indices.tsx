@@ -22,7 +22,7 @@ export default function IndicesExercice({
   if (!pret || !exercice) return <EtatChargement libelle="Calcul des indices…" lignes={3} />;
   const i = de(exercice);
   const carte =
-    "block rounded-xl border bg-card p-3 text-left hover:border-primary cursor-pointer w-full";
+    "block rounded-lg border bg-card p-3 text-left hover:border-primary cursor-pointer w-full";
 
   const ouvrir = (
     contenu: React.ReactNode,

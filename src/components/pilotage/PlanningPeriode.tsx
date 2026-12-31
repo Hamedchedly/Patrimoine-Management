@@ -28,7 +28,7 @@ export default function PlanningPeriode({ annee }: { annee: number | undefined }
     .sort((x, y) => x.dates.debut.localeCompare(y.dates.debut));
 
   return (
-    <article className="rounded-xl border bg-card p-4">
+    <article className="rounded-lg border bg-card p-4">
       <header className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-sm font-semibold">Planning des travaux ({travaux.length})</h2>
         <Segments

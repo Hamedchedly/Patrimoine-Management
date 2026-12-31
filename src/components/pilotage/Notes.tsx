@@ -65,7 +65,7 @@ export default function Notes() {
   const liste = notes.data ?? [];
 
   return (
-    <article className="rounded-xl border bg-card p-4">
+    <article className="rounded-lg border bg-card p-4">
       <h2 className="mb-2 text-sm font-semibold">Mes tâches et notes</h2>
       {notes.isError ? (
         <p className="text-sm text-muted-foreground">

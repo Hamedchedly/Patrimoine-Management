@@ -178,7 +178,7 @@ export default function ListeControle({
       />
 
       {selection.length > 0 ? (
-        <div className="sticky top-2 z-20 flex flex-wrap items-center gap-2 rounded-xl border bg-card p-3 text-sm shadow-sm">
+        <div className="sticky top-2 z-20 flex flex-wrap items-center gap-2 rounded-lg border bg-card p-3 text-sm shadow-sm">
           <span className="font-medium">
             {selection.length === 1 ? "1 ligne" : `${selection.length} lignes`}
           </span>
@@ -227,7 +227,7 @@ export default function ListeControle({
           titre={filtre === "soldees" ? "Aucune ligne soldée" : "Rien à faire à cette étape"}
         />
       ) : (
-        <div className="rounded-xl border bg-card">
+        <div className="rounded-lg border bg-card">
           {cochables.length > 0 ? (
             <label className="flex w-fit cursor-pointer items-center gap-3 px-4 py-2 text-xs text-muted-foreground">
               <input

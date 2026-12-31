@@ -502,7 +502,7 @@ function MiniStat({
 }) {
   return (
     <div className="rounded-md border bg-card px-2 py-1.5">
-      <p className="flex items-center gap-1 text-[11px] font-semibold text-muted-foreground">
+      <p className="flex items-center gap-1 text-xs font-semibold text-muted-foreground">
         {icone}
         {label}
       </p>

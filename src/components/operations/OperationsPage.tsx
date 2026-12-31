@@ -82,7 +82,6 @@ import {
 import {
   GROUPES_KANBAN,
   RANG_COLONNE_KANBAN,
-  anneesKanban,
   type GroupeKanban,
   type TriCartesKanban,
 } from "@/lib/kanban/view";
@@ -249,6 +248,8 @@ export default function OperationsPage({
   const [etape, setEtape] = useState<LigneOperation | null>(null);
   const [declaree, setDeclaree] = useState<LigneOperation | null>(null);
   const [selection, setSelection] = useState<Set<string> | null>(null);
+  // L'exercice se choisit dans la barre du haut : une sélection ne passe pas d'une année à l'autre.
+  useEffect(() => setSelection(null), [exercice]);
   const [devisGroupes, setDevisGroupes] = useState(false);
   const [demande, setDemande] = useState(false);
   const [confirmerReport, setConfirmerReport] = useState(false);
@@ -341,15 +342,6 @@ export default function OperationsPage({
       ),
   };
 
-  const annees = useMemo(() => {
-    const s = new Set<number>([
-      ...anneesKanban(operations),
-      ...((registre.data?.anneesDisponibles ?? []) as number[]),
-    ]);
-    if (exercice) s.add(exercice);
-    return [...s].sort((a, b) => b - a);
-  }, [operations, registre.data, exercice]);
-
   const sansDevis = toutes.filter(
     (l) => l.kind === "op" && l.colonne === "sans_devis" && !estEcartee(l),
   );
@@ -365,76 +357,79 @@ export default function OperationsPage({
         largeur="large"
         title="Opérations"
         subtitle="Du devis à la fin des travaux, pour l'exercice choisi."
+        onglets={
+          <Segments
+            label="Affichage"
+            variante="onglets"
+            valeur={vue}
+            surChange={(v) => surRecherche({ vue: v })}
+            options={[
+              {
+                valeur: "tableau",
+                label: (
+                  <>
+                    <Table2 aria-hidden /> Tableau
+                  </>
+                ),
+              },
+              {
+                valeur: "kanban",
+                label: (
+                  <>
+                    <Columns3 aria-hidden /> Kanban
+                  </>
+                ),
+              },
+              {
+                valeur: "preparer",
+                label: (
+                  <>
+                    <ClipboardCheck aria-hidden /> Liste de contrôle
+                  </>
+                ),
+                ...(nbUrgentes > 0 ? { compte: nbUrgentes } : {}),
+              },
+              {
+                valeur: "planning",
+                label: (
+                  <>
+                    <CalendarRange aria-hidden /> Planning
+                  </>
+                ),
+              },
+              {
+                valeur: "campagne",
+                label: (
+                  <>
+                    <Send aria-hidden /> Campagne de devis
+                  </>
+                ),
+              },
+              {
+                valeur: "devis-recus",
+                label: (
+                  <>
+                    <Inbox aria-hidden /> Devis reçus
+                  </>
+                ),
+                ...(nbDevisRecus > 0 ? { compte: nbDevisRecus } : {}),
+              },
+              {
+                valeur: "rapprocher",
+                label: (
+                  <>
+                    <Link2 aria-hidden /> À rapprocher
+                  </>
+                ),
+                ...(etatSite.data && etatSite.data.exercice === exercice
+                  ? { compte: etatSite.data.aRapprocher }
+                  : {}),
+              },
+            ]}
+          />
+        }
         bas={
           <div className="flex flex-wrap items-center gap-2">
-            <Segments
-              label="Affichage"
-              valeur={vue}
-              surChange={(v) => surRecherche({ vue: v })}
-              options={[
-                {
-                  valeur: "tableau",
-                  label: (
-                    <>
-                      <Table2 aria-hidden /> Tableau
-                    </>
-                  ),
-                },
-                {
-                  valeur: "kanban",
-                  label: (
-                    <>
-                      <Columns3 aria-hidden /> Kanban
-                    </>
-                  ),
-                },
-                {
-                  valeur: "preparer",
-                  label: (
-                    <>
-                      <ClipboardCheck aria-hidden /> Liste de contrôle
-                    </>
-                  ),
-                  ...(nbUrgentes > 0 ? { compte: nbUrgentes } : {}),
-                },
-                {
-                  valeur: "planning",
-                  label: (
-                    <>
-                      <CalendarRange aria-hidden /> Planning
-                    </>
-                  ),
-                },
-                {
-                  valeur: "campagne",
-                  label: (
-                    <>
-                      <Send aria-hidden /> Campagne de devis
-                    </>
-                  ),
-                },
-                {
-                  valeur: "devis-recus",
-                  label: (
-                    <>
-                      <Inbox aria-hidden /> Devis reçus
-                    </>
-                  ),
-                  ...(nbDevisRecus > 0 ? { compte: nbDevisRecus } : {}),
-                },
-                {
-                  valeur: "rapprocher",
-                  label: (
-                    <>
-                      <Link2 aria-hidden /> À rapprocher
-                    </>
-                  ),
-                  ...(etatSite.data && etatSite.data.exercice === exercice
-                    ? { compte: etatSite.data.aRapprocher }
-                    : {}),
-                },
-              ]}
-            />
             {vue !== "devis-recus" ? (
               <ChampRecherche
                 className="min-w-52 flex-1 sm:max-w-sm"
@@ -492,24 +487,6 @@ export default function OperationsPage({
             surRecherche({ vue: v.vue ?? "tableau", etat: v.etat, cc: v.cc, q: v.q });
           }}
         />
-        <Select
-          value={exercice ? String(exercice) : ""}
-          onValueChange={(v) => {
-            setSelection(null);
-            surRecherche({ exercice: Number(v) });
-          }}
-        >
-          <SelectTrigger className="w-36" aria-label="Exercice">
-            <SelectValue placeholder="Exercice" />
-          </SelectTrigger>
-          <SelectContent>
-            {annees.map((a) => (
-              <SelectItem key={a} value={String(a)}>
-                Exercice {a}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
         <Button variant="outline" onClick={() => setDemande(true)}>
           <Plus className="size-4" /> Nouvelle demande
         </Button>
@@ -606,7 +583,7 @@ export default function OperationsPage({
             <KpiOperations kpi={kpi} />
 
             {nbUrgentes > 0 ? (
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-destructive/40 bg-destructive/5 px-4 py-2 text-sm">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-destructive/40 bg-destructive/5 px-4 py-2 text-sm">
                 <AlertTriangle className="size-4 text-destructive" aria-hidden />
                 {nbUrgentes === 1
                   ? "1 opération a un point à régler d'urgence avant travaux."
@@ -622,7 +599,7 @@ export default function OperationsPage({
             ) : null}
 
             {conflits.length > 0 || aConfirmer > 0 ? (
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-warning/40 bg-warning/10 px-4 py-2 text-sm">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-warning/40 bg-warning/10 px-4 py-2 text-sm">
                 <AlertTriangle className="size-4 text-warning-text" aria-hidden />
                 {conflits[0] ? (
                   <span className="flex items-center gap-2">
@@ -746,7 +723,7 @@ export default function OperationsPage({
                       <section
                         key={g.code}
                         aria-label={g.label}
-                        className="flex max-h-[calc(100dvh-9rem)] flex-col rounded-xl bg-muted"
+                        className="flex max-h-[calc(100dvh-9rem)] flex-col rounded-lg bg-muted"
                       >
                         <h2 className="flex items-center gap-2 px-3 py-2.5 text-sm font-semibold">
                           <span className={cn("size-2 rounded-full", g.dot)} aria-hidden />

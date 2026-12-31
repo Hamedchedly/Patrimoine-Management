@@ -1,6 +1,6 @@
 /** Alertes : incohérences et choix à faire, avec un commentaire libre à appliquer ensuite. */
-import { useMemo, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -8,26 +8,12 @@ import { toast } from "sonner";
 import PageHeader, { LARGEUR_PAGE } from "@/components/PageHeader";
 import { EtatChargement, EtatErreur, EtatVide } from "@/components/commun/Etats";
 import { Segments } from "@/components/commun/Segments";
+import { CLE_REPONSES, useAlertes } from "@/components/pilotage/useAlertes";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { exerciceCourant } from "@/lib/dates";
 import { messageErreur } from "@/lib/erreurs";
-import { etatFacture } from "@/lib/factures";
-import { getFactures } from "@/lib/factures/functions";
-import {
-  calculerAlertes,
-  TYPES_ALERTE,
-  type Alerte,
-  type TypeAlerte,
-} from "@/lib/pilotage/alertes";
-import {
-  getCommandesHorsSuivi,
-  getReponsesAlertes,
-  repondreAlerte,
-  type ReponseAlerte,
-} from "@/lib/pilotage/alertes.functions";
-import { lignesAnalyse } from "@/lib/pilotage/analyse";
-import { getTravauxDashboard, type TravauxDashboardData } from "@/lib/travaux/dashboard.functions";
+import { TYPES_ALERTE, type Alerte, type TypeAlerte } from "@/lib/pilotage/alertes";
+import { repondreAlerte, type ReponseAlerte } from "@/lib/pilotage/alertes.functions";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/alertes")({
@@ -35,46 +21,16 @@ export const Route = createFileRoute("/alertes")({
   component: AlertesPage,
 });
 
-const CLE_REPONSES = ["alertes-reponses"] as const;
 type Envoi = { cle: string; titre: string; choix: string | null; commentaire: string | null };
 
 function AlertesPage() {
   const queryClient = useQueryClient();
-  const fetchDashboard = useServerFn(getTravauxDashboard);
-  const budget = useQuery<TravauxDashboardData>({
-    queryKey: ["travaux-dashboard"],
-    queryFn: () => fetchDashboard(),
-    staleTime: 60_000,
-  });
-  const fetchFactures = useServerFn(getFactures);
-  const factures = useQuery({ queryKey: ["factures"], queryFn: () => fetchFactures(), retry: 1 });
-  const fetchHorsSuivi = useServerFn(getCommandesHorsSuivi);
-  const horsSuivi = useQuery({
-    queryKey: ["commandes-hors-suivi"],
-    queryFn: () => fetchHorsSuivi(),
-    retry: 1,
-  });
-  const fetchReponses = useServerFn(getReponsesAlertes);
-  const reponses = useQuery({ queryKey: CLE_REPONSES, queryFn: () => fetchReponses() });
+  const { budget, reponses, parCle, sansReponse } = useAlertes();
   const envoyerFn = useServerFn(repondreAlerte);
 
   const [type, setType] = useState<TypeAlerte | null>(null);
   const [annee, setAnnee] = useState("toutes");
 
-  const alertes = useMemo(
-    () =>
-      calculerAlertes(
-        lignesAnalyse(budget.data),
-        (factures.data ?? []).map((f) => ({ ...f, etat: etatFacture(f), connue: !!f.commande })),
-        exerciceCourant(),
-        horsSuivi.data ?? [],
-      ),
-    [budget.data, factures.data, horsSuivi.data],
-  );
-  const parCle = useMemo(
-    () => new Map((reponses.data?.reponses ?? []).map((r) => [r.cle, r])),
-    [reponses.data],
-  );
   const actif = reponses.data?.disponible ?? false;
 
   const envoyer = async (envoi: Envoi) => {
@@ -89,10 +45,6 @@ function AlertesPage() {
     }
   };
 
-  const sansReponse = alertes.filter((a) => {
-    const reponse = parCle.get(a.cle);
-    return !reponse || (a.persiste && !a.clos?.includes(reponse.choix ?? ""));
-  });
   const annees = [...new Set(sansReponse.flatMap((a) => (a.annee ? [a.annee] : [])))].sort(
     (a, b) => b - a,
   );

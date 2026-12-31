@@ -133,14 +133,20 @@
 | ID | Fonctionnalité | Règles | À vérifier |
 | --- | --- | --- | --- |
 | ACC-01 | Une seule action d'en-tête | « Voir toutes les adresses » ; les raccourcis en double avec le menu ont été retirés | [ ] — |
-| ACC-02 | Compteurs | Villes, Adresses (rue + ville distinctes), Lots, Logements (type de lot numérique) | [ ] Cohérence avec `/adresses` et l'import ISIS |
+| ACC-02 | Taille du patrimoine | Villes, rues (rue + ville distinctes), lots et logements (type de lot numérique), en tête du panneau « Patrimoine » ; la carte, elle, compte les numéros de rue | [ ] Cohérence avec `/adresses` et l'import ISIS |
 | ACC-03 | Carte Leaflet niveau 1 : une bulle par **ville** | Position = barycentre des adresses localisées ; taille/couleur = nombre de lots (« Peu de lots » → « Beaucoup de lots ») ; garages comptés à part, jamais dans « lots » | [ ] Garages exclus du compte · [ ] Villes sans coordonnées non affichées |
 | ACC-04 | Carte niveau 2 : une entrée par **adresse** | Détail par tranche (lots/garages), lien vers `/adresses?rue=…&tranche=…` | [ ] Lien profond correct |
 | ACC-05 | Sélecteur « Toutes les villes » | Filtre/zoom sur une ville | [ ] Zoom adapté |
 | ACC-06 | Adresses non localisées + « Relancer le géocodage » | Liste les adresses sans coordonnées ; relance BAN → Photon ; « Toutes les adresses sont localisées ✓ » si aucune | [ ] Géocodage ne place jamais une adresse dans une autre ville (contrôle de correspondance de ville) · [ ] Limites de débit API |
-| ACC-07 | Recherches récentes | 5 dernières adresses consultées (stockage `localStorage`), lien vers `/adresses?ville=…` | [ ] Persistance par navigateur uniquement · [ ] Message si vide |
+| ACC-07 | Vues récemment | 5 dernières adresses consultées (stockage `localStorage`), sous la carte, lien vers `/adresses?ville=…` ; rien n'est affiché si la liste est vide | [ ] Persistance par navigateur uniquement |
 | ACC-08 | Fond de carte absent | Message après 8 s si aucune image OpenStreetMap n'arrive ; message après 15 s si aucune adresse n'est localisée | [ ] — |
-| ACC-SEM | « À faire cette semaine » | Devis à relancer, points urgents avant travaux, commandes à passer sur ISIS, travaux en retard, factures en attente, devis reçus ; exercice courant ou suivant | [ ] Chaque carte mène à l'écran concerné |
+| ACC-BUD | Bandeau financier (`BandeauFinancier`) | Disponible ou dépassement de l'exercice, budget, engagé, facturé, reste à facturer ; répartition GE, GT, CP, Hors Prog, syndic. Mêmes calculs que Budgets (`indices`) | [ ] Chaque ligne ouvre ses travaux ; syndic mène à Facturation |
+| ACC-ETAT | Où en sont les opérations (`EtatOperations`) | Opérations actives, commandes en cours, devis attendus (dont à relancer), devis reçus à enregistrer, alertes à traiter | [ ] Le nombre d'alertes est celui de `/alertes` (`useAlertes`) |
+| ACC-SEM | Actions prioritaires (`ActionsPrioritaires`) | Une liste, du plus urgent au moins urgent : travaux en retard, points urgents avant travaux, commandes à passer sur ISIS, devis à relancer, devis reçus, factures en attente ; filtre par type | [ ] Chaque groupe mène à l'écran qui permet d'agir |
+| ACC-ECH | Prochaines échéances | Débuts et fins de travaux, réponses de devis attendues et factures non payées des 45 prochains jours (`src/lib/pilotage/cockpit.ts`) | [ ] Une ligne ouvre l'opération ou Facturation |
+| ACC-PLA | Planning des travaux | Frise du mois, du trimestre ou des 3 mois à venir, couleurs des pastilles ; sans travaux ce mois-ci, la suite s'affiche d'office | [ ] — |
+| ACC-OPE | Dernières opérations | Les 8 opérations modifiées en dernier, avec état et montant | [ ] — |
+| ACC-ACT | Activité récente | Imports, devis demandés ou reçus, relances, commandes et factures ; regroupés par jour et par type | [ ] — |
 | ACC-REL | Relances groupées | Un mail par entreprise (modèle « Relance groupée »), brouillon à envoyer soi-même, puis « Marquer comme relancée » ; une entreprise relancée depuis moins de 7 jours n'est pas reproposée | [ ] — |
 
 **Vue d'ensemble** (sous « À faire cette semaine », même exercice) : programmation sur 5 ans par catégorie (GE, GT, CP), opérations par statut, prévu et engagé par corps d'état. Le prévu et l'engagé ne portent que sur les lignes programmées ; le hors programme est indiqué à part.

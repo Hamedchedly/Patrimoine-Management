@@ -8,14 +8,7 @@ import { money0 } from "@/lib/formats";
 import { part } from "@/lib/pilotage/indices";
 import { useIndices } from "@/components/pilotage/useIndices";
 
-export default function IndicesExercice({
-  annee,
-  versBudget,
-}: {
-  annee: number | undefined;
-  /** Accueil : chaque chiffre mène à la page Budget. Sinon il ouvre ses lignes. */
-  versBudget?: boolean;
-}) {
+export default function IndicesExercice({ annee }: { annee: number | undefined }) {
   const { pret, erreur, exercice, de } = useIndices(annee);
   const [detail, setDetail] = useState<Detail | null>(null);
   if (erreur) return <EtatErreur titre="Indices indisponibles" erreur={erreur} />;
@@ -29,26 +22,11 @@ export default function IndicesExercice({
     titre: string,
     lignes: Detail["lignes"],
     cle: string,
-  ) =>
-    versBudget ? (
-      <Link
-        key={cle}
-        to="/dashboard-travaux"
-        search={{ commande: undefined, de: exercice, a: exercice }}
-        className={carte}
-      >
-        {contenu}
-      </Link>
-    ) : (
-      <button
-        key={cle}
-        type="button"
-        className={carte}
-        onClick={() => setDetail({ titre, lignes })}
-      >
-        {contenu}
-      </button>
-    );
+  ) => (
+    <button key={cle} type="button" className={carte} onClick={() => setDetail({ titre, lignes })}>
+      {contenu}
+    </button>
+  );
 
   return (
     <section aria-label={`Indices ${exercice}`} className="space-y-2">

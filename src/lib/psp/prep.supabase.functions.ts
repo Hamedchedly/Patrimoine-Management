@@ -1766,6 +1766,89 @@ export const reporterOperations = createServerFn({ method: "POST" })
     return { reportees, ignorees: data.ids.length - reportees };
   });
 
+// ── RAPPROCHEMENT : ligne budget du même exercice, ou nouvelle ligne Hors Prog ──
+
+const commandeARattacher = async (db: any, id: string) => {
+  const { data, error } = await db.from("travaux_commandes").select("*").eq("id", id).single();
+  if (error) throw new Error(`Commande introuvable : ${error.message}`);
+  const nature = String(data.nature_analytique ?? "")
+    .trim()
+    .toUpperCase();
+  return { commande: data, nature };
+};
+
+/** Lignes budget de l'exercice de la commande, même tranche et même nature (CP, GT ou GE). */
+export const getLignesBudgetPourCommande = createServerFn({ method: "POST" })
+  .validator((d: unknown) => z.object({ commandeId: z.string().uuid() }).parse(d))
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase-ext/client.server");
+    const db = supabaseAdmin as any;
+    const { commande, nature } = await commandeARattacher(db, data.commandeId);
+    const { data: lignes, error } = await db
+      .from("psp_lignes")
+      .select("*")
+      .eq("tranche_code", commande.tranche_code)
+      .eq("categorie", nature);
+    if (error) throw new Error(`Lecture des lignes budget : ${error.message}`);
+    const annee = Number(commande.annee_exercice);
+    return {
+      annee,
+      nature,
+      tranche: String(commande.tranche_code ?? ""),
+      lignes: ((lignes ?? []) as any[])
+        .filter(
+          (l) =>
+            String(l.ligne_budget ?? "").trim() &&
+            (String(annee) in (l.programme ?? {}) || exerciceLigneSuivi(l) === annee),
+        )
+        .map((l) => ({
+          id: l.id as string,
+          ligneBudget: String(l.ligne_budget),
+          nature: (l.nature_travaux as string | null) ?? null,
+          montant: Number(l.programme?.[String(annee)] ?? 0),
+        })),
+    };
+  });
+
+/** Nouvelle ligne Hors Prog (sans n° de ligne) sur l'exercice de la commande, et rattachement. */
+export const creerLigneHorsProg = createServerFn({ method: "POST" })
+  .validator((d: unknown) => z.object({ commandeId: z.string().uuid() }).parse(d))
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase-ext/client.server");
+    const db = supabaseAdmin as any;
+    const { commande, nature } = await commandeARattacher(db, data.commandeId);
+    if (!commande.tranche_code || !["GE", "GT", "CP"].includes(nature))
+      throw new Error("La commande n'a pas de tranche ou pas de nature CP, GT ou GE.");
+    const { data: ligne, error } = await db
+      .from("psp_lignes")
+      .insert({
+        programmation_id: null,
+        tranche_code: commande.tranche_code,
+        categorie: nature,
+        corps_etat: commande.corps_etat,
+        nature_travaux: commande.descriptif,
+        programme: { [String(commande.annee_exercice)]: 0 },
+        remarques: `Créée depuis la commande ${commande.numero_commande ?? ""}`.trim(),
+        origine: "hors_psp",
+      })
+      .select("id")
+      .single();
+    if (error) throw new Error(`Création de la ligne : ${error.message}`);
+    try {
+      await createPspCommandLink({
+        data: {
+          commandeId: data.commandeId,
+          pspLigneId: ligne.id,
+          justification: "Nouvelle ligne Hors Prog créée pour cette commande",
+        },
+      });
+    } catch (e) {
+      await db.from("psp_lignes").delete().eq("id", ligne.id);
+      throw e;
+    }
+    return { id: ligne.id as string };
+  });
+
 // ── V8.3 — OPÉRATION HORS PSP (registre Opérations) ──────────────────────────
 
 /**
@@ -2693,6 +2776,10 @@ export const getPspSuiviAnnuel = createServerFn({ method: "POST" })
     const commandeIdParLigne = new Map(
       liens.filter((l: any) => l.psp_ligne_id).map((l: any) => [l.psp_ligne_id, l.commande_id]),
     );
+    const ligneBudgetPar = new Map(lignes.map((l: any) => [l.id, l.ligne_budget]));
+    const lignePar = new Map<string, string | null>(
+      liens.map((l: any) => [l.commande_id, ligneBudgetPar.get(l.psp_ligne_id) ?? null]),
+    );
     // Commandes portées par une ligne d'opération ; toutes les autres ont leur propre ligne.
     const commandesPortees = new Set<string>();
     // Une année est importée dès qu'elle a une commande ou une ligne de suivi. Avant cela, son
@@ -2847,7 +2934,10 @@ export const getPspSuiviAnnuel = createServerFn({ method: "POST" })
               return d.fournisseur_id ? (numeroParFournisseur.get(d.fournisseur_id) ?? nom) : nom;
             })
             .filter(Boolean),
-          ligneBudget: commandeLiee ? commandeLiee.ligne_budget : ligne.ligne_budget,
+          // Une commande rattachée prend le n° de sa ligne budget.
+          ligneBudget: commandeLiee
+            ? commandeLiee.ligne_budget || ligne.ligne_budget
+            : ligne.ligne_budget,
           // Hors programme : le montant estimé ne grossit pas le budget de l'année.
           cleBudget: anneeImportee || horsPsp ? null : ligne.id,
           budget:
@@ -2876,7 +2966,9 @@ export const getPspSuiviAnnuel = createServerFn({ method: "POST" })
     for (const c of commandesAnnuelle) {
       if (commandesPortees.has(c.id)) continue;
       const tranche: any = tranchePar.get(c.tranche_code);
-      const lb = (c.ligne_budget ?? "").trim();
+      // Plusieurs commandes rattachées à une même ligne partagent son n° de ligne budget.
+      const numeroLigne = c.ligne_budget || lignePar.get(c.id) || null;
+      const lb = (numeroLigne ?? "").trim();
       lignesRegistre.push(
         construireLigneRegistreAnnuel({
           type: "commande",
@@ -2893,7 +2985,7 @@ export const getPspSuiviAnnuel = createServerFn({ method: "POST" })
             tranche?.localite ??
             villeParTranche.get(c.tranche_code ?? "") ??
             villeDepuisAdresse(c.adresse),
-          ligneBudget: c.ligne_budget,
+          ligneBudget: numeroLigne,
           budget: c.budget,
           commande: c,
           // V8.16 — engagé/payé de la commande (KPI annuels niveau ligne).

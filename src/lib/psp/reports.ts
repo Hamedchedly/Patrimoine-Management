@@ -10,8 +10,8 @@ type FactureDatee = {
 };
 
 /**
- * Commande de l'exercice précédent sans aucune facturation à la fin de cet exercice.
- * Une facture visée à partir de `annee` la laisse dans le report : elle y est facturée.
+ * Commande de l'exercice précédent sans aucune facturation à la fin de la première semaine de
+ * janvier. Une facture visée après cette date la laisse dans le report : elle y est facturée.
  */
 export function estCommandeReportee(
   commande: {
@@ -32,8 +32,8 @@ export function estCommandeReportee(
       f.stade !== "Annulée" &&
       (f.date_visa || f.stade === "Payée"),
   );
-  const debut = `${annee}-01-01`;
-  if (siennes.some((f) => !f.date_visa || f.date_visa < debut)) return false;
+  const limite = `${annee}-01-07`;
+  if (siennes.some((f) => !f.date_visa || f.date_visa <= limite)) return false;
   // Payé sans facture connue : la commande a été facturée, on ne sait pas quand.
   return Number(commande.paye ?? 0) <= 0 || siennes.length > 0;
 }

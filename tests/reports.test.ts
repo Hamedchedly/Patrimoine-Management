@@ -14,6 +14,8 @@ test("une commande 2026 sans facturation est reportée sur 2027", () => {
   assert.equal(estCommandeReportee(c, [], 2027), true);
   assert.equal(estCommandeReportee(c, [f("2026-05-02", "Annulée")], 2027), true);
   assert.equal(estCommandeReportee(c, [f("2026-05-02")], 2027), false);
+  // La première semaine de janvier compte encore pour 2026.
+  assert.equal(estCommandeReportee({ ...c, paye: 100 }, [f("2027-01-07")], 2027), false);
   // Facturée en 2027 : elle reste suivie dans le report.
   assert.equal(estCommandeReportee({ ...c, paye: 100 }, [f("2027-02-01")], 2027), true);
   assert.equal(estCommandeReportee({ ...c, paye: 100 }, [], 2027), false);

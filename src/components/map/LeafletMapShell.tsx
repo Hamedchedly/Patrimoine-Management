@@ -5,16 +5,24 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 
 /** Zoom automatique sur l'étendue des points (même mécanique sur toutes les cartes Leaflet). */
-export function FitBounds({ points }: { points: [number, number][] }) {
+export function FitBounds({
+  points,
+  zoom = 12,
+}: {
+  points: [number, number][];
+  /** Échelle quand il n'y a qu'un point. */
+  zoom?: number | undefined;
+}) {
   const map = useMap();
   useEffect(() => {
     if (!points.length) return;
+    // Sans animation : quitter la page pendant le zoom ferait échouer Leaflet.
     if (points.length === 1) {
-      map.setView(points[0]!, 12);
+      map.setView(points[0]!, zoom, { animate: false });
       return;
     }
-    map.fitBounds(L.latLngBounds(points), { padding: [42, 42] });
-  }, [map, points]);
+    map.fitBounds(L.latLngBounds(points), { padding: [42, 42], maxZoom: 17, animate: false });
+  }, [map, points, zoom]);
   return null;
 }
 
@@ -28,10 +36,12 @@ export function FitBounds({ points }: { points: [number, number][] }) {
  */
 export default function LeafletMapShell({
   points,
+  zoom,
   overlay,
   children,
 }: {
   points: [number, number][];
+  zoom?: number;
   overlay?: ReactNode;
   children: ReactNode;
 }) {
@@ -44,7 +54,7 @@ export default function LeafletMapShell({
         zoomControl={false}
       >
         <FondDeCarte />
-        <FitBounds points={points} />
+        <FitBounds points={points} zoom={zoom} />
         {children}
       </MapContainer>
       {overlay}

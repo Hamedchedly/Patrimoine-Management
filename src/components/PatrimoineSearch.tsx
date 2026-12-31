@@ -8,13 +8,10 @@
  * - Entrée → recherche globale (comportement historique conservé).
  */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
 import { Building2, KeyRound, MapPin, Search, User } from "lucide-react";
 
 import { Input } from "@/components/ui/input";
-import { estGarage, rechercherPatrimoine } from "@/lib/adresses";
-import { getAdresses, type LotItem } from "@/lib/isis/functions";
+import { rechercherPatrimoine, type LotItem } from "@/lib/adresses";
 
 const SEUIL = 2; // minimum de caractères pour afficher les suggestions
 const LIMITE = 5; // résultats par catégorie dans la liste déroulante
@@ -82,13 +79,14 @@ const detailItem = (item: SuggestionItem): string => {
 export default function PatrimoineSearch({
   q,
   villes,
-  showGarages,
+  lots,
   onSearch,
   onNavigate,
 }: {
   q: string | undefined;
   villes: { ville: string; tranches: number; lots: number }[];
-  showGarages: boolean;
+  /** Lots affichés ; absents pendant le chargement. */
+  lots: LotItem[] | undefined;
   onSearch: (q: string) => void;
   onNavigate: (search: RecherchePatrimoineNavigation) => void;
 }) {
@@ -103,24 +101,9 @@ export default function PatrimoineSearch({
     setActive(-1);
   }, [q]);
 
-  // Tous les lots sont chargés une seule fois pour la recherche client
-  // (aucune requête par résultat) dès que l'utilisateur tape.
-  const fetchAdresses = useServerFn(getAdresses);
-  const { data: allLots, isLoading } = useQuery({
-    queryKey: ["adresses", "suggestions", "toutes"],
-    queryFn: () => fetchAdresses({ data: {} }),
-    enabled: draft.trim().length >= SEUIL,
-    staleTime: 1000 * 60 * 10,
-  });
-
-  const lots = useMemo(
-    () => ((allLots as LotItem[]) ?? []).filter((lot) => showGarages || !estGarage(lot)),
-    [allLots, showGarages],
-  );
-
   const suggestions = useMemo(() => {
     if (draft.trim().length < SEUIL) return null;
-    return rechercherPatrimoine(draft, lots, villes);
+    return rechercherPatrimoine(draft, lots ?? [], villes);
   }, [draft, lots, villes]);
 
   const groupes = useMemo(() => {
@@ -275,13 +258,13 @@ export default function PatrimoineSearch({
         </div>
       ) : null}
 
-      {open && total === 0 && draft.trim().length >= SEUIL && isLoading ? (
+      {open && total === 0 && draft.trim().length >= SEUIL && !lots ? (
         <div className="absolute right-0 z-40 mt-1 w-72 rounded-lg border bg-popover p-2 text-xs text-muted-foreground">
           Chargement du patrimoine…
         </div>
       ) : null}
 
-      {open && total === 0 && draft.trim().length >= SEUIL && !isLoading && allLots ? (
+      {open && total === 0 && draft.trim().length >= SEUIL && lots ? (
         <div className="absolute right-0 z-40 mt-1 w-72 rounded-lg border bg-popover p-2 text-xs text-muted-foreground">
           Aucune correspondance pour « {draft} » — utilisez « * » pour généraliser.
         </div>

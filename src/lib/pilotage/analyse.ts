@@ -14,6 +14,9 @@ export type LigneAnalyse = {
   ville: string | null;
   tranche: string | null;
   adresse: string | null;
+  /** Commande importée : son adresse et son logement sont réels, pas repris de la tranche. */
+  importee: boolean;
+  lot: string | null;
   corps_etat: string | null;
   libelle: string | null;
   entreprise: string | null;
@@ -44,6 +47,8 @@ export function lignesAnalyse(
             ville: villeDeCommande(c, data.tranchesDetails, villesGeo),
             tranche: c.tranche_code,
             adresse: c.adresse,
+            importee: !c.sans_commande && !!c.numero_commande,
+            lot: c.lot_code ?? c.lot_code_resolu ?? null,
             corps_etat: c.corps_etat,
             libelle: c.descriptif,
             entreprise: c.fournisseur,

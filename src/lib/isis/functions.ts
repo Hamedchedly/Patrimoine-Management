@@ -1,5 +1,5 @@
 import type { Database } from "@/integrations/supabase/types";
-import { nettoyerRecherche, toutLire } from "@/lib/lecture";
+import { toutLire } from "@/lib/lecture";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
@@ -199,54 +199,6 @@ export const getOccupants = createServerFn({ method: "POST" })
       .order("date_entree", { ascending: false });
     if (error) throw new Error(error.message);
     return rows ?? [];
-  });
-
-const searchAdressesSchema = z.object({
-  q: z.string().optional(),
-  ville: z.string().optional(),
-  tranche: z.string().optional(),
-  rue: z.string().optional(),
-  adresse: z.string().optional(),
-});
-
-/** Récupère toutes les villes distinctes depuis la table tranches. */
-export const getVilles = createServerFn({ method: "GET" }).handler(async () => {
-  const { supabaseAdmin } = await import("@/integrations/supabase-ext/client.server");
-  const { data: rows, error } = await supabaseAdmin
-    .from("tranches")
-    .select("localite")
-    .not("localite", "is", null)
-    .order("localite");
-
-  if (error) throw new Error(error.message);
-
-  const villes = Array.from(
-    new Set((rows ?? []).map((r) => r.localite).filter((v): v is string => !!v)),
-  );
-  return villes;
-});
-
-/** Recherche filtrée dans le patrimoine (lots). */
-export const getAdresses = createServerFn({ method: "POST" })
-  .validator((d: unknown) => searchAdressesSchema.parse(d))
-  .handler(async ({ data }) => {
-    const { supabaseAdmin } = await import("@/integrations/supabase-ext/client.server");
-    const q = nettoyerRecherche(data.q ?? "");
-    const { data: rows, error } = await toutLire(() => {
-      let query = supabaseAdmin.from("lots").select("*").eq("actif", true);
-      if (q) {
-        query = query.or(
-          `code_patrimoine.ilike.%${q}%,adresse.ilike.%${q}%,locataire_nom.ilike.%${q}%`,
-        );
-      }
-      if (data.ville) query = query.eq("ville", data.ville);
-      if (data.tranche) query = query.eq("tranche_code", data.tranche);
-      if (data.rue) query = query.ilike("adresse", `%${data.rue}%`);
-      if (data.adresse) query = query.eq("adresse", data.adresse);
-      return query;
-    }, "code_patrimoine");
-    if (error) throw new Error(error.message);
-    return (rows ?? []) as LotItem[];
   });
 
 /**

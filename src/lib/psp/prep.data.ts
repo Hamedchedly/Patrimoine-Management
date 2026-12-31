@@ -74,6 +74,8 @@ export type ChargesClienteleReferentiel = {
   charge_clientele: string;
   identifiant_personnel: string | null;
   actif: boolean;
+  /** Chargés précédents du sous-secteur, le plus récent d'abord. */
+  anciens?: Array<{ identifiant_personnel: string | null; fin: string }>;
 };
 
 /** Dictionnaire des références réelles indexé par code de TR. */

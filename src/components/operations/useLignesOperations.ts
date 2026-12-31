@@ -10,7 +10,7 @@ import {
   getKanbanCommandesPassees,
   type ClotureKanban,
 } from "@/lib/kanban/functions";
-import { avecCommandesSaisies, construireLignesOperations } from "@/lib/kanban/lignes";
+import { avecCommandesSaisies, construireLignesOperations, estEcartee } from "@/lib/kanban/lignes";
 import type { CommandePasseeKanban } from "@/lib/kanban/view";
 import { getPspSuiviAnnuel, getPspSuiviOperations } from "@/lib/psp/prep.supabase.functions";
 import { pastilleDe, type Pastille } from "@/lib/pilotage/pastille";
@@ -121,7 +121,7 @@ export function useLignesOperations(exerciceDemande?: number | undefined) {
     const aujourdhui = new Date().toLocaleDateString("sv", { timeZone: "Europe/Paris" });
     return new Map(
       (preparation.data?.disponible ? toutes : []).flatMap((l) =>
-        l.kind === "op" && !l.nonRealisee
+        l.kind === "op" && !estEcartee(l)
           ? [
               [
                 l.key,

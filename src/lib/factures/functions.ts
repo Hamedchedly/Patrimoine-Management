@@ -65,7 +65,19 @@ export type FactureSuivie = Facture & {
   commande: { tranche_code: string | null; descriptif: string | null } | null;
   /** Hors du suivi pour une raison normale : syndic, HO, PMR ou autre secteur. */
   aPart: MotifAPart | null;
+  /** Commande retrouvée dans l'export des commandes : tranche et adresse. */
+  lieu: { tranche: string | null; adresse: string | null; descriptif: string | null } | null;
 };
+
+/** Tranche, adresse et objet de la commande d'après l'export, quand il la contient. */
+const lieuExporte = (c: any) =>
+  c
+    ? {
+        tranche: (c.tranche as string | null) || null,
+        adresse: [c.adresse, c.commune].filter(Boolean).join(", ") || null,
+        descriptif: (c.descriptif as string | null) || null,
+      }
+    : null;
 
 export const getFactures = createServerFn({ method: "GET" }).handler(async () => {
   const { supabaseAdmin } = await import("@/integrations/supabase-ext/client.server");
@@ -79,7 +91,7 @@ export const getFactures = createServerFn({ method: "GET" }).handler(async () =>
       db
         .from("psp_import_rows")
         .select(
-          "id, numero_commande_interne, nature_analytique, descriptif:donnees_brutes->>descriptif",
+          "id, numero_commande_interne, nature_analytique, descriptif:donnees_brutes->>descriptif, tranche:donnees_brutes->>tranche_code, adresse:donnees_brutes->>adresse, commune:donnees_brutes->>commune",
         ),
     ),
   ]);
@@ -102,6 +114,7 @@ export const getFactures = createServerFn({ method: "GET" }).handler(async () =>
       montant: f.montant == null ? null : Number(f.montant),
       commande,
       aPart: motifAPart(f, !!commande, parExport),
+      lieu: lieuExporte(parExport.get(String(f.numero_commande))),
     };
   }) as FactureSuivie[];
 });

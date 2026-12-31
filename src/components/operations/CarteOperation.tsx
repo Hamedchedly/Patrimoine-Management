@@ -81,12 +81,17 @@ export function EtatOperation({ ligne }: { ligne: LigneOperation }) {
 
 /** Urgence de l'opération et date promise ou demande en attente. */
 export function RepereDemande({ ligne }: { ligne: LigneOperation }) {
-  if (!ligne.urgent && !ligne.engagement) return null;
+  if (!ligne.urgent && !ligne.engagement && !ligne.report && !ligne.reporteeSur) return null;
   return (
     <span className="mt-1 flex min-w-0 items-center gap-1 text-xs">
       {ligne.urgent ? (
         <span className="shrink-0 rounded-md bg-destructive/10 px-1.5 font-medium text-destructive">
           Urgent
+        </span>
+      ) : null}
+      {ligne.report || ligne.reporteeSur ? (
+        <span className="shrink-0 rounded-md bg-muted px-1.5 font-medium">
+          {ligne.report ? `Report ${ligne.report}` : `Reportée sur ${ligne.reporteeSur}`}
         </span>
       ) : null}
       {ligne.engagement ? (

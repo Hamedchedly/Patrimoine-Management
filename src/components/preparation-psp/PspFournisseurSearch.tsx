@@ -31,12 +31,15 @@ type SuggestionFournisseur = {
 
 export default function PspFournisseurSearch({
   value,
+  surTexte,
   onSelect,
   placeholder = "Rechercher une entreprise…",
 }: {
   /** Texte courant (nom sélectionné ou saisie). */
   value: string;
   /** Appelé à la sélection (fournisseur) ou au vidage (null). */
+  /** Saisie libre : un nom absent du référentiel reste utilisable. */
+  surTexte?: (texte: string) => void;
   onSelect: (f: FournisseurSelection | null) => void;
   placeholder?: string;
 }) {
@@ -76,6 +79,7 @@ export default function PspFournisseurSearch({
           setRechercheActive(e.target.value);
           // Toute modification invalide la sélection précédente.
           onSelect(null);
+          surTexte?.(e.target.value);
         }}
         placeholder={placeholder}
         className="h-7 text-xs pr-7"

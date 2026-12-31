@@ -33,6 +33,8 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   createPspCommandLink,
+  creerLigneHorsProg,
+  getLignesBudgetPourCommande,
   rechercherOperationsPourCommande,
 } from "@/lib/psp/prep.supabase.functions";
 import { libelleEntreprise } from "@/lib/psp/prep.v7";
@@ -108,6 +110,7 @@ export default function PspCorrespondanceCommandeDialog({
 }) {
   const charger = useServerFn(rechercherOperationsPourCommande);
   const creerLien = useServerFn(createPspCommandLink);
+  const creerHorsProg = useServerFn(creerLigneHorsProg);
 
   const { data, isLoading } = useQuery({
     queryKey: ["psp-cmd-correspondance", commandeId],
@@ -127,20 +130,13 @@ export default function PspCorrespondanceCommandeDialog({
 
   const dejaLiee = propositions.length > 0 && propositions.every((p) => p.dejaLie);
 
-  const confirmerRattachement = async () => {
-    if (!aRattacher || busy) return;
+  const enregistrer = async (ecrire: () => Promise<unknown>, pspLigneId: string) => {
+    if (busy) return;
     setBusy(true);
     setErreur(null);
     try {
-      await creerLien({
-        data: {
-          commandeId,
-          pspLigneId: aRattacher.operationId,
-          justification:
-            "Rattachement manuel — la commande importée correspond à une opération existante (V8.6)",
-        },
-      });
-      setRattachee(aRattacher.operationId);
+      await ecrire();
+      setRattachee(pspLigneId);
       setARattacher(null);
       if (onRattache) await onRattache();
     } catch (e) {
@@ -148,6 +144,22 @@ export default function PspCorrespondanceCommandeDialog({
     } finally {
       setBusy(false);
     }
+  };
+
+  const confirmerRattachement = async () => {
+    if (!aRattacher) return;
+    await enregistrer(
+      () =>
+        creerLien({
+          data: {
+            commandeId,
+            pspLigneId: aRattacher.operationId,
+            justification:
+              "Rattachement manuel — la commande importée correspond à une opération existante (V8.6)",
+          },
+        }),
+      aRattacher.operationId,
+    );
   };
 
   return (
@@ -179,6 +191,34 @@ export default function PspCorrespondanceCommandeDialog({
               </div>
             </div>
           )}
+
+          {commande && !dejaLiee && !rattachee ? (
+            <DeuxChoix
+              commandeId={commandeId}
+              busy={busy}
+              surLigne={(pspLigneId) =>
+                void enregistrer(
+                  () =>
+                    creerLien({
+                      data: {
+                        commandeId,
+                        pspLigneId,
+                        justification: "Rattachement à une ligne budget du même exercice",
+                      },
+                    }),
+                  pspLigneId,
+                )
+              }
+              surHorsProg={() =>
+                void enregistrer(() => creerHorsProg({ data: { commandeId } }), "")
+              }
+            />
+          ) : null}
+          {rattachee != null ? (
+            <p role="status" className="text-xs font-semibold text-success">
+              Commande rattachée.
+            </p>
+          ) : null}
 
           {isLoading && (
             <p className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -357,5 +397,68 @@ export default function PspCorrespondanceCommandeDialog({
         </AlertDialogContent>
       </AlertDialog>
     </>
+  );
+}
+
+/** Les deux façons de rapprocher : une ligne budget existante, ou une nouvelle ligne Hors Prog. */
+function DeuxChoix({
+  commandeId,
+  busy,
+  surLigne,
+  surHorsProg,
+}: {
+  commandeId: string;
+  busy: boolean;
+  surLigne: (pspLigneId: string) => void;
+  surHorsProg: () => void;
+}) {
+  const charger = useServerFn(getLignesBudgetPourCommande);
+  const { data } = useQuery({
+    queryKey: ["lignes-budget-commande", commandeId],
+    queryFn: () => charger({ data: { commandeId } }),
+    retry: 1,
+  });
+  if (!data) return null;
+  return (
+    <div className="space-y-2 rounded border p-3 text-xs">
+      <p className="font-semibold">
+        1. Ligne budget {data.annee}, tranche {data.tranche}, nature {data.nature || "inconnue"}
+      </p>
+      {data.lignes.length === 0 ? (
+        <p className="text-muted-foreground">
+          Aucune ligne budget avec cette tranche et cette nature.
+        </p>
+      ) : (
+        <ul className="max-h-40 space-y-1 overflow-y-auto">
+          {data.lignes.map((l) => (
+            <li key={l.id} className="flex items-center gap-2">
+              <span className="tabnum font-semibold">n° {l.ligneBudget}</span>
+              <span className="min-w-0 flex-1 truncate">{l.nature ?? "Sans description"}</span>
+              <span className="tabnum">{money2(l.montant)}</span>
+              <Button
+                size="sm"
+                className="h-6 text-xs"
+                disabled={busy}
+                onClick={() => surLigne(l.id)}
+              >
+                Rattacher
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="flex flex-wrap items-center gap-2 border-t pt-2">
+        <p className="flex-1 font-semibold">2. Nouvelle ligne Hors Prog {data.annee}, sans n°</p>
+        <Button
+          size="sm"
+          variant="outline"
+          className="h-6 text-xs"
+          disabled={busy}
+          onClick={surHorsProg}
+        >
+          Créer la ligne et rattacher
+        </Button>
+      </div>
+    </div>
   );
 }

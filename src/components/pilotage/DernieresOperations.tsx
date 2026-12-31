@@ -2,6 +2,8 @@
 import { useMemo } from "react";
 import { Link } from "@tanstack/react-router";
 
+import { ficheDeLigne, ficheFournisseur } from "@/components/fiches/fiches";
+import LienFiche from "@/components/fiches/LienFiche";
 import { EtatOperation } from "@/components/operations/CarteOperation";
 import { useLignesOperations } from "@/components/operations/useLignesOperations";
 import Panneau, { LIEN_PANNEAU } from "@/components/pilotage/Panneau";
@@ -52,21 +54,21 @@ export default function DernieresOperations({ annee }: { annee: number | undefin
               {lignes.map((l) => (
                 <tr key={l.key}>
                   <td className="w-full max-w-0">
-                    <Link
-                      to="/operations"
-                      search={{
-                        exercice: exercice ?? undefined,
-                        ...(l.kind === "op" ? { op: l.key } : { q: l.numero ?? l.tranche }),
-                      }}
+                    <LienFiche
+                      fiche={ficheDeLigne(l)}
                       className="block truncate font-medium hover:underline"
                     >
                       {l.nature ?? "Sans description"}
-                    </Link>
+                    </LienFiche>
                     <span className="block truncate text-xs text-muted-foreground">
                       {[l.tranche, l.adresse, l.ville].filter(Boolean).join(" · ")}
                     </span>
                   </td>
-                  <td className="hidden max-w-44 truncate md:table-cell">{l.entreprise ?? ""}</td>
+                  <td className="hidden max-w-44 truncate md:table-cell">
+                    <LienFiche fiche={ficheFournisseur(l.entreprise)} className="hover:underline">
+                      {l.entreprise ?? ""}
+                    </LienFiche>
+                  </td>
                   <td>
                     <EtatOperation ligne={l} />
                   </td>

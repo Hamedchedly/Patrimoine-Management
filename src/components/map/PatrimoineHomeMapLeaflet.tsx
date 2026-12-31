@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, Loader2, MapPinOff, RefreshCw } from "lucide-react";
 import { CircleMarker, MapContainer, Popup, useMap } from "react-leaflet";
+import { useFiches } from "@/components/fiches/fiches";
 import FondDeCarte from "@/components/map/FondDeCarte";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
@@ -61,7 +61,7 @@ function FitBounds({ points }: { points: [number, number][] }) {
  * Ce module est chargé uniquement côté client (react-leaflet est incompatible avec le SSR).
  */
 export default function PatrimoineHomeMapLeaflet({ lots }: { lots?: LotItem[] | undefined }) {
-  const navigate = useNavigate({ from: "/" });
+  const { ouvrir } = useFiches();
   const [ville, setVille] = useState<string | null>(null);
   // Popup actuellement ouvert (permet « 1er survol/clic → infos, clic suivant → action »).
   const [selectedVille, setSelectedVille] = useState<string | null>(null);
@@ -263,11 +263,11 @@ export default function PatrimoineHomeMapLeaflet({ lots }: { lots?: LotItem[] | 
                       mouseover: (e) => (e.target as L.CircleMarker).openPopup(),
                       mouseout: (e) => (e.target as L.CircleMarker).closePopup(),
                       click: () => {
-                        // 2e clic (popup déjà ouverte) → fiche de l'adresse dans /adresses.
+                        // 2e clic (popup déjà ouverte) → fiche de l'adresse.
                         if (selectedAdresse === a.cle) {
-                          void navigate({
-                            to: "/adresses",
-                            search: {
+                          ouvrir({
+                            type: "lieu",
+                            lieu: {
                               ville: a.ville,
                               ...(a.tranche ? { tranche: a.tranche } : {}),
                               rue: a.rue,
@@ -303,9 +303,9 @@ export default function PatrimoineHomeMapLeaflet({ lots }: { lots?: LotItem[] | 
                               <button
                                 key={t.code}
                                 onClick={() =>
-                                  void navigate({
-                                    to: "/adresses",
-                                    search: { ville: a.ville, tranche: t.code, rue: a.rue },
+                                  ouvrir({
+                                    type: "lieu",
+                                    lieu: { ville: a.ville, tranche: t.code, rue: a.rue },
                                   })
                                 }
                                 className="block w-full text-left text-xs font-semibold text-primary hover:underline"

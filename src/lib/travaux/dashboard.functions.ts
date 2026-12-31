@@ -4,7 +4,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { exerciceCourant } from "@/lib/dates";
-import { extraireChargePsp } from "../psp/validation";
+import { resoudreFournisseursParCommande } from "@/lib/fournisseurs";
+import { extraireChargePsp, extraireWNotes } from "../psp/validation";
 import { rattacherLotsACommandes } from "../commande/rattachement.supabase.functions";
 import type { CommandeSaisie, LigneProgrammation } from "./repartition";
 import { ligneSuivieSansCommande, type LigneRattachable } from "./rattachement";
@@ -494,6 +495,87 @@ export const getPspEnrichissementCommandes = createServerFn({ method: "POST", st
     await attacherLotsResolus(db, commandes);
     return commandes;
   });
+
+/** Une commande d'après son numéro : le suivi annuel d'abord, sinon l'export des commandes. */
+export const trouverCommande = createServerFn({ method: "GET", strict: false })
+  .validator((d: unknown) => z.object({ numero: z.string().trim().min(1).max(40) }).parse(d))
+  .handler(
+    async ({
+      data: { numero },
+    }): Promise<{
+      id: string | null;
+      exportee: CommandeTravauxEnrichie | null;
+      fournisseur?: { id: string; nom: string; identifiants: string[] } | undefined;
+    }> => {
+      const { supabaseAdmin } = await import("@/integrations/supabase-ext/client.server");
+      const db = supabaseAdmin as any;
+      const suivie = await db
+        .from("travaux_commandes")
+        .select("id")
+        .eq("numero_commande", numero)
+        .order("annee_exercice", { ascending: false, nullsFirst: false })
+        .limit(1);
+      if (suivie.error) throw new Error(`Lecture de la commande : ${suivie.error.message}`);
+      if (suivie.data?.[0]) return { id: suivie.data[0].id, exportee: null };
+      const { data, error } = await db
+        .from("psp_import_rows")
+        .select("*")
+        .eq("numero_commande_interne", numero)
+        .order("created_at", { ascending: false })
+        .limit(1);
+      if (error) throw new Error(`Lecture de l'export : ${error.message}`);
+      const r = data?.[0];
+      if (!r) return { id: null, exportee: null };
+      const [lot, fiches, alias, facture] = await Promise.all([
+        db
+          .from("lots")
+          .select("code_patrimoine, tranche_code")
+          .eq("code_patrimoine", r.patrimoine ?? "")
+          .limit(1),
+        db.from("fournisseurs").select("*"),
+        db.from("fournisseur_aliases").select("*"),
+        db.from("travaux_factures").select("fournisseur").eq("numero_commande", numero).limit(1),
+      ]);
+      const lu = lot.data?.[0];
+      const fournisseur = resoudreFournisseursParCommande(
+        [{ id: numero, numero_commande: numero, numero_fournisseur: r.fournisseur }],
+        {},
+        fiches.data ?? [],
+        alias.data ?? [],
+      )[numero];
+      return {
+        id: null,
+        fournisseur,
+        exportee: {
+          numero_commande: numero,
+          descriptif: extraireWNotes(r.donnees_brutes),
+          nature_analytique: r.nature_analytique,
+          // « ER.T1234 » dans l'export, « 1234 » partout ailleurs.
+          tranche_code: r.tranche_er?.replace(/^ER\.T/, "") ?? lu?.tranche_code ?? null,
+          lot_code: lu?.code_patrimoine ?? null,
+          corps_etat: r.corps_etat_libelle,
+          adresse: [r.adresse, r.commune].filter(Boolean).join(", ") || null,
+          annee_exercice: r.annee_exercice,
+          etat_commande: r.etat,
+          budget: r.montant_budget,
+          engage: r.montant_engage,
+          ecart: r.montant_ecart,
+          paye: r.montant_paye,
+          fournisseur: facture.data?.[0]?.fournisseur ?? null,
+          numero_fournisseur: r.fournisseur,
+          psp_date_commande: r.date_commande,
+          psp_corps_etat_libelle: r.corps_etat_libelle,
+          psp_patrimoine: r.patrimoine,
+          psp_fournisseur: r.fournisseur,
+          psp_numero_commande_interne: numero,
+          psp_montant_budget: r.montant_budget,
+          psp_montant_engage: r.montant_engage,
+          psp_montant_paye: r.montant_paye,
+          psp_donnees_brutes: r.donnees_brutes,
+        } as unknown as CommandeTravauxEnrichie,
+      };
+    },
+  );
 
 export const updateCommandeTravaux = createServerFn({ method: "POST" })
   .validator((d: unknown) => {

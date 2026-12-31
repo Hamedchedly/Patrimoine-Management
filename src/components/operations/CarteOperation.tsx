@@ -1,4 +1,6 @@
 /** Carte du Kanban : une opération ou une commande importée. */
+import { ficheCommande, ficheFournisseur, ficheTranche } from "@/components/fiches/fiches";
+import LienFiche from "@/components/fiches/LienFiche";
 import { PASTILLES, type Pastille } from "@/lib/pilotage/pastille";
 import { AlertTriangle } from "lucide-react";
 
@@ -131,7 +133,12 @@ export default function CarteOperation({
     <article className="rounded-lg border bg-card p-3">
       <div className="flex items-center gap-2">
         <PastilleSuivi ligne={ligne} actions={actions} />
-        <span className="tabnum text-sm font-semibold">{ligne.tranche}</span>
+        <LienFiche
+          fiche={ficheTranche(ligne.tranche)}
+          className="tabnum text-sm font-semibold hover:underline"
+        >
+          {ligne.tranche}
+        </LienFiche>
         <EtatOperation ligne={ligne} />
       </div>
       <button
@@ -155,9 +162,19 @@ export default function CarteOperation({
 
       {ligne.entreprise ? (
         <p className="mt-2 truncate text-xs">
-          {ligne.entreprise}
+          <LienFiche fiche={ficheFournisseur(ligne.entreprise)} className="hover:underline">
+            {ligne.entreprise}
+          </LienFiche>
           {ligne.numero ? (
-            <span className="tabnum text-muted-foreground"> · n° {ligne.numero}</span>
+            <span className="tabnum text-muted-foreground">
+              {" · "}
+              <LienFiche
+                fiche={ficheCommande(ligne.numero)}
+                className="font-medium text-primary hover:underline"
+              >
+                n° {ligne.numero}
+              </LienFiche>
+            </span>
           ) : null}
         </p>
       ) : op && op.entreprisesConsultees.length > 0 ? (

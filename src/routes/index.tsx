@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { ListTree, MapPin } from "lucide-react";
 
+import LienFiche from "@/components/fiches/LienFiche";
 import PageHeader, { LARGEUR_PAGE } from "@/components/PageHeader";
 import { EtatErreur } from "@/components/commun/Etats";
 import ActionsPrioritaires from "@/components/pilotage/ActionsPrioritaires";
@@ -129,16 +130,15 @@ function Index() {
               >
                 <span className="text-xs text-muted-foreground">Vues récemment</span>
                 {recents.map((r) => (
-                  <Link
+                  <LienFiche
                     key={`${r.rue}|${r.ville}`}
-                    to="/adresses"
-                    search={{ q: r.rue, ville: r.ville }}
+                    fiche={{ type: "lieu", lieu: { ville: r.ville, rue: r.rue } }}
                     title={`${r.ville}, ${r.lots} lots`}
                     className="inline-flex max-w-56 items-center gap-1 hover:underline"
                   >
                     <MapPin className="size-3.5 shrink-0 text-primary" aria-hidden />
                     <span className="truncate">{r.rue}</span>
-                  </Link>
+                  </LienFiche>
                 ))}
               </nav>
             ) : null}

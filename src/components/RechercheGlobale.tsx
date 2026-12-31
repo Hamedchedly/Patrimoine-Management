@@ -6,6 +6,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Command } from "cmdk";
 import { Search } from "lucide-react";
 
+import { useFiches, type Fiche } from "@/components/fiches/fiches";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { construireSearchAdresses } from "@/lib/adresses";
 import { messageErreur } from "@/lib/erreurs";
@@ -60,10 +61,18 @@ export function RechercheGlobale({
     staleTime: 60_000,
   });
 
-  const aller = (to: string, search?: unknown, params?: unknown) => {
+  const { ouvrir } = useFiches();
+  const fermer = () => {
     surOuvert(false);
     setSaisie("");
-    void naviguer({ to, search, params } as never);
+  };
+  const aller = (to: string) => {
+    fermer();
+    void naviguer({ to } as never);
+  };
+  const ouvrirFiche = (f: Fiche) => {
+    fermer();
+    ouvrir(f);
   };
 
   const pages = PAGES.filter((p) => sansAccent(p.label).includes(sansAccent(saisie.trim())));
@@ -113,10 +122,7 @@ export function RechercheGlobale({
                   titre={`Tranche ${t.code}`}
                   detail={t.ville}
                   surChoix={() =>
-                    aller(
-                      ROUTES.adresses,
-                      construireSearchAdresses({ ville: t.ville, tranche: t.code }),
-                    )
+                    ouvrirFiche({ type: "lieu", lieu: { ville: t.ville, tranche: t.code } })
                   }
                 />
               ))}
@@ -129,14 +135,10 @@ export function RechercheGlobale({
                   titre={a.adresse}
                   detail={`${a.ville} · TR ${a.tranche}`}
                   surChoix={() =>
-                    aller(
-                      ROUTES.adresses,
-                      construireSearchAdresses({
-                        ville: a.ville,
-                        tranche: a.tranche,
-                        rue: a.adresse,
-                      }),
-                    )
+                    ouvrirFiche({
+                      type: "lieu",
+                      lieu: { ville: a.ville, tranche: a.tranche, rue: a.adresse },
+                    })
                   }
                 />
               ))}
@@ -148,7 +150,7 @@ export function RechercheGlobale({
                   id={`lo-${l.code}`}
                   titre={l.code}
                   detail={`${l.adresse} · ${l.ville}`}
-                  surChoix={() => aller(ROUTES.adresses, { lot: l.code })}
+                  surChoix={() => ouvrirFiche({ type: "lot", code: l.code })}
                 />
               ))}
             </Groupe>
@@ -159,7 +161,7 @@ export function RechercheGlobale({
                   id={`op-${o.id}`}
                   titre={o.nature || "Opération sans description"}
                   detail={`TR ${o.tranche}`}
-                  surChoix={() => aller(ROUTES.operations, { op: o.id })}
+                  surChoix={() => ouvrirFiche({ type: "operation", id: o.id })}
                 />
               ))}
             </Groupe>
@@ -170,7 +172,7 @@ export function RechercheGlobale({
                   id={`co-${c.numero}-${c.exercice}`}
                   titre={`${c.numero} · ${c.fournisseur}`}
                   detail={`${c.exercice ?? ""} ${c.descriptif}`}
-                  surChoix={() => aller(ROUTES.dashboard, { commande: c.numero })}
+                  surChoix={() => ouvrirFiche({ type: "commande", numero: c.numero })}
                 />
               ))}
             </Groupe>
@@ -180,9 +182,7 @@ export function RechercheGlobale({
                   key={f.id}
                   id={`fo-${f.id}`}
                   titre={f.nom}
-                  surChoix={() =>
-                    aller("/fournisseurs/$fournisseurId", {}, { fournisseurId: f.id })
-                  }
+                  surChoix={() => ouvrirFiche({ type: "fournisseur", id: f.id })}
                 />
               ))}
             </Groupe>

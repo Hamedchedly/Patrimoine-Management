@@ -1,5 +1,4 @@
 /** Actions d'une opération : l'étape suivante en clair, le reste dans un menu. */
-import { Link } from "@tanstack/react-router";
 import {
   CalendarRange,
   CircleCheck,
@@ -14,6 +13,7 @@ import {
   ArrowRight,
 } from "lucide-react";
 
+import { useFiches } from "@/components/fiches/fiches";
 import type { ActionsLigne } from "@/components/operations/CarteOperation";
 import { Button } from "@/components/ui/button";
 import {
@@ -70,6 +70,7 @@ export function ActionPrincipale({
 }
 
 export function MenuLigne({ l, actions }: { l: LigneOperation; actions: ActionsLigne }) {
+  const { ouvrir } = useFiches();
   const passee = l.kind === "op" ? l.carte.commandePassee : null;
   const saisie = passee && passee.statut !== "confirme" ? passee : null;
   return (
@@ -118,10 +119,8 @@ export function MenuLigne({ l, actions }: { l: LigneOperation; actions: ActionsL
           </>
         ) : null}
         <DropdownMenuSeparator />
-        <DropdownMenuItem asChild>
-          <Link to="/adresses" search={{ tranche: l.tranche }}>
-            <MapPin aria-hidden /> Voir la tranche dans Patrimoine
-          </Link>
+        <DropdownMenuItem onSelect={() => ouvrir({ type: "lieu", lieu: { tranche: l.tranche } })}>
+          <MapPin aria-hidden /> Fiche de la tranche
         </DropdownMenuItem>
         {l.signaleeTerminee || saisie ? <DropdownMenuSeparator /> : null}
         {l.signaleeTerminee ? (

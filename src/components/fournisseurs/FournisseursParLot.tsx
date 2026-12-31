@@ -8,11 +8,11 @@
  * du Suivi : ce que l'on voit ici est ce qui sera proposé à l'envoi.
  */
 import { useMemo, useState } from "react";
-import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Search } from "lucide-react";
 
+import LienFiche from "@/components/fiches/LienFiche";
 import { EtatChargement, EtatErreur, EtatVide } from "@/components/commun/Etats";
 import Panneau from "@/components/pilotage/Panneau";
 import { Badge } from "@/components/ui/badge";
@@ -98,14 +98,12 @@ export default function FournisseursParLot() {
                       {i + 1}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <Link
-                        to="/fournisseurs/$fournisseurId"
-                        params={{ fournisseurId: e.fournisseur_id }}
-                        search={{ cmd: undefined, annee: undefined }}
+                      <LienFiche
+                        fiche={{ type: "fournisseur", id: e.fournisseur_id }}
                         className="font-medium text-primary hover:underline"
                       >
                         {libelleEntrepriseAvecNumero(e.nom, e.numero)}
-                      </Link>
+                      </LienFiche>
                       <span className="block break-all text-xs text-muted-foreground">
                         {e.email ?? (
                           <span className="font-medium text-warning-text">E-mail manquant</span>

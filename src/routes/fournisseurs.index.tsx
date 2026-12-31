@@ -6,6 +6,8 @@ import { Plus, Search, Star } from "lucide-react";
 import * as SliderPrimitive from "@radix-ui/react-slider";
 import { toast } from "sonner";
 
+import { ficheCommande, useFiches } from "@/components/fiches/fiches";
+import LienFiche from "@/components/fiches/LienFiche";
 import PageHeader, { LARGEUR_PAGE } from "@/components/PageHeader";
 import { EtatChargement, EtatErreur, EtatVide } from "@/components/commun/Etats";
 import { EnTeteTri, EnTeteTris, type Tri } from "@/components/commun/EnTeteTri";
@@ -212,6 +214,7 @@ function trierListe(list: LigneFournisseurListe[], key: string, dir: "asc" | "de
 function FournisseursPage() {
   const routeSearch = Route.useSearch();
   const navigate = Route.useNavigate();
+  const { ouvrir } = useFiches();
   // P0-2 : les filtres/tri sont hydratés depuis l'URL (deep-link + retour contextuel).
   const [query, setQuery] = useState(routeSearch.q ?? "");
   const [corpsEtats, setCorpsEtats] = useState<string[]>(routeSearch.corps ?? []);
@@ -429,11 +432,7 @@ function FournisseursPage() {
     if (res.ok && res.fournisseur_id) {
       queryClient.invalidateQueries({ queryKey: ["fournisseurs"] });
       toast.success("Fiche fournisseur créée — renseignez le nom réel.");
-      navigate({
-        to: "/fournisseurs/$fournisseurId",
-        params: { fournisseurId: res.fournisseur_id },
-        search: { cmd: undefined, annee: undefined },
-      });
+      ouvrir({ type: "fournisseur", id: res.fournisseur_id });
     } else {
       toast.error(res.error ?? "Création impossible.");
     }
@@ -802,14 +801,12 @@ function LigneEntreprise({
       <td className="min-w-52">
         {l.id ? (
           <>
-            <Link
-              to="/fournisseurs/$fournisseurId"
-              params={{ fournisseurId: l.id }}
-              search={{ cmd: undefined, annee: undefined }}
+            <LienFiche
+              fiche={{ type: "fournisseur", id: l.id }}
               className="font-medium text-primary hover:underline"
             >
               {libelleEntreprise(l.nom)}
-            </Link>
+            </LienFiche>
             <span className="block text-xs text-muted-foreground">
               {identifiants}
               {facturation
@@ -859,13 +856,12 @@ function LigneEntreprise({
       <td className="whitespace-nowrap">
         {l.derniere_commande_date ? formatDateCommandeFr(l.derniere_commande_date) : "–"}
         {l.derniere_commande_date && l.derniere_commande_numero ? (
-          <Link
-            to="/dashboard-travaux"
-            search={{ commande: l.derniere_commande_numero, de: undefined, a: undefined }}
+          <LienFiche
+            fiche={ficheCommande(l.derniere_commande_numero)}
             className="block text-xs font-medium text-primary hover:underline"
           >
             N° {l.derniere_commande_numero}
-          </Link>
+          </LienFiche>
         ) : null}
       </td>
       <td className="tabnum text-right">{l.commandes_annee}</td>

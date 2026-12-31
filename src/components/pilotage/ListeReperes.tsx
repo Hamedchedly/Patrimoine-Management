@@ -1,9 +1,10 @@
 /** Accueil : prochaines échéances et activité récente, deux listes datées de même forme. */
 import { useMemo, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link, linkOptions } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 
+import LienFiche from "@/components/fiches/LienFiche";
 import { useLignesOperations } from "@/components/operations/useLignesOperations";
 import Panneau, { LIEN_PANNEAU } from "@/components/pilotage/Panneau";
 import { Badge } from "@/components/ui/badge";
@@ -33,17 +34,7 @@ function useReperes(annee: number | undefined) {
   };
 }
 
-function Liste({
-  reperes,
-  pret,
-  vide,
-  exercice,
-}: {
-  reperes: Repere[];
-  pret: boolean;
-  vide: string;
-  exercice: number | null;
-}) {
+function Liste({ reperes, pret, vide }: { reperes: Repere[]; pret: boolean; vide: string }) {
   if (!pret || !reperes.length)
     return (
       <p role={pret ? undefined : "status"} className="px-4 py-6 text-sm text-muted-foreground">
@@ -70,19 +61,18 @@ function Liste({
             <Badge variant={r.ton}>{r.type}</Badge>
           </>
         );
-        const cible = r.op
-          ? linkOptions({
-              to: "/operations",
-              search: { exercice: exercice ?? undefined, op: r.op },
-            })
-          : r.page
-            ? linkOptions({ to: r.page })
-            : null;
         const classe = "flex min-h-11 items-center gap-2 px-4 py-1.5";
         return (
           <li key={r.cle}>
-            {cible ? (
-              <Link {...cible} className={`${classe} hover:bg-muted`}>
+            {r.op ? (
+              <LienFiche
+                fiche={{ type: "operation", id: r.op }}
+                className={`${classe} hover:bg-muted`}
+              >
+                {contenu}
+              </LienFiche>
+            ) : r.page ? (
+              <Link to={r.page} className={`${classe} hover:bg-muted`}>
                 {contenu}
               </Link>
             ) : (
@@ -96,8 +86,7 @@ function Liste({
 }
 
 export function Echeances({ annee }: { annee: number | undefined }) {
-  const { toutes, planningParOp, operations, factures, aujourdhui, pret, exercice } =
-    useReperes(annee);
+  const { toutes, planningParOp, operations, factures, aujourdhui, pret } = useReperes(annee);
   const reperes = useMemo(
     () =>
       prochainesEcheances({
@@ -122,7 +111,6 @@ export function Echeances({ annee }: { annee: number | undefined }) {
       <Liste
         reperes={reperes}
         pret={pret}
-        exercice={exercice}
         vide="Aucune date à venir dans les 45 prochains jours."
       />
     </Panneau>
@@ -130,8 +118,7 @@ export function Echeances({ annee }: { annee: number | undefined }) {
 }
 
 export function ActiviteRecente({ annee }: { annee: number | undefined }) {
-  const { operations, commandesPassees, factures, etatSite, aujourdhui, pret, exercice } =
-    useReperes(annee);
+  const { operations, commandesPassees, factures, etatSite, aujourdhui, pret } = useReperes(annee);
   const reperes = useMemo(
     () =>
       activiteRecente({
@@ -155,7 +142,6 @@ export function ActiviteRecente({ annee }: { annee: number | undefined }) {
       <Liste
         reperes={reperes}
         pret={pret}
-        exercice={exercice}
         vide="Les imports, devis et commandes apparaîtront ici."
       />
     </Panneau>

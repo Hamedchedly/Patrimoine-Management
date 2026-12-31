@@ -6,6 +6,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { MessageSquarePlus, Search } from "lucide-react";
 import { toast } from "sonner";
 
+import { ficheCommande, ficheTranche } from "@/components/fiches/fiches";
+import LienFiche from "@/components/fiches/LienFiche";
 import PageHeader, { LARGEUR_PAGE } from "@/components/PageHeader";
 import { EtatChargement, EtatErreur, EtatVide } from "@/components/commun/Etats";
 import { Segments } from "@/components/commun/Segments";
@@ -341,22 +343,14 @@ function LigneAlerte({
         ) : null}
         <p className="mt-1 flex flex-wrap gap-x-4 text-xs font-medium text-primary">
           {alerte.commande ? (
-            <Link
-              to="/dashboard-travaux"
-              search={{ commande: alerte.commande, de: undefined, a: undefined }}
-              className="hover:underline"
-            >
+            <LienFiche fiche={ficheCommande(alerte.commande)} className="hover:underline">
               Voir la commande
-            </Link>
+            </LienFiche>
           ) : null}
           {alerte.tranche ? (
-            <Link
-              to="/adresses"
-              search={construireSearchAdresses({ tranche: alerte.tranche })}
-              className="hover:underline"
-            >
+            <LienFiche fiche={ficheTranche(alerte.tranche)} className="hover:underline">
               Voir la tranche
-            </Link>
+            </LienFiche>
           ) : null}
           {alerte.type === "a_viser" || alerte.type === "sans_commande" ? (
             <Link to="/factures" className="hover:underline">

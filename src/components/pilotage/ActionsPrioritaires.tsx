@@ -7,6 +7,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { CheckCircle2, ChevronRight } from "lucide-react";
 
+import LienFiche from "@/components/fiches/LienFiche";
 import Panneau from "@/components/pilotage/Panneau";
 import RelancesDialog from "@/components/pilotage/RelancesDialog";
 import { EtatChargement, EtatErreur, EtatVide } from "@/components/commun/Etats";
@@ -225,7 +226,7 @@ export default function ActionsPrioritaires({ annee }: { annee: number | undefin
                 <ul className="divide-y">
                   {lignes.map((l) => (
                     <li key={l.cle}>
-                      <Ligne l={l} exercice={exercice} />
+                      <Ligne l={l} />
                     </li>
                   ))}
                 </ul>
@@ -258,7 +259,7 @@ export default function ActionsPrioritaires({ annee }: { annee: number | undefin
   );
 }
 
-function Ligne({ l, exercice }: { l: LigneAction; exercice: number }) {
+function Ligne({ l }: { l: LigneAction }) {
   const contenu = (
     <>
       <span className="min-w-0 flex-1">
@@ -274,10 +275,10 @@ function Ligne({ l, exercice }: { l: LigneAction; exercice: number }) {
   );
   const classe = "flex min-h-11 items-center gap-3 px-4 py-1.5";
   return l.op ? (
-    <Link to="/operations" search={{ exercice, op: l.op }} className={`${classe} hover:bg-muted`}>
+    <LienFiche fiche={{ type: "operation", id: l.op }} className={`${classe} hover:bg-muted`}>
       {contenu}
       <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-    </Link>
+    </LienFiche>
   ) : (
     <div className={classe}>{contenu}</div>
   );

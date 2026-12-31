@@ -8,7 +8,10 @@ import PageHeader, { LARGEUR_PAGE } from "@/components/PageHeader";
 import { EtatErreur } from "@/components/commun/Etats";
 import { CarteChiffre } from "@/components/commun/Indicateurs";
 import ASemaine from "@/components/pilotage/ASemaine";
-import VueDEnsemble from "@/components/pilotage/VueDEnsemble";
+import ChiffresDuJour from "@/components/pilotage/ChiffresDuJour";
+import IndicesExercice from "@/components/pilotage/Indices";
+import Notes from "@/components/pilotage/Notes";
+import PlanningPeriode from "@/components/pilotage/PlanningPeriode";
 import { PatrimoineHomeMap } from "@/components/map/PatrimoineHomeMap";
 import { Button } from "@/components/ui/button";
 import { loadRecents, rueDe, type LotItem, type RecentAdresse } from "@/lib/adresses";
@@ -67,7 +70,7 @@ function Index() {
     <div className="min-h-screen bg-background">
       <PageHeader
         title="Accueil"
-        subtitle="Vos travaux, ce qui vous attend, puis votre patrimoine."
+        subtitle="Votre budget en bref, ce qui vous attend cette semaine, le planning."
       >
         <Button asChild>
           <Link to="/adresses">
@@ -77,8 +80,15 @@ function Index() {
       </PageHeader>
 
       <main className={cn(LARGEUR_PAGE.normale, "space-y-4 py-4")}>
-        <VueDEnsemble choix={exercice} setChoix={setExercice} />
-        <ASemaine choix={exercice} setChoix={setExercice} />
+        <IndicesExercice annee={exercice} versBudget />
+        <ChiffresDuJour annee={exercice} />
+        <div id="a-faire">
+          <ASemaine choix={exercice} setChoix={setExercice} />
+        </div>
+        <div className="grid gap-3 xl:grid-cols-[3fr_2fr]">
+          <PlanningPeriode annee={exercice} />
+          <Notes />
+        </div>
         <section className="grid gap-3 xl:grid-cols-[2fr_1fr]">
           {error ? (
             <EtatErreur

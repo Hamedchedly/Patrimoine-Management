@@ -77,6 +77,11 @@ import {
 import { AXES, type LigneBudget } from "@/lib/travaux/repartition";
 import { lignesSansCommandeDe } from "@/lib/travaux/lignesBudget";
 import { exporterFacturation } from "@/lib/travaux/repartition.export";
+import { Segments } from "@/components/commun/Segments";
+import IndicesExercice from "@/components/pilotage/Indices";
+import { useIndices } from "@/components/pilotage/useIndices";
+import VueDEnsemble from "@/components/pilotage/VueDEnsemble";
+import { feuilleIndices } from "@/lib/pilotage/indices";
 import AdressesAnnees from "@/components/budget/AdressesAnnees";
 import { useLignesOperations } from "@/components/operations/useLignesOperations";
 import { completerSuivi } from "@/lib/travaux/suivi.export";
@@ -116,6 +121,7 @@ export const Route = createFileRoute("/dashboard-travaux")({
           : undefined,
       de: nombre(s["de"]),
       a: nombre(s["a"]),
+      ...(s["vue"] === "detail" ? { vue: "detail" as const } : {}),
     };
   },
   head: () => ({
@@ -313,6 +319,9 @@ function DashboardTravauxPage() {
   const routeSearch = Route.useSearch();
   const navigate = Route.useNavigate();
   const commandeParam = routeSearch.commande;
+  // Un lien vers une commande ouvre directement le détail.
+  const vue = routeSearch.vue === "detail" || commandeParam ? "detail" : "ensemble";
+  const indicesDe = useIndices(undefined);
   const historique = data?.historique ?? VIDE.historique;
   const recentImports = data?.imports ?? VIDE.imports;
   const tranchesDetails = data?.tranchesDetails ?? VIDE.tranchesDetails;
@@ -989,7 +998,10 @@ function DashboardTravauxPage() {
   const saisies = programmees.reduce((s, l) => s + (l.engage ?? 0), 0);
   const exporter = async () => {
     try {
-      await exporterFacturation(lignesExport(), periode);
+      const annees = [...new Set(lignesBudget.flatMap((l) => (l.annee ? [l.annee] : [])))].sort();
+      await exporterFacturation(lignesExport(), periode, [
+        feuilleIndices(annees.map(indicesDe.de)),
+      ]);
       toast.success("Export Excel créé.");
     } catch (e) {
       toast.error(`Export impossible. ${messageErreur(e).texte}`);
@@ -1015,159 +1027,163 @@ function DashboardTravauxPage() {
                 />
               </div>
             </div>
-            <Popover>
-              <PopoverTrigger asChild>
-                <Button variant="outline" size="sm" className="h-9">
-                  <SlidersHorizontal className="size-4" />
-                  Filtres{nbFiltres > 0 ? ` (${nbFiltres})` : ""}
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent
-                align="start"
-                className="max-h-[70dvh] w-80 space-y-3 overflow-y-auto p-4"
-              >
-                <div role="group" aria-label="Nature du budget" className="flex gap-1">
-                  {SECTEURS.map((s) => (
-                    <Bascule
-                      key={s}
-                      actif={selectedSectors.includes(s)}
-                      onClick={() =>
-                        setSelectedSectors((prev) =>
-                          prev.includes(s) ? prev.filter((x) => x !== s) : [...prev, s],
-                        )
-                      }
-                    >
-                      {s}
-                    </Bascule>
-                  ))}
-                </div>
-                <div role="group" aria-label="Programmation" className="flex gap-1">
-                  <Bascule
-                    actif={progFilter.prog}
-                    onClick={() => setProgFilter((p) => ({ ...p, prog: !p.prog }))}
+            {vue === "detail" ? (
+              <>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button variant="outline" size="sm" className="h-9">
+                      <SlidersHorizontal className="size-4" />
+                      Filtres{nbFiltres > 0 ? ` (${nbFiltres})` : ""}
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent
+                    align="start"
+                    className="max-h-[70dvh] w-80 space-y-3 overflow-y-auto p-4"
                   >
-                    Programmées
-                  </Bascule>
-                  <Bascule
-                    actif={progFilter.hors}
-                    onClick={() => setProgFilter((p) => ({ ...p, hors: !p.hors }))}
-                  >
-                    Hors programme
-                  </Bascule>
-                </div>
-                <MultiSelect
-                  label="Toutes les tranches"
-                  compte="tranches"
-                  options={options.tranches}
-                  selected={selectedTranches}
-                  onChange={setSelectedTranches}
-                />
-                <MultiSelect
-                  label="Toutes les villes"
-                  compte="villes"
-                  options={options.villes}
-                  selected={selectedVilles}
-                  onChange={setSelectedVilles}
-                />
-                <MultiSelect
-                  label="Tous les corps d'état"
-                  compte="corps d'état"
-                  options={typeOptions}
-                  selected={selectedTypes}
-                  onChange={setSelectedTypes}
-                />
-                <MultiSelect
-                  label="Tous les états"
-                  compte="états"
-                  options={etatOptions}
-                  selected={selectedEtats}
-                  onChange={setSelectedEtats}
-                />
-                <MultiSelect
-                  label="Tous les chargés d'opération"
-                  compte="chargés d'opération"
-                  options={chargeOptions}
-                  selected={selectedCharges}
-                  onChange={setSelectedCharges}
-                />
-                <div className="space-y-1.5">
-                  <Label>Montant engagé</Label>
-                  <div className="flex items-center gap-2">
-                    <Input
-                      type="number"
-                      placeholder="De"
-                      aria-label="Montant engagé minimum"
-                      value={tableFilters["engage"]?.min ?? ""}
-                      onChange={(e) => filtrerMontant("min", e.target.value)}
+                    <div role="group" aria-label="Nature du budget" className="flex gap-1">
+                      {SECTEURS.map((s) => (
+                        <Bascule
+                          key={s}
+                          actif={selectedSectors.includes(s)}
+                          onClick={() =>
+                            setSelectedSectors((prev) =>
+                              prev.includes(s) ? prev.filter((x) => x !== s) : [...prev, s],
+                            )
+                          }
+                        >
+                          {s}
+                        </Bascule>
+                      ))}
+                    </div>
+                    <div role="group" aria-label="Programmation" className="flex gap-1">
+                      <Bascule
+                        actif={progFilter.prog}
+                        onClick={() => setProgFilter((p) => ({ ...p, prog: !p.prog }))}
+                      >
+                        Programmées
+                      </Bascule>
+                      <Bascule
+                        actif={progFilter.hors}
+                        onClick={() => setProgFilter((p) => ({ ...p, hors: !p.hors }))}
+                      >
+                        Hors programme
+                      </Bascule>
+                    </div>
+                    <MultiSelect
+                      label="Toutes les tranches"
+                      compte="tranches"
+                      options={options.tranches}
+                      selected={selectedTranches}
+                      onChange={setSelectedTranches}
                     />
-                    <Input
-                      type="number"
-                      placeholder="À"
-                      aria-label="Montant engagé maximum"
-                      value={tableFilters["engage"]?.max ?? ""}
-                      onChange={(e) => filtrerMontant("max", e.target.value)}
+                    <MultiSelect
+                      label="Toutes les villes"
+                      compte="villes"
+                      options={options.villes}
+                      selected={selectedVilles}
+                      onChange={setSelectedVilles}
                     />
-                  </div>
-                </div>
-                <label className="flex cursor-pointer items-center gap-2 text-sm">
-                  <Checkbox
-                    checked={includeArchived}
-                    onCheckedChange={(checked) => setIncludeArchived(checked === true)}
-                  />
-                  Inclure les commandes archivées
-                </label>
-              </PopoverContent>
-            </Popover>
-            {filtresActifs ? (
-              <Button variant="ghost" size="sm" onClick={reset}>
-                <FilterX className="size-4" />
-                Réinitialiser
-              </Button>
+                    <MultiSelect
+                      label="Tous les corps d'état"
+                      compte="corps d'état"
+                      options={typeOptions}
+                      selected={selectedTypes}
+                      onChange={setSelectedTypes}
+                    />
+                    <MultiSelect
+                      label="Tous les états"
+                      compte="états"
+                      options={etatOptions}
+                      selected={selectedEtats}
+                      onChange={setSelectedEtats}
+                    />
+                    <MultiSelect
+                      label="Tous les chargés d'opération"
+                      compte="chargés d'opération"
+                      options={chargeOptions}
+                      selected={selectedCharges}
+                      onChange={setSelectedCharges}
+                    />
+                    <div className="space-y-1.5">
+                      <Label>Montant engagé</Label>
+                      <div className="flex items-center gap-2">
+                        <Input
+                          type="number"
+                          placeholder="De"
+                          aria-label="Montant engagé minimum"
+                          value={tableFilters["engage"]?.min ?? ""}
+                          onChange={(e) => filtrerMontant("min", e.target.value)}
+                        />
+                        <Input
+                          type="number"
+                          placeholder="À"
+                          aria-label="Montant engagé maximum"
+                          value={tableFilters["engage"]?.max ?? ""}
+                          onChange={(e) => filtrerMontant("max", e.target.value)}
+                        />
+                      </div>
+                    </div>
+                    <label className="flex cursor-pointer items-center gap-2 text-sm">
+                      <Checkbox
+                        checked={includeArchived}
+                        onCheckedChange={(checked) => setIncludeArchived(checked === true)}
+                      />
+                      Inclure les commandes archivées
+                    </label>
+                  </PopoverContent>
+                </Popover>
+                {filtresActifs ? (
+                  <Button variant="ghost" size="sm" onClick={reset}>
+                    <FilterX className="size-4" />
+                    Réinitialiser
+                  </Button>
+                ) : null}
+                <ChampRecherche
+                  className="min-w-52 max-w-md flex-1"
+                  label="Filtrer le budget"
+                  placeholder="Commande, adresse, travaux, entreprise…"
+                  valeur={search}
+                  surChange={setSearch}
+                  propositions={propositions}
+                />
+                <Bascule actif={actFilter} onClick={() => setActFilter((v) => !v)}>
+                  Anomalies seulement
+                </Bascule>
+                <VuesEnregistrees
+                  cle="budget"
+                  actuelle={{
+                    yearRange,
+                    progFilter,
+                    selectedSectors,
+                    selectedTranches,
+                    selectedVilles,
+                    selectedTypes,
+                    selectedEtats,
+                    selectedCharges,
+                    actFilter,
+                    includeArchived,
+                    search,
+                    tableFilters,
+                    sortConfig,
+                  }}
+                  surAppliquer={(v) => {
+                    setYearRange(v.yearRange);
+                    setProgFilter(v.progFilter);
+                    setSelectedSectors(v.selectedSectors);
+                    setSelectedTranches(v.selectedTranches);
+                    setSelectedVilles(v.selectedVilles);
+                    setSelectedTypes(v.selectedTypes);
+                    setSelectedEtats(v.selectedEtats);
+                    setSelectedCharges(v.selectedCharges);
+                    setActFilter(v.actFilter);
+                    setIncludeArchived(v.includeArchived);
+                    setSearch(v.search);
+                    setTableFilters(v.tableFilters);
+                    setSortConfig(v.sortConfig);
+                  }}
+                />
+              </>
             ) : null}
-            <ChampRecherche
-              className="min-w-52 max-w-md flex-1"
-              label="Filtrer le budget"
-              placeholder="Commande, adresse, travaux, entreprise…"
-              valeur={search}
-              surChange={setSearch}
-              propositions={propositions}
-            />
-            <Bascule actif={actFilter} onClick={() => setActFilter((v) => !v)}>
-              Anomalies seulement
-            </Bascule>
-            <VuesEnregistrees
-              cle="budget"
-              actuelle={{
-                yearRange,
-                progFilter,
-                selectedSectors,
-                selectedTranches,
-                selectedVilles,
-                selectedTypes,
-                selectedEtats,
-                selectedCharges,
-                actFilter,
-                includeArchived,
-                search,
-                tableFilters,
-                sortConfig,
-              }}
-              surAppliquer={(v) => {
-                setYearRange(v.yearRange);
-                setProgFilter(v.progFilter);
-                setSelectedSectors(v.selectedSectors);
-                setSelectedTranches(v.selectedTranches);
-                setSelectedVilles(v.selectedVilles);
-                setSelectedTypes(v.selectedTypes);
-                setSelectedEtats(v.selectedEtats);
-                setSelectedCharges(v.selectedCharges);
-                setActFilter(v.actFilter);
-                setIncludeArchived(v.includeArchived);
-                setSearch(v.search);
-                setTableFilters(v.tableFilters);
-                setSortConfig(v.sortConfig);
-              }}
-            />
             <Button
               variant="outline"
               size="sm"
@@ -1198,7 +1214,25 @@ function DashboardTravauxPage() {
       </PageHeader>
 
       <main className={`${LARGEUR_PAGE.large} space-y-4 pt-4`}>
-        {isLoading ? (
+        <Segments
+          label="Contenu"
+          valeur={vue}
+          surChange={(v) =>
+            void navigate({
+              search: ({ vue: _, ...s }) => (v === "detail" ? { ...s, vue: "detail" as const } : s),
+            })
+          }
+          options={[
+            { valeur: "ensemble", label: "Tableau de bord" },
+            { valeur: "detail", label: "Détail du budget" },
+          ]}
+        />
+        {vue === "ensemble" ? (
+          <>
+            <IndicesExercice annee={yearRange[1]} />
+            <VueDEnsemble choix={yearRange[1]} setChoix={(a) => setYearRange([a, a])} />
+          </>
+        ) : isLoading ? (
           <EtatChargement libelle="Chargement du budget…" lignes={10} />
         ) : allCommandes.length === 0 && lignesSansCommande.length === 0 ? (
           <EtatVide

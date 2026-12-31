@@ -18,17 +18,7 @@ export default function FournisseurVillesMap({ villes }: { villes: VilleFourniss
   const points = useMemo(() => villes.map((d) => [d.lat, d.lng] as [number, number]), [villes]);
 
   return (
-    <LeafletMapShell
-      points={points}
-      overlay={
-        /* Légende : taille = volume de commandes (jamais le montant). */
-        <div className="absolute bottom-3 left-1/2 z-[1000] -translate-x-1/2 rounded-lg border border-border bg-card px-4 py-2 backdrop-blur">
-          <span className="text-xs font-semibold text-muted-foreground">
-            Taille du cercle ∝ nombre de commandes
-          </span>
-        </div>
-      }
-    >
+    <LeafletMapShell points={points}>
       {villes.map((d) => {
         const t = maxCount > 0 ? d.commandes / maxCount : 0;
         const radius = 10 + t * 16;
@@ -38,7 +28,7 @@ export default function FournisseurVillesMap({ villes }: { villes: VilleFourniss
             center={[d.lat, d.lng]}
             radius={radius}
             pathOptions={{
-              fillColor: "#3b82f6",
+              fillColor: "#318A80",
               fillOpacity: 0.85,
               color: "rgba(15, 23, 42, 0.55)",
               weight: 1.5,

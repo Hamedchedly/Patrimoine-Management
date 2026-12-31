@@ -188,9 +188,13 @@ Paramètres d'URL : `q`, `ville`, `tranche`, `rue`, `adresse`, `cc`, `lot` (fich
 | FRN-05 | Ajouter un fournisseur | Nom* obligatoire, identifiants sources (Suivi annuel ex. 12562 / Historique CMD FRAN_NUM ex. 218021), adresse, CP, ville, pays, site web, notes, 2 responsables (nom, fonction, email, téléphone) | [ ] « Le nom est obligatoire » · [ ] Un alias ne peut être rattaché qu'à une fiche |
 | FRN-06 | Créer la fiche depuis une Ref ISIS | Pour un identifiant sans fiche : crée la fiche, « renseignez le nom réel » ; signale « Fiche à compléter : email manquant » | [ ] Pas de fiches orphelines en double |
 
-En tête de liste : entreprises affichées, commandes, montant commandé et montant moyen sur la période choisie. Sur mobile, les filtres secondaires sont repliés.
+En tête de liste : entreprises affichées, commandes, montant commandé et montant moyen sur la période choisie. Sur mobile, les filtres secondaires sont repliés. Chaque filtre actif s'affiche en puce, à retirer d'un clic. Une colonne peut porter plusieurs tris (Entreprise et Ref ISIS ; Activités, Famille et Nb corps d'état).
 
-### 5.2 Fiche fournisseur (`/fournisseurs/$fournisseurId`, paramètres `cmd`, `annee`)
+Onglet « Par lot de travaux » : les entreprises de chaque corps d'état, les habituelles d'abord, avec leurs commandes et l'e-mail manquant.
+
+### 5.2 Fiche fournisseur (`/fournisseurs/$fournisseurId`, paramètres `cmd`, `annee`, `vue`)
+
+En haut, les chiffres de l'année choisie. À gauche, quatre onglets (`vue` : commandes par défaut, activites, annees, patrimoine) ; à droite, contacts, carte et identité.
 
 | ID | Fonctionnalité | Règles | À vérifier |
 | --- | --- | --- | --- |
@@ -198,9 +202,9 @@ En tête de liste : entreprises affichées, commandes, montant commandé et mont
 | FRN-11 | Activités | Famille ; activités principales / autres, **dérivées des commandes** (jamais stockées) | [ ] Cohérence avec les commandes |
 | FRN-12 | Modifier les activités (ajustement manuel) | Niveau Principal / Secondaire / Occasionnel par corps d'état, ajout d'un corps d'état, « Réinitialiser les niveaux » (confirmation) ; table `fournisseur_activites` | [ ] Effet sur les suggestions d'entreprises (SUI-08) · [ ] Message si migration absente |
 | FRN-13 | Contacts | Liste, ajout, suppression | [ ] Validation email/téléphone |
-| FRN-14 | Historique annuel | Tableau par année | [ ] — |
+| FRN-14 | Historique annuel | Onglet « Année par année » : tableau avec barres comparant les montants ; un clic choisit l'année des chiffres | [ ] — |
 | FRN-15 | Carte des villes du patrimoine | Cercle ∝ nombre de commandes ; liste des villes non géolocalisables (jamais placées) ; compteurs Tranches / Bâtiments / Entrées / Lots / Villes ; lien vers `/adresses` | [ ] « Rattachement patrimoine ambigu » signalé |
-| FRN-16 | Commandes rattachées | Filtre et tri par état, ouverture fiche commande en overlay (`cmd` dans l'URL) | [ ] Lien profond `?cmd=` |
+| FRN-16 | Commandes rattachées | Les plus récentes d'abord tant qu'aucun tri n'est choisi. Filtre et tri par état, ouverture fiche commande en overlay (`cmd` dans l'URL) | [ ] Lien profond `?cmd=` |
 | FRN-17 | Modifier les informations | Identité, coordonnées, contacts, notes internes | [ ] Toast « Fiche fournisseur enregistrée » · [ ] `updated_at` mis à jour |
 | FRN-18 | Identifiants sources | Ref ISIS, FRAN_NUM affichés | [ ] — |
 

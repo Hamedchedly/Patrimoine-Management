@@ -1,5 +1,5 @@
 /** Indicateurs communs : carte chiffre, barre empilée, bloc Engagé / Payé / Reste. */
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 
 import type { KpiExercice } from "@/lib/kanban/lignes";
 import { money0 } from "@/lib/formats";
@@ -31,6 +31,47 @@ export function CarteChiffre({
       </p>
       {note ? <p className="mt-0.5 text-xs text-muted-foreground">{note}</p> : null}
     </div>
+  );
+}
+
+export type Chiffre = {
+  label: string;
+  valeur: ReactNode;
+  note?: ReactNode;
+  danger?: boolean;
+};
+
+/** Chiffres d'une page réunis en un seul bandeau : cinq au plus, une ligne sur ordinateur. */
+export function BandeauChiffres({
+  chiffres,
+  className,
+}: {
+  chiffres: Chiffre[];
+  className?: string;
+}) {
+  return (
+    <dl
+      className={cn(
+        "grid grid-cols-2 gap-px bg-border sm:grid-cols-[repeat(var(--n),minmax(0,1fr))]",
+        chiffres.length % 2 === 1 && "[&>:last-child]:max-sm:col-span-2",
+        className,
+      )}
+      style={{ "--n": chiffres.length } as CSSProperties}
+    >
+      {chiffres.map((c) => (
+        <div key={c.label} className="bg-card px-4 py-2.5">
+          <dt className="text-xs text-muted-foreground">{c.label}</dt>
+          <dd>
+            <span
+              className={cn("tabnum block text-base font-semibold", c.danger && "text-destructive")}
+            >
+              {c.valeur}
+            </span>
+            {c.note ? <span className="block text-xs text-muted-foreground">{c.note}</span> : null}
+          </dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 

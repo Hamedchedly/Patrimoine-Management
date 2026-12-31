@@ -8,6 +8,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { CheckCircle2 } from "lucide-react";
 
+import { ficheFournisseur } from "@/components/fiches/fiches";
+import LienFiche from "@/components/fiches/LienFiche";
 import { EtatChargement, EtatErreur, EtatVide } from "@/components/commun/Etats";
 import { Segments } from "@/components/commun/Segments";
 import PspCorrespondanceCommandeDialog from "@/components/suivi/PspCorrespondanceCommandeDialog";
@@ -120,10 +122,25 @@ export default function CommandesARapprocher({
             >
               <div className="min-w-60 flex-1">
                 <p className="font-medium">
-                  <span className="tabnum">{c.commande.numero_commande ?? "Sans numéro"}</span>
+                  <LienFiche
+                    fiche={{
+                      type: "commande",
+                      id: c.commande.id,
+                      numero: c.commande.numero_commande ?? undefined,
+                    }}
+                    className="tabnum text-primary hover:underline"
+                  >
+                    {c.commande.numero_commande ?? "Sans numéro"}
+                  </LienFiche>
                   <span className="font-normal text-muted-foreground">
                     {" "}
-                    · TR {c.commande.tranche_code ?? "?"} · {c.commande.fournisseur ?? "?"}
+                    · TR {c.commande.tranche_code ?? "?"} ·{" "}
+                    <LienFiche
+                      fiche={ficheFournisseur(c.commande.fournisseur)}
+                      className="hover:underline"
+                    >
+                      {c.commande.fournisseur ?? "?"}
+                    </LienFiche>
                   </span>
                 </p>
                 <p className="line-clamp-1 text-muted-foreground">

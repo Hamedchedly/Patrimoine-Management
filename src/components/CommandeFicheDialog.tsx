@@ -1,7 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Link } from "@tanstack/react-router";
+import { ficheFournisseur, ficheTranche } from "@/components/fiches/fiches";
+import LienFiche from "@/components/fiches/LienFiche";
 import { cn } from "@/lib/utils";
+import { EtatChargement } from "@/components/commun/Etats";
 import { PANNEAU_LATERAL } from "@/components/commun/panneau";
 import {
   AlertTriangle,
@@ -27,7 +30,6 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { libelleEntreprise } from "@/lib/fournisseurs";
-import { construireSearchAdresses } from "@/lib/adresses";
 import { money2 } from "@/lib/formats";
 import { getFournisseursPourCommandes } from "@/lib/fournisseurs/functions";
 import {
@@ -143,14 +145,12 @@ function FicheHistoriqueCmd({
               label="Fournisseur"
               value={
                 fournisseur ? (
-                  <Link
-                    to="/fournisseurs/$fournisseurId"
-                    params={{ fournisseurId: fournisseur.id }}
-                    search={{ cmd: undefined, annee: undefined }}
+                  <LienFiche
+                    fiche={{ type: "fournisseur", id: fournisseur.id }}
                     className="text-primary hover:underline"
                   >
                     {fournisseur.nom}
-                  </Link>
+                  </LienFiche>
                 ) : (
                   "—"
                 )
@@ -262,6 +262,7 @@ export default function CommandeFicheDialog({
   open,
   commande: commandeProp,
   commandeId,
+  numero,
   onClose,
   readOnly = false,
   isEditing = false,
@@ -280,6 +281,8 @@ export default function CommandeFicheDialog({
   /** Fiche déjà chargée (Dashboard) OU fallback d'affichage — optionnel si `commandeId` est fourni. */
   commande?: CommandeTravauxEnrichie | null;
   commandeId?: string | null;
+  /** Numéro affiché pendant la lecture. */
+  numero?: string | undefined;
   onClose: () => void;
   readOnly?: boolean;
   isEditing?: boolean;
@@ -298,7 +301,7 @@ export default function CommandeFicheDialog({
   // Dashboard, lecture seule. Si `commande` est fourni (Dashboard), aucun appel.
   const fetchEnrich = useServerFn(getPspEnrichissementCommandes);
   const fetchFournisseurs = useServerFn(getFournisseursPourCommandes);
-  const { data: enrData } = useQuery({
+  const { data: enrData, isLoading } = useQuery({
     queryKey: ["commande-fiche-enrich", commandeId],
     queryFn: () =>
       commandeId ? fetchEnrich({ data: { commandeIds: [commandeId] } }) : Promise.resolve([]),
@@ -306,6 +309,7 @@ export default function CommandeFicheDialog({
   });
   const enrichie = (enrData?.[0] as CommandeTravauxEnrichie | undefined) ?? null;
   const commande = enrichie ?? commandeProp;
+  const enLecture = isLoading && !commande;
 
   const { data: fournisseursData } = useQuery({
     queryKey: ["commande-fiche-fournisseur", commandeId],
@@ -323,153 +327,170 @@ export default function CommandeFicheDialog({
       <DialogContent className={cn(PANNEAU_LATERAL, "max-w-3xl")}>
         <div className="border-b bg-muted/40 p-5 sm:p-6">
           <DialogHeader className="mb-4">
-            <DialogTitle className="text-xl">Commande {commande?.numero_commande}</DialogTitle>
+            <DialogTitle className="text-xl">
+              Commande {commande?.numero_commande ?? numero}
+            </DialogTitle>
             <DialogDescription className="sr-only">Détail de la commande</DialogDescription>
           </DialogHeader>
-          <div className="mb-5">
-            <p className="text-xs font-semibold text-muted-foreground mb-2">Descriptif</p>
-            {isEditing ? (
-              <Textarea
-                value={editForm?.descriptif || ""}
-                onChange={(e) => onEditField?.({ descriptif: e.target.value })}
-                className="min-h-[60px] bg-card text-sm"
-              />
-            ) : (
-              <p className="whitespace-pre-wrap text-sm leading-relaxed">
-                {commande?.descriptif || "Aucun descriptif renseigné."}
-              </p>
-            )}
-          </div>
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="grid min-w-full flex-1 grid-cols-2 gap-4 sm:grid-cols-3">
-              <div className="space-y-1">
-                <p className="text-xs font-semibold text-muted-foreground">Budget</p>
-                {isEditing ? (
-                  <select
-                    value={editForm?.secteur || ""}
-                    onChange={(e) => onEditField?.({ secteur: e.target.value })}
-                    className="bg-card border-border text-xs font-semibold w-full rounded p-1 outline-none"
-                  >
-                    <option value="GT">GT</option>
-                    <option value="GE">GE</option>
-                    <option value="CP">CP</option>
-                  </select>
-                ) : (
-                  <p className="text-sm font-semibold">{commande ? secteurDe(commande) : "—"}</p>
-                )}
-              </div>
-              <div className="space-y-1">
-                <p className="text-xs font-semibold text-muted-foreground">Tranche</p>
-                <p className="text-sm font-semibold text-primary">
-                  <Link
-                    to="/adresses"
-                    search={construireSearchAdresses({ tranche: commande?.tranche_code })}
-                    className="hover:underline"
-                  >
-                    {commande?.tranche_code || "—"}
-                  </Link>
+          {enLecture ? <EtatChargement libelle="Chargement de la commande…" /> : null}
+          <div className={cn(enLecture && "hidden")}>
+            <div className="mb-5">
+              <p className="text-xs font-semibold text-muted-foreground mb-2">Descriptif</p>
+              {isEditing ? (
+                <Textarea
+                  value={editForm?.descriptif || ""}
+                  onChange={(e) => onEditField?.({ descriptif: e.target.value })}
+                  className="min-h-[60px] bg-card text-sm"
+                />
+              ) : (
+                <p className="whitespace-pre-wrap text-sm leading-relaxed">
+                  {commande?.descriptif || "Aucun descriptif renseigné."}
                 </p>
-              </div>
-              <div className="space-y-1">
-                <p className="text-xs font-semibold text-muted-foreground">Lot</p>
-                {isEditing ? (
-                  <Input
-                    value={editForm?.lot_code || ""}
-                    onChange={(e) => onEditField?.({ lot_code: e.target.value })}
-                    className="bg-card border-border text-xs font-semibold h-7 rounded-lg"
-                  />
-                ) : (
-                  (() => {
-                    // V8.17 — lot_code du suivi, sinon lot résolu (Historique CMD puis ER de la
-                    // ligne suivi) en lecture seule ; multi-lots → liste condensée.
-                    const lotAffiche = commande?.lot_code || commande?.lot_code_resolu || null;
-                    const codesMulti =
-                      commande?.lots_resolus?.statut === "multi_lots"
-                        ? (commande.lots_resolus.codes ?? [])
-                        : null;
-                    if (lotAffiche) {
-                      return (
-                        <p className="text-sm font-semibold text-primary">
-                          <Link
-                            to="/adresses"
-                            search={construireSearchAdresses({ q: lotAffiche })}
-                            className="hover:underline flex items-center gap-1"
-                          >
-                            {lotAffiche} <ChevronRight className="size-3" />
-                          </Link>
-                        </p>
-                      );
-                    }
-                    if (codesMulti && codesMulti.length > 0) {
-                      return (
-                        <p
-                          className="text-xs font-semibold text-primary leading-snug"
-                          title={`${codesMulti.length} lots concernés`}
-                        >
-                          {codesMulti.slice(0, 3).join(" · ")}
-                          {codesMulti.length > 3 ? ` (+${codesMulti.length - 3})` : ""}
-                        </p>
-                      );
-                    }
-                    return <p className="text-sm text-muted-foreground">Non rattaché</p>;
-                  })()
-                )}
-              </div>
-
-              <div className="space-y-1">
-                <p className="text-xs font-semibold text-muted-foreground">État</p>
-                {isEditing ? (
-                  <Input
-                    value={editForm?.etat_travaux || ""}
-                    onChange={(e) => onEditField?.({ etat_travaux: e.target.value })}
-                    className="bg-card border-border text-xs font-semibold h-7 rounded-lg"
-                  />
-                ) : (
-                  <p className="text-sm font-semibold ">
-                    {commande?.etat_travaux || commande?.etat_commande || "—"}
-                  </p>
-                )}
-              </div>
-              <div className="space-y-1">
-                <p className="text-xs font-semibold text-muted-foreground">Programmation</p>
-                <p className="text-sm font-semibold">
-                  {commande?.ligne_budget ? "Programmée" : "Hors budget"}
-                </p>
-              </div>
-              <div className="space-y-1">
-                <p className="text-xs font-semibold text-muted-foreground">Année</p>
-                <p className="text-sm font-semibold">{commande?.annee_exercice ?? "—"}</p>
-              </div>
+              )}
             </div>
-            {!readOnly ? (
-              <div>
-                {!isEditing ? (
-                  <div className="flex gap-2">
-                    <Button onClick={onStartEdit} variant="outline">
-                      <Edit3 className="size-3.5 mr-2" /> Modifier
-                    </Button>
-                    {onOpenHistorique ? (
-                      <Button onClick={onOpenHistorique} variant="ghost">
-                        <History className="size-3.5 mr-2" /> Historique
-                      </Button>
-                    ) : null}
-                  </div>
-                ) : (
-                  <div className="flex gap-2">
-                    <Button onClick={onSave}>
-                      <Save className="size-3.5 mr-2" /> Enregistrer
-                    </Button>
-                    <Button onClick={onCancelEdit} variant="ghost">
-                      Annuler
-                    </Button>
-                  </div>
-                )}
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="grid min-w-full flex-1 grid-cols-2 gap-4 sm:grid-cols-3">
+                <div className="space-y-1">
+                  <p className="text-xs font-semibold text-muted-foreground">Budget</p>
+                  {isEditing ? (
+                    <select
+                      value={editForm?.secteur || ""}
+                      onChange={(e) => onEditField?.({ secteur: e.target.value })}
+                      className="bg-card border-border text-xs font-semibold w-full rounded p-1 outline-none"
+                    >
+                      <option value="GT">GT</option>
+                      <option value="GE">GE</option>
+                      <option value="CP">CP</option>
+                    </select>
+                  ) : (
+                    <p className="text-sm font-semibold">
+                      {/* L'export porte aussi des natures hors GT, GE et CP (honoraires…). */}
+                      {commande
+                        ? (!commande.id && commande.nature_analytique) || secteurDe(commande)
+                        : "—"}
+                    </p>
+                  )}
+                </div>
+                <div className="space-y-1">
+                  <p className="text-xs font-semibold text-muted-foreground">Tranche</p>
+                  <p className="text-sm font-semibold text-primary">
+                    <LienFiche
+                      fiche={ficheTranche(commande?.tranche_code)}
+                      className="hover:underline"
+                    >
+                      {commande?.tranche_code || "—"}
+                    </LienFiche>
+                  </p>
+                </div>
+                <div className="space-y-1">
+                  <p className="text-xs font-semibold text-muted-foreground">Lot</p>
+                  {isEditing ? (
+                    <Input
+                      value={editForm?.lot_code || ""}
+                      onChange={(e) => onEditField?.({ lot_code: e.target.value })}
+                      className="bg-card border-border text-xs font-semibold h-7 rounded-lg"
+                    />
+                  ) : (
+                    (() => {
+                      // V8.17 — lot_code du suivi, sinon lot résolu (Historique CMD puis ER de la
+                      // ligne suivi) en lecture seule ; multi-lots → liste condensée.
+                      const lotAffiche = commande?.lot_code || commande?.lot_code_resolu || null;
+                      const codesMulti =
+                        commande?.lots_resolus?.statut === "multi_lots"
+                          ? (commande.lots_resolus.codes ?? [])
+                          : null;
+                      if (lotAffiche) {
+                        return (
+                          <p className="text-sm font-semibold text-primary">
+                            <LienFiche
+                              fiche={{ type: "lot", code: lotAffiche }}
+                              className="hover:underline flex items-center gap-1"
+                            >
+                              {lotAffiche} <ChevronRight className="size-3" />
+                            </LienFiche>
+                          </p>
+                        );
+                      }
+                      if (codesMulti && codesMulti.length > 0) {
+                        return (
+                          <p
+                            className="text-xs font-semibold text-primary leading-snug"
+                            title={`${codesMulti.length} lots concernés`}
+                          >
+                            {codesMulti.slice(0, 3).join(" · ")}
+                            {codesMulti.length > 3 ? ` (+${codesMulti.length - 3})` : ""}
+                          </p>
+                        );
+                      }
+                      return <p className="text-sm text-muted-foreground">Non rattaché</p>;
+                    })()
+                  )}
+                </div>
+
+                <div className="space-y-1">
+                  <p className="text-xs font-semibold text-muted-foreground">État</p>
+                  {isEditing ? (
+                    <Input
+                      value={editForm?.etat_travaux || ""}
+                      onChange={(e) => onEditField?.({ etat_travaux: e.target.value })}
+                      className="bg-card border-border text-xs font-semibold h-7 rounded-lg"
+                    />
+                  ) : (
+                    <p className="text-sm font-semibold ">
+                      {commande?.etat_travaux || commande?.etat_commande || "—"}
+                    </p>
+                  )}
+                </div>
+                <div className="space-y-1">
+                  <p className="text-xs font-semibold text-muted-foreground">Programmation</p>
+                  <p className="text-sm font-semibold">
+                    {commande?.ligne_budget
+                      ? "Programmée"
+                      : commande?.id
+                        ? "Hors budget"
+                        : "Hors suivi annuel"}
+                  </p>
+                </div>
+                <div className="space-y-1">
+                  <p className="text-xs font-semibold text-muted-foreground">Année</p>
+                  <p className="text-sm font-semibold">{commande?.annee_exercice ?? "—"}</p>
+                </div>
               </div>
-            ) : null}
+              {!readOnly ? (
+                <div>
+                  {!isEditing ? (
+                    <div className="flex gap-2">
+                      <Button onClick={onStartEdit} variant="outline">
+                        <Edit3 className="size-3.5 mr-2" /> Modifier
+                      </Button>
+                      {onOpenHistorique ? (
+                        <Button onClick={onOpenHistorique} variant="ghost">
+                          <History className="size-3.5 mr-2" /> Historique
+                        </Button>
+                      ) : null}
+                    </div>
+                  ) : (
+                    <div className="flex gap-2">
+                      <Button onClick={onSave}>
+                        <Save className="size-3.5 mr-2" /> Enregistrer
+                      </Button>
+                      <Button onClick={onCancelEdit} variant="ghost">
+                        Annuler
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              ) : null}
+            </div>
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto min-h-0 custom-scrollbar">
+        <div
+          className={cn(
+            "custom-scrollbar min-h-0 flex-1 overflow-y-auto",
+            enLecture && "invisible",
+          )}
+        >
           <div className="grid grid-cols-1 gap-8 bg-card p-5 sm:p-6 md:grid-cols-2">
             <div className="space-y-8">
               <section>
@@ -531,14 +552,12 @@ export default function CommandeFicheDialog({
                       </div>
                     ) : fournisseur ? (
                       <span className="text-xs font-semibold text-foreground">
-                        <Link
-                          to="/fournisseurs/$fournisseurId"
-                          params={{ fournisseurId: fournisseur.id }}
-                          search={{ cmd: undefined, annee: undefined }}
+                        <LienFiche
+                          fiche={{ type: "fournisseur", id: fournisseur.id }}
                           className="text-primary hover:underline"
                         >
                           {libelleEntreprise(fournisseur.nom)}
-                        </Link>
+                        </LienFiche>
                         {fournisseur.identifiants.length ? (
                           <span className="text-muted-foreground">
                             {" "}
@@ -548,7 +567,19 @@ export default function CommandeFicheDialog({
                       </span>
                     ) : (
                       <span className="text-xs font-semibold text-foreground">
-                        {commande?.fournisseur || "—"} ({commande?.numero_fournisseur})
+                        <LienFiche
+                          fiche={ficheFournisseur(
+                            commande?.fournisseur,
+                            commande?.numero_fournisseur,
+                          )}
+                          className="text-primary hover:underline"
+                        >
+                          {commande?.fournisseur
+                            ? `${commande.fournisseur}${commande.numero_fournisseur ? ` (${commande.numero_fournisseur})` : ""}`
+                            : commande?.numero_fournisseur
+                              ? `N° ${commande.numero_fournisseur}`
+                              : "—"}
+                        </LienFiche>
                       </span>
                     )}
                   </div>
@@ -616,6 +647,16 @@ export default function CommandeFicheDialog({
           ) : null}
         </div>
         <DialogFooter className="border-t bg-card p-4">
+          {readOnly && commande?.id && commande.numero_commande ? (
+            <Button asChild variant="ghost">
+              <Link
+                to="/dashboard-travaux"
+                search={{ commande: commande.numero_commande, de: undefined, a: undefined }}
+              >
+                <Edit3 className="size-3.5" /> Modifier dans Budgets
+              </Link>
+            </Button>
+          ) : null}
           <Button onClick={onClose} variant="outline">
             Fermer
           </Button>

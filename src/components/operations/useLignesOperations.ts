@@ -3,7 +3,7 @@ import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 
-import { usePreparationTravaux } from "@/components/operations/AvantTravaux";
+import { CLE_PREPARATION, usePreparationTravaux } from "@/components/operations/AvantTravaux";
 import { exerciceParDefaut } from "@/lib/dates";
 import {
   getKanbanClotures,
@@ -18,6 +18,15 @@ import { alertesChantier, type PointAvantTravaux } from "@/lib/psp/chantier";
 import type { SuiviOperationVue } from "@/lib/psp/suivi.foundation";
 import type { LigneRegistreAnnuel } from "@/lib/psp/suivi.view";
 import { getEtatSite } from "@/lib/site.functions";
+
+/** Lectures à refaire après un changement sur une opération. */
+export const CLES_OPERATIONS = [
+  "psp-suivi-annuel",
+  "psp-suivi-operations",
+  "kanban-commandes-passees",
+  "kanban-clotures",
+  CLE_PREPARATION[0],
+];
 
 export function useLignesOperations(exerciceDemande?: number | undefined) {
   const etatFn = useServerFn(getEtatSite);

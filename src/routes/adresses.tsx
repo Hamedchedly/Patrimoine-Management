@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { useServerFn } from "@tanstack/react-start";
-import { ChevronRight, Info as InfoIcon, ListTree } from "lucide-react";
+import { Info as InfoIcon, ListTree } from "lucide-react";
 import { z } from "zod";
 
-import CommandeFicheDialog from "@/components/CommandeFicheDialog";
+import { useFiches } from "@/components/fiches/fiches";
 import PageHeader, { LARGEUR_PAGE } from "@/components/PageHeader";
 import PatrimoineSearch from "@/components/PatrimoineSearch";
 import { EtatChargement, EtatErreur, EtatVide } from "@/components/commun/Etats";
@@ -15,9 +13,11 @@ import FichePatrimoine, {
   VUES_FICHE,
   type VueFiche,
 } from "@/components/patrimoine/FichePatrimoine";
-import { FicheLocataire, FicheLogement, TravauxDialog } from "@/components/patrimoine/FichesLot";
+import ArianeLieu from "@/components/patrimoine/ArianeLieu";
+import { FicheLogement } from "@/components/patrimoine/FichesLot";
 import ResultatsRecherche from "@/components/patrimoine/ResultatsRecherche";
-import { EtiquetteTrancheEditeur } from "@/components/tranches/EtiquetteTranche";
+import { useDialoguesLieu } from "@/components/patrimoine/useDialoguesLieu";
+import { usePatrimoine } from "@/components/patrimoine/usePatrimoine";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -27,21 +27,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  entreeDe,
-  estGarage,
-  pushRecent,
-  rechercherPatrimoine,
-  type LotItem,
-} from "@/lib/adresses";
-import { exerciceCourant } from "@/lib/dates";
-import { getVillesGeo } from "@/lib/geo/functions";
-import { getCcParTranche, getPatrimoine, type TravauxScope } from "@/lib/isis/functions";
+import { estGarage, pushRecent, rechercherPatrimoine } from "@/lib/adresses";
 import { completerLieu, construireArbre, lotsDuLieu, type Lieu } from "@/lib/patrimoine.arbre";
-import { lignesAnalyse } from "@/lib/pilotage/analyse";
-import { useEtiquettesTranches } from "@/lib/tranches/etiquettes.hooks";
-import { getTravauxDashboard, type TravauxDashboardData } from "@/lib/travaux/dashboard.functions";
-import { getReperesTravaux } from "@/lib/travaux/indicateurs.functions";
 import { cn } from "@/lib/utils";
 
 // `z.coerce.string()` : TanStack Router JSON-parse les query params (« 1426 », « 1234 »)
@@ -72,27 +59,8 @@ function AdressesPage() {
   const { q, ville, tranche, rue, adresse, lot, retour, cc, vue } = Route.useSearch();
   const navigate = Route.useNavigate();
 
-  const fetchReperes = useServerFn(getReperesTravaux);
-  const { data: reperesData } = useQuery({
-    queryKey: ["reperes-travaux"],
-    queryFn: () => fetchReperes(),
-    staleTime: 1000 * 60 * 5,
-  });
-  const reperes = reperesData?.reperes;
-  const exercice = reperesData?.exercice ?? exerciceCourant();
-
-  // V8.16w : CC courant par tranche (filtre « chargé clientèle » du patrimoine).
-  const fetchCc = useServerFn(getCcParTranche);
-  const { data: ccParTrancheData } = useQuery({
-    queryKey: ["patrimoine-cc"],
-    queryFn: () => fetchCc(),
-    staleTime: 1000 * 60 * 5,
-  });
-  const ccParTranche = useMemo(
-    () =>
-      (ccParTrancheData ?? {}) as Record<string, { sousSecteur: string | null; cc: string | null }>,
-    [ccParTrancheData],
-  );
+  const { ccParTranche, patrimoine, reperes, exercice, erreurLignes, infosTranche, ...donnees } =
+    usePatrimoine();
   const ccOptions = useMemo(() => {
     const valeurs = Object.values(ccParTranche);
     return {
@@ -111,18 +79,10 @@ function AdressesPage() {
     [cc, ccParTranche],
   );
 
-  // Tout le patrimoine en une lecture, partagée avec l'accueil : on passe d'un lieu à l'autre
-  // sans attendre.
-  const fetchPatrimoine = useServerFn(getPatrimoine);
-  const patrimoine = useQuery({
-    queryKey: ["patrimoine"],
-    queryFn: () => fetchPatrimoine(),
-    staleTime: 1000 * 60,
-  });
   const [showGarages, setShowGarages] = useState(false);
   const lotsTous = useMemo(
-    () => ((patrimoine.data?.lots ?? []) as LotItem[]).filter((l) => duCc(l.tranche_code)),
-    [patrimoine.data, duCc],
+    () => donnees.lots.filter((l) => duCc(l.tranche_code)),
+    [donnees.lots, duCc],
   );
   // Garages, boxes et parkings masqués par défaut.
   const visibleLots = useMemo(
@@ -138,47 +98,23 @@ function AdressesPage() {
   const lotsLieu = useMemo(() => lotsDuLieu(visibleLots, lieu), [visibleLots, lieu]);
   const lotsLieuTous = useMemo(() => lotsDuLieu(lotsTous, lieu), [lotsTous, lieu]);
 
-  // Budget et commandes : mêmes données et mêmes calculs que Budgets et la vue d'ensemble.
-  const fetchDashboard = useServerFn(getTravauxDashboard);
-  const budget = useQuery<TravauxDashboardData>({
-    queryKey: ["travaux-dashboard"],
-    queryFn: () => fetchDashboard(),
-    staleTime: 60_000,
-  });
-  const fetchVillesGeo = useServerFn(getVillesGeo);
-  const villesGeo = useQuery({
-    queryKey: ["villes-geo"],
-    queryFn: () => fetchVillesGeo(),
-    staleTime: 1000 * 60 * 30,
-  });
   const lignes = useMemo(
-    () =>
-      budget.data && !villesGeo.isLoading
-        ? lignesAnalyse(budget.data, villesGeo.data).filter((l) => duCc(l.tranche))
-        : undefined,
-    [budget.data, villesGeo.data, villesGeo.isLoading, duCc],
+    () => donnees.lignes?.filter((l) => duCc(l.tranche)),
+    [donnees.lignes, duCc],
   );
 
   // Fiche logement : `?lot=` EST l'état ouvert de la fiche, le retour du navigateur la ferme.
   const selectedLot = useMemo(
-    () =>
-      lot
-        ? (((patrimoine.data?.lots ?? []) as LotItem[]).find((l) => l.code_patrimoine === lot) ??
-          null)
-        : null,
-    [patrimoine.data, lot],
+    () => (lot ? (donnees.lots.find((l) => l.code_patrimoine === lot) ?? null) : null),
+    [donnees.lots, lot],
   );
   const ouvrirFicheLot = (codePatrimoine: string) =>
     navigate({ search: (prev) => ({ ...prev, lot: codePatrimoine }) });
   const fermerFicheLot = () => navigate({ search: (prev) => ({ ...prev, lot: undefined }) });
-  const [selectedLocataire, setSelectedLocataire] = useState<LotItem | null>(null);
-  const [travauxScope, setTravauxScope] = useState<TravauxScope | null>(null);
-  const [commandeFicheId, setCommandeFicheId] = useState<string | null>(null);
   const [arbreOuvert, setArbreOuvert] = useState(false);
 
-  // V8.18 : étiquettes des tranches.
-  const [etiquetteEdit, setEtiquetteEdit] = useState<string | null>(null);
-  const { etiquettesParTranche, refetch: rafraichirEtiquettes } = useEtiquettesTranches();
+  const { ouvrir } = useFiches();
+  const { surLocataire, surTravaux, surEtiquette, etiquettes, dialogues } = useDialoguesLieu();
 
   /** Change de lieu en gardant l'onglet et le chargé de clientèle choisis. */
   const aller = (l: Lieu) => {
@@ -207,21 +143,6 @@ function AdressesPage() {
     if (lieu.ville && lieu.rue && nbLotsLieu)
       pushRecent({ rue: lieu.rue, ville: lieu.ville, lots: nbLotsLieu });
   }, [lieu.ville, lieu.rue, nbLotsLieu]);
-
-  const infos = patrimoine.data?.tranches.find((t) => t.code === lieu.tranche);
-  const etapes: { libelle: string; lieu: Lieu }[] = [
-    { libelle: "Tout le secteur", lieu: {} },
-    ...(lieu.ville ? [{ libelle: lieu.ville, lieu: { ville: lieu.ville } }] : []),
-    ...(lieu.tranche
-      ? [
-          {
-            libelle: `Tranche ${lieu.tranche}`,
-            lieu: { ville: lieu.ville, tranche: lieu.tranche },
-          },
-        ]
-      : []),
-    ...(lieu.rue ? [{ libelle: entreeDe(lieu.rue), lieu }] : []),
-  ];
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
@@ -336,7 +257,8 @@ function AdressesPage() {
               {resultatsRecherche ? (
                 <ResultatsRecherche
                   {...{ q, resultatsRecherche, visibleLots, reperes, exercice }}
-                  {...{ ouvrirFicheLot, setSelectedLocataire, handleSearch }}
+                  {...{ ouvrirFicheLot, handleSearch }}
+                  setSelectedLocataire={surLocataire}
                   navigate={(o) => aller(o.search)}
                 />
               ) : (
@@ -346,56 +268,22 @@ function AdressesPage() {
                   lots={lotsLieu}
                   lotsTous={lotsLieuTous}
                   lignes={lignes}
-                  erreurLignes={budget.error}
+                  erreurLignes={erreurLignes}
                   reperes={reperes}
                   exercice={exercice}
-                  etiquettes={etiquettesParTranche}
-                  infosTranche={
-                    lieu.tranche
-                      ? {
-                          libelle: infos?.libelle ?? null,
-                          copro: infos?.copro_numero ?? null,
-                          sousSecteur:
-                            ccParTranche[lieu.tranche]?.sousSecteur ?? infos?.sous_secteur ?? null,
-                          cc: ccParTranche[lieu.tranche]?.cc ?? null,
-                        }
-                      : undefined
-                  }
+                  etiquettes={etiquettes}
+                  infosTranche={infosTranche(lieu)}
                   vue={vue}
                   surVue={(v: VueFiche | undefined) =>
                     navigate({ search: (prev) => ({ ...prev, vue: v }), replace: true })
                   }
                   surChoix={aller}
                   surLot={ouvrirFicheLot}
-                  surLocataire={setSelectedLocataire}
-                  surTravaux={setTravauxScope}
-                  surEtiquette={setEtiquetteEdit}
-                  surCommande={setCommandeFicheId}
-                  ariane={
-                    etapes.length > 1 ? (
-                      <nav
-                        aria-label="Emplacement"
-                        className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground"
-                      >
-                        {etapes.map((e, i) => (
-                          <span key={e.libelle} className="flex items-center gap-1">
-                            {i ? <ChevronRight className="size-3" aria-hidden /> : null}
-                            {i === etapes.length - 1 ? (
-                              <span aria-current="location">{e.libelle}</span>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() => aller(e.lieu)}
-                                className="cursor-pointer hover:text-primary hover:underline"
-                              >
-                                {e.libelle}
-                              </button>
-                            )}
-                          </span>
-                        ))}
-                      </nav>
-                    ) : null
-                  }
+                  surLocataire={surLocataire}
+                  surTravaux={surTravaux}
+                  surEtiquette={surEtiquette}
+                  surCommande={(id) => ouvrir({ type: "commande", id })}
+                  ariane={<ArianeLieu lieu={lieu} aller={aller} />}
                 />
               )}
             </div>
@@ -403,36 +291,13 @@ function AdressesPage() {
         )}
       </main>
 
-      {/* V8.18 — éditeur d'étiquette de tranche (VEFA, RACHAT, USUFRUIT…). */}
-      <EtiquetteTrancheEditeur
-        open={!!etiquetteEdit}
-        trancheCode={etiquetteEdit}
-        etiquette={etiquetteEdit ? etiquettesParTranche[etiquetteEdit] : undefined}
-        onOpenChange={(o) => {
-          if (!o) setEtiquetteEdit(null);
-        }}
-        onSaved={() => void rafraichirEtiquettes()}
-      />
-
       <FicheLogement
         lot={selectedLot}
         onClose={fermerFicheLot}
-        onOpenCommande={(id) => setCommandeFicheId(id)}
-        onOpenLocataire={() => setSelectedLocataire(selectedLot)}
+        onOpenCommande={(id) => id && ouvrir({ type: "commande", id })}
+        onOpenLocataire={() => selectedLot && surLocataire(selectedLot)}
       />
-      <FicheLocataire lot={selectedLocataire} onClose={() => setSelectedLocataire(null)} />
-      <TravauxDialog
-        scope={travauxScope}
-        onClose={() => setTravauxScope(null)}
-        onOpenCommande={(id) => setCommandeFicheId(id)}
-      />
-      {/* Fiche commande en overlay depuis le patrimoine (même composant que le Dashboard) */}
-      <CommandeFicheDialog
-        open={!!commandeFicheId}
-        commandeId={commandeFicheId}
-        onClose={() => setCommandeFicheId(null)}
-        readOnly
-      />
+      {dialogues}
     </div>
   );
 }

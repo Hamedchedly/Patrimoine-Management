@@ -3,6 +3,8 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import * as SliderPrimitive from "@radix-ui/react-slider";
+import { ficheFournisseur, ficheTranche } from "@/components/fiches/fiches";
+import LienFiche from "@/components/fiches/LienFiche";
 import {
   ETATS_METIER,
   buildDataVilles,
@@ -1541,13 +1543,12 @@ function DashboardTravauxPage() {
                                 </span>
                               </td>
                               <td>
-                                <Link
-                                  to="/adresses"
-                                  search={construireSearchAdresses({ tranche: row.tranche_code })}
+                                <LienFiche
+                                  fiche={ficheTranche(row.tranche_code)}
                                   className="tabnum font-medium hover:underline"
                                 >
                                   {row.tranche_code || "—"}
-                                </Link>
+                                </LienFiche>
                                 {etiquette ? (
                                   <span className="mt-0.5 block">
                                     <EtiquetteTranche etiquette={etiquette} />
@@ -1574,7 +1575,12 @@ function DashboardTravauxPage() {
                                 ) : null}
                               </td>
                               <td className="max-w-48 truncate">
-                                {row.fournisseur || row.numero_fournisseur || "—"}
+                                <LienFiche
+                                  fiche={ficheFournisseur(row.fournisseur, row.numero_fournisseur)}
+                                  className="hover:underline"
+                                >
+                                  {row.fournisseur || row.numero_fournisseur || "—"}
+                                </LienFiche>
                               </td>
                               <td className="tabnum whitespace-nowrap text-right text-muted-foreground">
                                 {row.budget ? money0(row.budget) : "–"}

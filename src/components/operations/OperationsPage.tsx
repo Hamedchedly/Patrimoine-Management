@@ -24,7 +24,6 @@ import { EtatChargement, EtatErreur, EtatVide } from "@/components/commun/Etats"
 import { KpiOperations } from "@/components/commun/Indicateurs";
 import { suggestions } from "@/lib/pilotage/suggestions";
 import { Segments } from "@/components/commun/Segments";
-import { CLE_PREPARATION } from "@/components/operations/AvantTravaux";
 import CampagneDevis from "@/components/operations/CampagneDevis";
 import SaisirDevisDialog from "@/components/operations/SaisirDevisDialog";
 import CarteOperation, { type ActionsLigne } from "@/components/operations/CarteOperation";
@@ -40,7 +39,7 @@ import PlanifierDialog from "@/components/operations/PlanifierDialog";
 import type { CouleurPastille } from "@/lib/pilotage/pastille";
 import PlanningAnnee from "@/components/operations/PlanningAnnee";
 import TableauOperations from "@/components/operations/TableauOperations";
-import { useLignesOperations } from "@/components/operations/useLignesOperations";
+import { CLES_OPERATIONS, useLignesOperations } from "@/components/operations/useLignesOperations";
 import PageHeader, { LARGEUR_PAGE } from "@/components/PageHeader";
 import { VuesEnregistrees } from "@/components/commun/VuesEnregistrees";
 import DevisGroupesParLotDialog from "@/components/suivi/DevisGroupesParLotDialog";
@@ -137,13 +136,6 @@ const ORDRES: Record<TriCartesKanban, string> = {
   tranche: "Par tranche",
   etat: "Par avancement",
 };
-const CLES = [
-  "psp-suivi-annuel",
-  "psp-suivi-operations",
-  "kanban-commandes-passees",
-  "kanban-clotures",
-  CLE_PREPARATION[0],
-];
 
 export default function OperationsPage({
   recherche,
@@ -315,7 +307,7 @@ export default function OperationsPage({
   );
 
   const rafraichir = async () => {
-    await Promise.all(CLES.map((k) => queryClient.invalidateQueries({ queryKey: [k] })));
+    await Promise.all(CLES_OPERATIONS.map((k) => queryClient.invalidateQueries({ queryKey: [k] })));
   };
   const agir = async (action: () => Promise<unknown>, ok: string, echec: string) => {
     try {

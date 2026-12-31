@@ -10,6 +10,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Circle, CheckCircle2, GitBranch, Building2, Loader2 } from "lucide-react";
 
+import { ficheCommande, ficheFournisseur } from "@/components/fiches/fiches";
+import LienFiche from "@/components/fiches/LienFiche";
 import { Badge } from "@/components/ui/badge";
 import { money0 } from "@/lib/formats";
 import { getPspSuiviOperation } from "@/lib/psp/prep.supabase.functions";
@@ -96,7 +98,16 @@ export default function PspSuiviApercu({ pspLigneId }: { pspLigneId: string }) {
                     key={e.fournisseur_id ?? e.entreprise}
                     className="flex flex-wrap items-center gap-x-3 gap-y-0.5 rounded border border-dashed px-2 py-1 text-xs"
                   >
-                    <span className="font-semibold">{e.entreprise}</span>
+                    <LienFiche
+                      fiche={
+                        e.fournisseur_id
+                          ? { type: "fournisseur", id: e.fournisseur_id }
+                          : ficheFournisseur(e.entreprise)
+                      }
+                      className="font-semibold text-primary hover:underline"
+                    >
+                      {e.entreprise}
+                    </LienFiche>
                     <span className="text-muted-foreground">
                       Demande : {fmtDate(e.date_demande)}
                     </span>
@@ -131,7 +142,12 @@ export default function PspSuiviApercu({ pspLigneId }: { pspLigneId: string }) {
                     key={c.lien_id}
                     className="flex flex-wrap items-center gap-x-3 gap-y-0.5 rounded border border-dashed px-2 py-1 text-xs"
                   >
-                    <span className="font-semibold">{c.numero_commande ?? "—"}</span>
+                    <LienFiche
+                      fiche={ficheCommande(c.numero_commande)}
+                      className="font-semibold text-primary hover:underline"
+                    >
+                      {c.numero_commande ?? "—"}
+                    </LienFiche>
                     <span className="text-muted-foreground">{c.entreprise ?? "—"}</span>
                     <span className="text-muted-foreground">
                       {c.budget == null ? "—" : money0(c.budget)}

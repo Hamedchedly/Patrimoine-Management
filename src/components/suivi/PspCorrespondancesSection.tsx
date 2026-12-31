@@ -7,6 +7,8 @@
  * restent INTANGIBLES — seul psp_command_links est écrit par ce workflow.
  */
 import { useState } from "react";
+import { ficheCommande, ficheFournisseur } from "@/components/fiches/fiches";
+import LienFiche from "@/components/fiches/LienFiche";
 import { money2 } from "@/lib/formats";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -180,7 +182,12 @@ export default function PspCorrespondancesSection({
             className={`rounded border px-2 py-1.5 text-xs ${historique ? "border-dashed opacity-80" : ""}`}
           >
             <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
-              <span className="font-semibold">Commande {cmd.numero_commande ?? "—"}</span>
+              <LienFiche
+                fiche={ficheCommande(cmd.numero_commande)}
+                className="font-semibold text-primary hover:underline"
+              >
+                Commande {cmd.numero_commande ?? "—"}
+              </LienFiche>
               <Badge variant={p.dejaLie ? "default" : "outline"}>
                 {p.dejaLie ? "Rapprochée" : (NIVEAU_LABEL[p.niveau] ?? p.niveau)}
               </Badge>
@@ -198,7 +205,12 @@ export default function PspCorrespondancesSection({
               <span>{cmd.tranche_code ?? "TR —"}</span>
               <span>{cmd.adresse ?? "Adresse —"}</span>
               <span>{cmd.corps_etat ?? "Corps d'état —"}</span>
-              <span>{cmd.fournisseur ?? cmd.numero_fournisseur ?? "Entreprise —"}</span>
+              <LienFiche
+                fiche={ficheFournisseur(cmd.fournisseur, cmd.numero_fournisseur)}
+                className="hover:underline"
+              >
+                {cmd.fournisseur ?? cmd.numero_fournisseur ?? "Entreprise —"}
+              </LienFiche>
               <span>Commandé : {money2(cmd.budget)}</span>
               <span>{cmd.descriptif ?? "Descriptif —"}</span>
             </div>

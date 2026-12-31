@@ -1,10 +1,10 @@
 /** Fiches ouvertes depuis Patrimoine : logement, locataire, travaux d'un lieu. */
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { Building2, Calendar, Mail, Phone, User, Wrench } from "lucide-react";
 
+import LienFiche from "@/components/fiches/LienFiche";
 import type { FicheFournisseurInfo } from "@/components/CommandeFicheDialog";
 import { PANNEAU_LATERAL } from "@/components/commun/panneau";
 import { Badge } from "@/components/ui/badge";
@@ -503,14 +503,12 @@ export function TravauxList({
                             <p className="flex justify-between gap-2">
                               <span className="font-semibold text-info-text">Fournisseur</span>
                               <span className="font-semibold text-foreground">
-                                <Link
-                                  to="/fournisseurs/$fournisseurId"
-                                  params={{ fournisseurId: fiche.id }}
-                                  search={{ cmd: undefined, annee: undefined }}
+                                <LienFiche
+                                  fiche={{ type: "fournisseur", id: fiche.id }}
                                   className="text-primary hover:underline"
                                 >
                                   {libelleEntreprise(fiche.nom)}
-                                </Link>
+                                </LienFiche>
                                 {fiche.identifiants?.length ? (
                                   <span className="text-muted-foreground">
                                     {" "}

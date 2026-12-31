@@ -7,10 +7,11 @@ import {
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import { lazy, Suspense, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { Toaster } from "@/components/ui/sonner";
+import { usePileFiches } from "@/components/fiches/fiches";
 import AppNavigation from "@/components/AppNavigation";
 import { SCRIPT_THEME } from "@/lib/theme";
 import { BugReportLauncher } from "@/components/bugs/BugReportWidget";
@@ -117,6 +118,17 @@ function RootShell({ children }: { children: ReactNode }) {
   );
 }
 
+const PileFiches = lazy(() => import("@/components/fiches/PileFiches"));
+
+/** Chargées à la première ouverture : aucune page n'attend les fiches. */
+function FichesOuvertes() {
+  return usePileFiches().length ? (
+    <Suspense fallback={null}>
+      <PileFiches />
+    </Suspense>
+  ) : null;
+}
+
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
 
@@ -130,6 +142,7 @@ function RootComponent() {
       <div id="contenu" tabIndex={-1} className="outline-none md:ml-[var(--menu)]">
         <Outlet />
       </div>
+      <FichesOuvertes />
       <Toaster position="bottom-right" />
     </QueryClientProvider>
   );

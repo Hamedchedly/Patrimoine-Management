@@ -7,7 +7,9 @@
  * workflow V8.2.1 (PspDemandeDevisWorkflow — suggestions, sélection multi,
  * éditeur de mail, mailto:, enregistrement de la demande).
  */
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
+import { ficheCommande, ficheFournisseur, ficheTranche } from "@/components/fiches/fiches";
+import LienFiche from "@/components/fiches/LienFiche";
 import { totaliser } from "@/lib/travaux/suivi.stats";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -236,7 +238,17 @@ export default function SuiviOperationFiche({
               {/* V8.2.2 — IDENTITÉ (patrimoine) */}
               <Section title="Identité" icon={MapPin}>
                 <div className="grid grid-cols-2 gap-1.5 text-xs sm:grid-cols-4">
-                  <Cell label="TR" value={operation.identite.tranche} />
+                  <Cell
+                    label="TR"
+                    value={
+                      <LienFiche
+                        fiche={ficheTranche(operation.identite.tranche)}
+                        className="text-primary hover:underline"
+                      >
+                        {operation.identite.tranche}
+                      </LienFiche>
+                    }
+                  />
                   <Cell
                     label="Origine"
                     value={operation.identite.origine === "hors_psp" ? "Hors PSP" : "PSP"}
@@ -333,7 +345,16 @@ export default function SuiviOperationFiche({
                             <span className="font-semibold">
                               {/* V8.8.2 §1 — entreprise sans nom → « Fournisseur n°… »
                                 ou « Entreprise non renseignée » (aucune valeur vide). */}
-                              {libelleEntreprise(e.entreprise)}
+                              <LienFiche
+                                fiche={
+                                  e.fournisseur_id
+                                    ? { type: "fournisseur", id: e.fournisseur_id }
+                                    : ficheFournisseur(e.entreprise)
+                                }
+                                className="text-primary hover:underline"
+                              >
+                                {libelleEntreprise(e.entreprise)}
+                              </LienFiche>
                             </span>
                             <span className="text-muted-foreground">
                               Demande le {fmtDate(e.date_demande)}
@@ -460,10 +481,20 @@ export default function SuiviOperationFiche({
                         key={l.lien_id}
                         className="grid grid-cols-2 gap-x-3 gap-y-0.5 rounded border border-dashed px-2 py-1 text-xs sm:grid-cols-4"
                       >
-                        <span className="font-semibold">{l.numero_commande ?? "—"}</span>
+                        <LienFiche
+                          fiche={ficheCommande(l.numero_commande)}
+                          className="font-semibold text-primary hover:underline"
+                        >
+                          {l.numero_commande ?? "—"}
+                        </LienFiche>
                         <span>
                           {/* V8.8.2 §1 — entreprise sans nom → « Fournisseur n°… ». */}
-                          {libelleEntreprise(l.entreprise, l.numero_fournisseur)}
+                          <LienFiche
+                            fiche={ficheFournisseur(l.entreprise, l.numero_fournisseur)}
+                            className="text-primary hover:underline"
+                          >
+                            {libelleEntreprise(l.entreprise, l.numero_fournisseur)}
+                          </LienFiche>
                         </span>
                         <span>{l.budget == null ? "—" : money0(l.budget)}</span>
                         <span>
@@ -642,7 +673,7 @@ function Cell({
   strong = false,
 }: {
   label: string;
-  value: string;
+  value: ReactNode;
   strong?: boolean;
 }) {
   return (

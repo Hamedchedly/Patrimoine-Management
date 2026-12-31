@@ -2,6 +2,8 @@
 import { Fragment, useMemo, useState } from "react";
 import { ArrowDown, ArrowUp } from "lucide-react";
 
+import { ficheCommande, ficheFournisseur, ficheTranche } from "@/components/fiches/fiches";
+import LienFiche from "@/components/fiches/LienFiche";
 import {
   BadgeAlertes,
   EtatOperation,
@@ -187,7 +189,12 @@ export default function TableauOperations({
                       onChange={() => basculer(l.key)}
                     />
                   ) : null}
-                  <span className="tabnum font-semibold">{l.tranche}</span>
+                  <LienFiche
+                    fiche={ficheTranche(l.tranche)}
+                    className="tabnum font-semibold hover:underline"
+                  >
+                    {l.tranche}
+                  </LienFiche>
                   <EtiquetteTranche
                     etiquette={etiquettesParTranche?.[l.tranche]}
                     className="mt-0.5 flex w-fit"
@@ -239,13 +246,27 @@ export default function TableauOperations({
                     className={cn("block w-36 truncate", !l.entreprise && "text-muted-foreground")}
                     title={l.entreprise ?? undefined}
                   >
-                    {l.entreprise ??
-                      (l.kind === "op" && l.carte.entreprisesConsultees.length > 0
-                        ? `${l.carte.nb_devis_recus} devis sur ${l.carte.entreprisesConsultees.length}`
-                        : "Pas d'entreprise")}
+                    {l.entreprise ? (
+                      <LienFiche fiche={ficheFournisseur(l.entreprise)} className="hover:underline">
+                        {l.entreprise}
+                      </LienFiche>
+                    ) : l.kind === "op" && l.carte.entreprisesConsultees.length > 0 ? (
+                      `${l.carte.nb_devis_recus} devis sur ${l.carte.entreprisesConsultees.length}`
+                    ) : (
+                      "Pas d'entreprise"
+                    )}
                   </span>
                   <span className="tabnum block w-36 truncate text-xs text-muted-foreground">
-                    {[l.numero ? `n° ${l.numero}` : null, l.cc].filter(Boolean).join(" · ")}
+                    {l.numero ? (
+                      <LienFiche
+                        fiche={ficheCommande(l.numero)}
+                        className="font-medium text-primary hover:underline"
+                      >
+                        n° {l.numero}
+                      </LienFiche>
+                    ) : null}
+                    {l.numero && l.cc ? " · " : null}
+                    {l.cc}
                   </span>
                 </td>
                 <td className={cn(figeActions, "align-top group-hover:bg-surface")}>

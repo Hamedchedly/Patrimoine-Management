@@ -3,6 +3,8 @@ import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 
+import { ficheFournisseur } from "@/components/fiches/fiches";
+import LienFiche from "@/components/fiches/LienFiche";
 import type { FactureSuivie } from "@/lib/factures/functions";
 import { money0 } from "@/lib/formats";
 import { lignesAnalyse } from "@/lib/pilotage/analyse";
@@ -54,7 +56,14 @@ export default function SuiviEntreprises({
           <tbody>
             {liste.map((e) => (
               <tr key={e.entreprise}>
-                <td>{e.entreprise}</td>
+                <td>
+                  <LienFiche
+                    fiche={ficheFournisseur(e.entreprise)}
+                    className="font-medium text-primary hover:underline"
+                  >
+                    {e.entreprise}
+                  </LienFiche>
+                </td>
                 <td className="tabnum text-right">{e.commandes}</td>
                 <td className="tabnum text-right">{money0(e.reste)}</td>
                 <td className="tabnum text-right">{e.aViser}</td>

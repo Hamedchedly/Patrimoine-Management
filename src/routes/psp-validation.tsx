@@ -1,6 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { ficheCommande } from "@/components/fiches/fiches";
+import LienFiche from "@/components/fiches/LienFiche";
 import { money0 } from "@/lib/formats";
 import {
   AlertCircle,
@@ -811,7 +813,14 @@ function PspValidationPage() {
                       <TableCell>
                         <BadgePriorite niveau={c.niveau_priorite} />
                       </TableCell>
-                      <TableCell className="font-mono text-xs">{c.comn}</TableCell>
+                      <TableCell className="font-mono text-xs">
+                        <LienFiche
+                          fiche={ficheCommande(c.comn)}
+                          className="text-primary hover:underline"
+                        >
+                          {c.comn}
+                        </LienFiche>
+                      </TableCell>
                       <TableCell className="text-xs">{c.comc ?? "—"}</TableCell>
                       <TableCell>
                         <Badge variant="outline">{c.naac ?? "—"}</Badge>

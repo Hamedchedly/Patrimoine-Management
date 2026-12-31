@@ -265,6 +265,8 @@ Paramètres d'URL : `commande` (fiche ouverte), `de`, `a` (bornes d'années). Re
 | OPS-PLN | Vue « Planning » | Frise de l'année par opération datée, dates à poser pour les autres | [ ] Retards en rouge |
 | OPS-VUE | Vues enregistrées (Opérations et Budget) | Filtres nommés, gardés dans le navigateur utilisé | [ ] — |
 | CMD-PAN | Fiche commande | S'ouvre en panneau latéral | [ ] — |
+| FIC-01 | Fiches par-dessus l'écran (`components/fiches/`) | Un clic sur une commande, une entreprise, une opération, une tranche, une adresse ou un lot ouvre sa fiche en panneau sur la page en cours, depuis tous les écrans et la recherche. Les fiches s'empilent ; Échap, la croix ou Retour ferme la dernière. « Ouvrir en pleine page » et Ctrl + clic mènent à la page complète | [ ] Filtres de la page gardés |
+| FIC-02 | Commande hors suivi annuel | La fiche reprend les données de l'export des commandes ; absente des deux, un message le dit | [ ] Aucune donnée inventée |
 
 ---
 

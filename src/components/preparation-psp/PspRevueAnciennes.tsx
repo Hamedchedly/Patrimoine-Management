@@ -14,6 +14,8 @@
 import { useMemo, useState } from "react";
 import { Archive, Info } from "lucide-react";
 
+import { ficheCommande } from "@/components/fiches/fiches";
+import LienFiche from "@/components/fiches/LienFiche";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -180,7 +182,12 @@ export default function PspRevueAnciennes({
                       <TableCell className="text-xs">
                         {e.commande ? (
                           <>
-                            <p className="font-semibold">{e.commande.numero_commande}</p>
+                            <LienFiche
+                              fiche={ficheCommande(e.commande.numero_commande)}
+                              className="font-semibold text-primary hover:underline"
+                            >
+                              {e.commande.numero_commande}
+                            </LienFiche>
                             {e.commande.etat_commande ? (
                               <p className="text-xs text-muted-foreground">
                                 {e.commande.etat_commande}

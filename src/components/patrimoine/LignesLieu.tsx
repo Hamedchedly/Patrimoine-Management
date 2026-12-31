@@ -1,6 +1,8 @@
 /** Programmation ou commandes d'un lieu, année par année, la plus utile d'abord. */
 import { useState } from "react";
 
+import { ficheFournisseur } from "@/components/fiches/fiches";
+import LienFiche from "@/components/fiches/LienFiche";
 import { EtatVide } from "@/components/commun/Etats";
 import { Button } from "@/components/ui/button";
 import { money0 } from "@/lib/formats";
@@ -88,11 +90,22 @@ export default function LignesLieu({
                           programmation
                             ? l.ligne_budget && `Ligne ${l.ligne_budget}`
                             : l.numero_commande && `N° ${l.numero_commande}`,
-                          programmation ? nomCorpsEtat(l.corps_etat) : l.entreprise,
+                          programmation ? nomCorpsEtat(l.corps_etat) : null,
                           programmation ? `Tranche ${l.tranche ?? "?"}` : (l.adresse ?? l.tranche),
                         ]
                           .filter(Boolean)
                           .join(" · ")}
+                        {!programmation && l.entreprise ? (
+                          <>
+                            {" · "}
+                            <LienFiche
+                              fiche={ficheFournisseur(l.entreprise)}
+                              className="font-medium text-primary hover:underline"
+                            >
+                              {l.entreprise}
+                            </LienFiche>
+                          </>
+                        ) : null}
                       </span>
                     </td>
                     {programmation ? (

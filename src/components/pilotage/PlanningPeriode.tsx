@@ -2,6 +2,8 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 
+import { ficheDeLigne } from "@/components/fiches/fiches";
+import LienFiche from "@/components/fiches/LienFiche";
 import { Segments } from "@/components/commun/Segments";
 import Panneau, { LIEN_PANNEAU } from "@/components/pilotage/Panneau";
 import { useLignesOperations } from "@/components/operations/useLignesOperations";
@@ -121,12 +123,8 @@ export default function PlanningPeriode({ annee }: { annee: number | undefined }
               const quand = `${jour(dates.debut)} au ${jour(dates.fin)}`;
               return (
                 <li key={l.key}>
-                  <Link
-                    to="/operations"
-                    search={{
-                      exercice: exercice ?? undefined,
-                      ...(l.kind === "op" ? { op: l.key } : { q: l.numero ?? l.tranche }),
-                    }}
+                  <LienFiche
+                    fiche={ficheDeLigne(l)}
                     title={`${quand}${style ? `, ${style.label.toLowerCase()}` : ""}`}
                     className="flex min-h-10 flex-wrap items-center hover:bg-muted sm:flex-nowrap"
                   >
@@ -161,7 +159,7 @@ export default function PlanningPeriode({ annee }: { annee: number | undefined }
                         />
                       ) : null}
                     </span>
-                  </Link>
+                  </LienFiche>
                 </li>
               );
             })}

@@ -2,6 +2,13 @@
 import { Fragment, useState } from "react";
 import { ArrowDown, ArrowUp, ChevronRight } from "lucide-react";
 
+import {
+  ficheCommande,
+  ficheFournisseur,
+  ficheTranche,
+  type Fiche,
+} from "@/components/fiches/fiches";
+import LienFiche from "@/components/fiches/LienFiche";
 import { estEchue } from "@/lib/pilotage/entreprises";
 import { etatFacture, LIBELLE_A_PART, LIBELLE_ETAT, type MotifAPart } from "@/lib/factures";
 import type { FactureSuivie } from "@/lib/factures/functions";
@@ -23,19 +30,38 @@ type Colonne = {
   /** Valeur de tri, si le texte ne se trie pas tel quel. */
   tri?: (f: FactureSuivie) => string | number;
   classe?: string;
+  /** Fiche ouverte au clic. */
+  fiche?: (f: FactureSuivie) => Fiche | null;
 };
 
 const DEBUT: Colonne[] = [
   { cle: "facture", titre: "Facture", texte: (f) => f.reference ?? f.numero_facture ?? "" },
-  { cle: "commande", titre: "Commande", texte: (f) => f.numero_commande ?? "", classe: "tabnum" },
+  {
+    cle: "commande",
+    titre: "Commande",
+    texte: (f) => f.numero_commande ?? "",
+    classe: "tabnum",
+    // Une commande d'un autre secteur n'est dans aucun fichier importé.
+    fiche: (f) => (f.commande || f.lieu ? ficheCommande(f.numero_commande) : null),
+  },
 ];
 const LIEU: Colonne[] = [
-  { cle: "tranche", titre: "Tranche", texte: (f) => f.lieu?.tranche ?? "" },
+  {
+    cle: "tranche",
+    titre: "Tranche",
+    texte: (f) => f.lieu?.tranche ?? "",
+    fiche: (f) => (f.aPart === "autre_secteur" ? null : ficheTranche(f.lieu?.tranche)),
+  },
   { cle: "adresse", titre: "Adresse", texte: (f) => f.lieu?.adresse ?? "" },
 ];
 const FIN: Colonne[] = [
   { cle: "objet", titre: "Objet", texte: objet },
-  { cle: "entreprise", titre: "Entreprise", texte: (f) => f.fournisseur ?? "" },
+  {
+    cle: "entreprise",
+    titre: "Entreprise",
+    texte: (f) => f.fournisseur ?? "",
+    fiche: (f) => ficheFournisseur(f.fournisseur, f.numero_fournisseur),
+  },
   {
     cle: "montant",
     titre: "Montant",
@@ -131,7 +157,18 @@ export default function TableauFactures({
             key={c.cle}
             className={`align-top ${c.classe ?? ""} ${echue ? "font-semibold text-destructive" : ""}`}
           >
-            {c.texte(f) || <span className="text-muted-foreground">—</span>}
+            {!c.texte(f) ? (
+              <span className="text-muted-foreground">—</span>
+            ) : c.fiche ? (
+              <LienFiche
+                fiche={c.fiche(f)}
+                className={c.fiche(f) ? "font-medium text-primary hover:underline" : undefined}
+              >
+                {c.texte(f)}
+              </LienFiche>
+            ) : (
+              c.texte(f)
+            )}
             {echue ? " · échue" : ""}
           </td>
         );

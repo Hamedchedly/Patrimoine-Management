@@ -1,5 +1,5 @@
 /** « À faire cette semaine » (module pur) : ce qui attend une action sur les opérations. */
-import type { LigneOperation } from "../kanban/lignes.ts";
+import { estEcartee, type LigneOperation } from "../kanban/lignes.ts";
 import type { AlerteChantier } from "../psp/chantier.ts";
 
 export type Semaine = {
@@ -23,7 +23,7 @@ export function aFaire(
     facturesAttendues: [],
   };
   for (const ligne of lignes) {
-    if (ligne.nonRealisee) continue;
+    if (estEcartee(ligne)) continue;
     const terminee = ligne.signaleeTerminee || ligne.colonne === "fin_des_travaux";
     if (terminee) {
       const reste = (ligne.engage ?? 0) - (ligne.paye ?? 0);

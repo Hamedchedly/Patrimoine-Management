@@ -20,6 +20,7 @@ import { commandeReelleDepuisLigne, type CarteCommandeReelle } from "./reelles.t
 import type { LigneRegistreAnnuel } from "../psp/suivi.view.ts";
 import { statutExecutionDepuisCommandes, type SuiviOperationVue } from "../psp/suivi.foundation.ts";
 import { engagementDe } from "../pilotage/planning.ts";
+import { anneeDuReport, reporteeSur } from "../psp/reports.ts";
 import { estNonRealisee, totaliser } from "../travaux/suivi.stats.ts";
 
 type Commun = {
@@ -49,9 +50,17 @@ type Commun = {
   urgent?: boolean;
   /** Date de réalisation promise ou demande en attente. */
   engagement?: string | null;
+  /** Vient de cet exercice : suivie ici en « Hors Prog ». */
+  report?: number | null;
+  /** Basculée sur cette année : plus rien à faire sur l'exercice affiché. */
+  reporteeSur?: number | null;
 };
 export type LigneOperation = Commun &
   ({ kind: "op"; carte: CarteKanban } | { kind: "cmd"; carte: CarteCommandeReelle });
+
+/** Non réalisée ou reportée : plus rien à faire dessus sur l'exercice affiché. */
+export const estEcartee = (l: Pick<LigneOperation, "nonRealisee" | "reporteeSur">): boolean =>
+  !!l.nonRealisee || !!l.reporteeSur;
 
 /** Clé d'indexation d'une clôture (« déclarée terminée »). */
 export const cleLigne = (l: { kind: "op" | "cmd"; carte: { key: string } }): string =>
@@ -63,9 +72,11 @@ export const groupeDeLigne = (l: LigneOperation): GroupeKanban =>
 export const libelleEtat = (l: LigneOperation): string =>
   l.nonRealisee
     ? "Non réalisée"
-    : l.signaleeTerminee
-      ? "Terminée, à confirmer"
-      : LABEL_COLONNE[l.colonne];
+    : l.reporteeSur
+      ? `Reportée sur ${l.reporteeSur}`
+      : l.signaleeTerminee
+        ? "Terminée, à confirmer"
+        : LABEL_COLONNE[l.colonne];
 
 export function construireLignesOperations({
   registre,
@@ -96,6 +107,7 @@ export function construireLignesOperations({
         kind: "cmd",
         carte,
         key: carte.key,
+        report: l.report ?? null,
         tranche: carte.tranche,
         adresse: carte.adresse,
         ville: carte.ville,
@@ -126,6 +138,7 @@ export function construireLignesOperations({
       montant: base.montant ?? l.programme_annee ?? l.budget,
     };
     const commande = carte.commandesLiees[0];
+    const sur = reporteeSur(op.programmation.ligne.remarques);
     lignes.push({
       kind: "op",
       carte,
@@ -151,6 +164,8 @@ export function construireLignesOperations({
       colonne: carte.colonne,
       urgent: op.programmation.ligne.priorite === "prioritaire",
       engagement: engagementDe(op.programmation.ligne.remarques),
+      report: anneeDuReport(op.programmation.ligne.remarques),
+      reporteeSur: carte.commandePassee || commande ? null : sur,
       nonRealisee:
         estNonRealisee(op.programmation.ligne.remarques) && !carte.commandePassee && !commande,
       signaleeTerminee:

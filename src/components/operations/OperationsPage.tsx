@@ -43,6 +43,16 @@ import PageHeader, { LARGEUR_PAGE } from "@/components/PageHeader";
 import { VuesEnregistrees } from "@/components/commun/VuesEnregistrees";
 import DevisGroupesParLotDialog from "@/components/suivi/DevisGroupesParLotDialog";
 import SuiviOperationFiche from "@/components/suivi/SuiviOperationFiche";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -61,6 +71,7 @@ import {
 import {
   cleLigne,
   correspondRecherche,
+  estEcartee,
   groupeDeLigne,
   kpiExercice,
   trierLignes,
@@ -68,10 +79,14 @@ import {
 } from "@/lib/kanban/lignes";
 import {
   GROUPES_KANBAN,
+  RANG_COLONNE_KANBAN,
   anneesKanban,
   type GroupeKanban,
   type TriCartesKanban,
 } from "@/lib/kanban/view";
+import { exerciceCourant } from "@/lib/dates";
+import { PREMIERE_ANNEE_REPORT } from "@/lib/psp/reports";
+import { reporterOperations } from "@/lib/psp/prep.supabase.functions";
 import { ROUTES } from "@/lib/navigation";
 import { getLotsParRefsEr } from "@/lib/psp/prep.supabase.functions";
 import type { OperationCandidate } from "@/lib/psp/devis.recus";
@@ -146,6 +161,8 @@ export default function OperationsPage({
   const supprimerFn = useServerFn(supprimerCommandePassee);
   const retirerFn = useServerFn(retirerCloture);
   const lotsErFn = useServerFn(getLotsParRefsEr);
+  const reporterFn = useServerFn(reporterOperations);
+  const enCours = exerciceCourant();
   const { etiquettesParTranche } = useEtiquettesTranches();
 
   const nbUrgentes = [...alertes.values()].filter((a) =>
@@ -230,6 +247,7 @@ export default function OperationsPage({
   const [selection, setSelection] = useState<Set<string> | null>(null);
   const [devisGroupes, setDevisGroupes] = useState(false);
   const [demande, setDemande] = useState(false);
+  const [confirmerReport, setConfirmerReport] = useState(false);
   useEffect(() => {
     if (!recherche.creer) return;
     setDemande(true);
@@ -265,6 +283,16 @@ export default function OperationsPage({
         );
       });
   }, [selection, toutes, parId, exercice, lotsEr.data]);
+
+  // Non commandées parmi les lignes cochées.
+  const aReporter = toutes.filter(
+    (l) =>
+      l.kind === "op" &&
+      selection?.has(l.key) &&
+      !l.reporteeSur &&
+      !l.numero &&
+      RANG_COLONNE_KANBAN[l.colonne] <= RANG_COLONNE_KANBAN.commande_a_passer,
+  );
 
   const rafraichir = async () => {
     await Promise.all(CLES.map((k) => queryClient.invalidateQueries({ queryKey: [k] })));
@@ -317,7 +345,7 @@ export default function OperationsPage({
   }, [operations, registre.data, exercice]);
 
   const sansDevis = toutes.filter(
-    (l) => l.kind === "op" && l.colonne === "sans_devis" && !l.nonRealisee,
+    (l) => l.kind === "op" && l.colonne === "sans_devis" && !estEcartee(l),
   );
   const aConfirmer = commandesPassees.filter((c) => c.statut === "a_confirmer").length;
   const conflits = filtrees.filter((l) => l.kind === "op" && l.carte.conflit_pilotage);
@@ -532,7 +560,7 @@ export default function OperationsPage({
         ) : vue === "planning" ? (
           <PlanningAnnee
             exercice={exercice as number}
-            lignes={filtrees}
+            lignes={filtrees.filter((l) => !l.reporteeSur)}
             planning={planningParOp}
             disponible={preparation.data?.disponible ?? false}
             actions={actions}
@@ -540,7 +568,7 @@ export default function OperationsPage({
           />
         ) : vue === "preparer" ? (
           <ListeControle
-            lignes={filtrees.filter((l) => !l.nonRealisee)}
+            lignes={filtrees.filter((l) => !estEcartee(l))}
             points={pointsParOp}
             planning={planningParOp}
             alertes={alertes}
@@ -647,6 +675,17 @@ export default function OperationsPage({
                         >
                           Demander {selection.size} devis
                         </Button>
+                        {exercice && exercice >= PREMIERE_ANNEE_REPORT && exercice <= enCours ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={aReporter.length === 0}
+                            title="Les lignes non commandées passent sur l'année suivante, en Hors Prog."
+                            onClick={() => setConfirmerReport(true)}
+                          >
+                            Reporter {aReporter.length} sur {exercice + 1}
+                          </Button>
+                        ) : null}
                         <Button size="sm" variant="ghost" onClick={() => setSelection(null)}>
                           Annuler
                         </Button>
@@ -741,6 +780,35 @@ export default function OperationsPage({
           surCreee={rafraichir}
         />
       ) : null}
+      <AlertDialog open={confirmerReport} onOpenChange={setConfirmerReport}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Reporter {aReporter.length} ligne(s) sur {(exercice ?? 0) + 1} ?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              Elles seront suivies en {(exercice ?? 0) + 1} en « Hors Prog », avec la mention «
+              Report {exercice} » et leurs devis. Les lignes commandées ne sont pas concernées.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Annuler</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                const ids = aReporter.map((l) => l.key);
+                setSelection(null);
+                void agir(
+                  () => reporterFn({ data: { ids, annee: exercice as number } }),
+                  `${ids.length} ligne(s) reportée(s) sur ${(exercice ?? 0) + 1}.`,
+                  "Report impossible.",
+                );
+              }}
+            >
+              Reporter
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <DevisGroupesParLotDialog
         lignes={lignesDevis}
         ouvert={devisGroupes}

@@ -36,6 +36,7 @@ export function pastilleDe(
   points: PointAvantTravaux[],
   planning: PlanningOperation | null | undefined,
 ): Pastille {
+  if (l.reporteeSur) return { couleur: "vide", manques: [] };
   if (l.nonRealisee) {
     const devis =
       l.kind === "op" && (l.carte.entreprisesConsultees.length > 0 || !!l.carte.devisRetenu);

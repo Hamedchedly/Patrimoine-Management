@@ -154,6 +154,8 @@ export type CommandeAnnuelle = {
  * annuelle non encore rattachée (données réelles du fichier annuel importé).
  */
 export type LigneRegistreAnnuel = {
+  /** Exercice d'origine d'une ligne reportée. */
+  report?: number | null;
   type: "operation" | "commande";
   /** psp_lignes.id (operation) ou travaux_commandes.id (commande). */
   id: string;
@@ -218,6 +220,8 @@ export const construireLigneRegistreAnnuel = (input: {
   budget?: number | null;
   programmeAnnee?: number | null;
   commande?: CommandeAnnuelle | null;
+  /** Exercice d'origine d'une ligne reportée. */
+  report?: number | null;
   // V8.16 — engagé/payé de la ligne suivi sans commande (montant_engage/paye).
   engage?: number | null;
   paye?: number | null;
@@ -253,6 +257,7 @@ export const construireLigneRegistreAnnuel = (input: {
     budget: input.budget ?? null,
     programme_annee: input.programmeAnnee ?? null,
     commande,
+    report: input.report ?? null,
     // V8.16 — engagé/payé ligne (suivi sans commande), sinon de la commande liée.
     engage: input.engage ?? commande?.engage ?? null,
     paye: input.paye ?? commande?.paye ?? null,

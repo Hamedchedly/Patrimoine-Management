@@ -15,6 +15,13 @@
  *    proposition_initiale, valeur_retenue, statut) sont renseignés avec de vraies
  *    valeurs métier (cible_type='psp_ligne', cible_id=ligne.id).
  */
+import {
+  estCommandeReportee,
+  mentionReport,
+  mentionReportee,
+  PREMIERE_ANNEE_REPORT,
+  reporteeSur,
+} from "../psp/reports.ts";
 import { categorieAPart } from "../travaux/suivi.stats.ts";
 import { toutLire } from "@/lib/lecture";
 import { createServerFn } from "@tanstack/react-start";
@@ -1673,6 +1680,92 @@ export const createPspOperationComplete = createServerFn({ method: "POST" })
     return ligne as PspLignePersist;
   });
 
+/**
+ * Lignes programmées et non commandées, basculées sur l'année suivante en « Hors Prog ».
+ * La ligne d'origine reste sur son exercice, avec la mention « Reportée sur ».
+ */
+export const reporterOperations = createServerFn({ method: "POST" })
+  .validator((d: unknown) =>
+    z
+      .object({
+        ids: z.array(z.string().uuid()).min(1).max(200),
+        annee: z.number().int().min(PREMIERE_ANNEE_REPORT).max(2100),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase-ext/client.server");
+    const db = supabaseAdmin as any;
+    const cible = data.annee + 1;
+    const [lignesR, liensR, saisiesR, perimR] = await Promise.all([
+      db.from("psp_lignes").select("*").in("id", data.ids),
+      db.from("psp_command_links").select("psp_ligne_id").in("psp_ligne_id", data.ids),
+      db.from("kanban_commandes_passees").select("psp_ligne_id").in("psp_ligne_id", data.ids),
+      db.from("psp_ligne_patrimoine").select("*").in("psp_ligne_id", data.ids),
+    ]);
+    if (lignesR.error) throw new Error(`Lecture des opérations : ${lignesR.error.message}`);
+    if (liensR.error) throw new Error(`Lecture des commandes : ${liensR.error.message}`);
+    if (perimR.error) throw new Error(`Lecture des adresses : ${perimR.error.message}`);
+    const commandees = new Set(
+      [...(liensR.data ?? []), ...(saisiesR.data ?? [])].map((l: any) => l.psp_ligne_id),
+    );
+
+    let reportees = 0;
+    for (const ligne of (lignesR.data ?? []) as any[]) {
+      if (commandees.has(ligne.id) || reporteeSur(ligne.remarques)) continue;
+      const { data: copie, error } = await db
+        .from("psp_lignes")
+        .insert({
+          programmation_id: null,
+          tranche_code: ligne.tranche_code,
+          categorie: ligne.categorie,
+          corps_etat_code: ligne.corps_etat_code,
+          corps_etat: ligne.corps_etat,
+          nature_travaux: ligne.nature_travaux,
+          programme: { [String(cible)]: Number(ligne.programme?.[String(data.annee)] ?? 0) },
+          remarques: mentionReport(data.annee),
+          priorite: ligne.priorite,
+          origine: "hors_psp",
+        })
+        .select("id")
+        .single();
+      if (error) throw new Error(`Report : ${error.message}`);
+      const perimetres = ((perimR.data ?? []) as any[])
+        .filter((p) => p.psp_ligne_id === ligne.id)
+        .map((p) => ({
+          psp_ligne_id: copie.id,
+          tranche_code: p.tranche_code,
+          niveau: p.niveau,
+          rue: p.rue,
+          numero: p.numero,
+          lot_id: p.lot_id,
+        }));
+      const ajout = perimetres.length
+        ? await db.from("psp_ligne_patrimoine").insert(perimetres)
+        : { error: null };
+      const marque = ajout.error
+        ? ajout
+        : await db
+            .from("psp_lignes")
+            .update({
+              remarques: [ligne.remarques, mentionReportee(cible)].filter(Boolean).join(" · "),
+            })
+            .eq("id", ligne.id);
+      if (marque.error) {
+        await db.from("psp_lignes").delete().eq("id", copie.id);
+        throw new Error(`Report : ${marque.error.message}`);
+      }
+      // Les devis et demandes déjà faits suivent la ligne reportée.
+      const suite = await db
+        .from("psp_devis")
+        .update({ psp_ligne_id: copie.id })
+        .eq("psp_ligne_id", ligne.id);
+      if (suite.error) throw new Error(`Report des devis : ${suite.error.message}`);
+      reportees += 1;
+    }
+    return { reportees, ignorees: data.ids.length - reportees };
+  });
+
 // ── V8.3 — OPÉRATION HORS PSP (registre Opérations) ──────────────────────────
 
 /**
@@ -2367,6 +2460,7 @@ export const getPspSuiviAnnuel = createServerFn({ method: "POST" })
       lotsR,
       aliasesR,
       facturesR,
+      precedentesR,
     ] = await Promise.all([
       toutLire(() => db.from("travaux_commandes").select("annee_exercice")),
       db
@@ -2405,8 +2499,16 @@ export const getPspSuiviAnnuel = createServerFn({ method: "POST" })
         db.from("fournisseur_aliases").select("fournisseur_id, source, identifiant_source"),
       ),
       toutLire(() => db.from("travaux_factures").select(COLONNES_FACTURE_SUIVI)),
+      db
+        .from("travaux_commandes")
+        .select(
+          "id, numero_commande, tranche_code, adresse, nature_analytique, corps_etat, charge_clientele, ligne_budget, descriptif, budget, fournisseur, numero_fournisseur, etat_commande, engage, paye, solde, etat_travaux, date_demarrage, date_fin_travaux, annee_exercice",
+        )
+        .eq("annee_exercice", annee - 1)
+        .eq("actif", true),
     ]);
     if (commandesR.error) throw new Error(`Lecture du registre : ${commandesR.error.message}`);
+    if (precedentesR.error) throw new Error(`Lecture des reports : ${precedentesR.error.message}`);
 
     // V8.16o — numéro fournisseur par fournisseur (libellé robuste « Fournisseur n°XXXX »
     // si le nom est absent). Même bloc que getPspEntreprisesSuggestions.
@@ -2518,6 +2620,13 @@ export const getPspSuiviAnnuel = createServerFn({ method: "POST" })
 
     const commandes = avecFacturesVisees((commandesR.data ?? []) as any[], facturesR.data ?? []);
     const lignes = (lignesR.data ?? []) as any[];
+    // Commandes de l'an dernier sans facturation : suivies ici en « Hors Prog ».
+    const reportees = avecFacturesVisees(
+      ((precedentesR.data ?? []) as any[]).filter((c) =>
+        estCommandeReportee(c, facturesR.data ?? [], annee),
+      ),
+      facturesR.data ?? [],
+    );
     const perim = (perimR.data ?? []) as any[];
     const devis = (devisR.data ?? []) as any[];
     const liens = (liensR.data ?? []) as any[];
@@ -2526,6 +2635,7 @@ export const getPspSuiviAnnuel = createServerFn({ method: "POST" })
     const codes = [
       ...new Set(
         commandes
+          .concat(reportees)
           .map((c) => c.tranche_code)
           .concat(lignes.map((l) => l.tranche_code))
           .filter(Boolean),
@@ -2787,6 +2897,35 @@ export const getPspSuiviAnnuel = createServerFn({ method: "POST" })
           budget: c.budget,
           commande: c,
           // V8.16 — engagé/payé de la commande (KPI annuels niveau ligne).
+          engage: c.engage ?? null,
+          paye: c.paye ?? null,
+        }),
+      );
+    }
+
+    for (const c of reportees) {
+      const tranche: any = tranchePar.get(c.tranche_code);
+      const commande = { ...c, ligne_budget: null } as CommandeAnnuelle;
+      lignesRegistre.push(
+        construireLigneRegistreAnnuel({
+          type: "commande",
+          id: c.id,
+          pspLigneId: null,
+          origine: "hors_psp",
+          report: annee - 1,
+          tranche: c.tranche_code ?? "—",
+          sousSecteur: tranche?.sous_secteur ?? null,
+          cc: tranche?.sous_secteur ? (ccPar.get(tranche.sous_secteur) ?? null) : null,
+          corpsEtat: c.corps_etat,
+          nature: c.descriptif,
+          adresse: c.adresse,
+          ville:
+            tranche?.localite ??
+            villeParTranche.get(c.tranche_code ?? "") ??
+            villeDepuisAdresse(c.adresse),
+          ligneBudget: null,
+          budget: null,
+          commande,
           engage: c.engage ?? null,
           paye: c.paye ?? null,
         }),

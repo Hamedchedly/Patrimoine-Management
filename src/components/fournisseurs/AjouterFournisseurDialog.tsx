@@ -2,6 +2,8 @@ import { useState, type ChangeEvent } from "react";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
 
+import { Segments } from "@/components/commun/Segments";
+import ChoisirDepuisFactures from "@/components/fournisseurs/ChoisirDepuisFactures";
 import Labeled from "@/components/Labeled";
 import { Button } from "@/components/ui/button";
 import {
@@ -26,6 +28,7 @@ export default function AjouterFournisseurDialog({
   onSave: (payload: Record<string, unknown>) => void;
   pending: boolean;
 }) {
+  const [mode, setMode] = useState<"factures" | "saisie">("factures");
   const [form, setForm] = useState({
     nom: "",
     adresse: "",
@@ -100,100 +103,116 @@ export default function AjouterFournisseurDialog({
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+      <DialogContent className="max-h-[90vh] max-w-2xl grid-cols-[minmax(0,1fr)] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Plus className="size-4" /> Ajouter un fournisseur
+            <Plus className="size-4" /> Ajouter des fournisseurs
           </DialogTitle>
           <DialogDescription>
-            Le fournisseur est identifié par son UUID interne. Les identifiants issus des Excel
-            (suivi annuel, FRAN_NUM Historique CMD) sont saisis comme alias : ils peuvent être
-            différents et pointer vers le même fournisseur, sans jamais modifier les sources.
+            {mode === "factures"
+              ? "Cochez ceux qui ont facturé, puis enregistrez-les comme entreprises ou comme syndics."
+              : "Les identifiants du suivi annuel et de l'historique des commandes relient la fiche à ses commandes."}
           </DialogDescription>
         </DialogHeader>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Labeled label="Nom *">
-            <Input value={form.nom} onChange={set("nom")} placeholder="Entreprise Dupont" />
-          </Labeled>
-          <div className="space-y-1">
-            <Label className="text-xs">Identifiants sources (alias)</Label>
-            <div className="grid grid-cols-1 gap-2">
-              <Input
-                value={form.aliasSuivi}
-                onChange={set("aliasSuivi")}
-                placeholder="Suivi annuel — ex. 12562"
-              />
-              <Input
-                value={form.aliasPsp}
-                onChange={set("aliasPsp")}
-                placeholder="Historique CMD (FRAN_NUM) — ex. 218021"
-              />
+        <Segments
+          label="Façon d'ajouter"
+          valeur={mode}
+          surChange={setMode}
+          className="justify-self-start"
+          options={[
+            { valeur: "factures", label: "Depuis les factures" },
+            { valeur: "saisie", label: "Saisie manuelle" },
+          ]}
+        />
+        {mode === "factures" ? (
+          <ChoisirDepuisFactures surFini={onClose} />
+        ) : (
+          <>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Labeled label="Nom *">
+                <Input value={form.nom} onChange={set("nom")} placeholder="Entreprise Dupont" />
+              </Labeled>
+              <div className="space-y-1">
+                <Label className="text-xs">Identifiants sources (alias)</Label>
+                <div className="grid grid-cols-1 gap-2">
+                  <Input
+                    value={form.aliasSuivi}
+                    onChange={set("aliasSuivi")}
+                    placeholder="Suivi annuel — ex. 12562"
+                  />
+                  <Input
+                    value={form.aliasPsp}
+                    onChange={set("aliasPsp")}
+                    placeholder="Historique CMD (FRAN_NUM) — ex. 218021"
+                  />
+                </div>
+              </div>
+              <Labeled label="Adresse">
+                <Input value={form.adresse} onChange={set("adresse")} />
+              </Labeled>
+              <Labeled label="Complément adresse">
+                <Input value={form.complementAdresse} onChange={set("complementAdresse")} />
+              </Labeled>
+              <Labeled label="Code postal">
+                <Input value={form.codePostal} onChange={set("codePostal")} />
+              </Labeled>
+              <Labeled label="Ville">
+                <Input value={form.ville} onChange={set("ville")} />
+              </Labeled>
+              <Labeled label="Pays">
+                <Input value={form.pays} onChange={set("pays")} />
+              </Labeled>
+              <Labeled label="Site web">
+                <Input value={form.siteWeb} onChange={set("siteWeb")} />
+              </Labeled>
+              <div className="sm:col-span-2">
+                <Labeled label="Notes">
+                  <Input value={form.notes} onChange={set("notes")} />
+                </Labeled>
+              </div>
+              <div className="space-y-3 rounded-lg border p-3 sm:col-span-2">
+                <p className="text-xs font-semibold text-muted-foreground">Responsable 1</p>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <Labeled label="Nom">
+                    <Input value={form.contact1Nom} onChange={set("contact1Nom")} />
+                  </Labeled>
+                  <Labeled label="Fonction">
+                    <Input value={form.contact1Fonction} onChange={set("contact1Fonction")} />
+                  </Labeled>
+                  <Labeled label="Email">
+                    <Input value={form.contact1Email} onChange={set("contact1Email")} />
+                  </Labeled>
+                  <Labeled label="Téléphone">
+                    <Input value={form.contact1Telephone} onChange={set("contact1Telephone")} />
+                  </Labeled>
+                </div>
+                <p className="pt-2 text-xs font-semibold text-muted-foreground">Responsable 2</p>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <Labeled label="Nom">
+                    <Input value={form.contact2Nom} onChange={set("contact2Nom")} />
+                  </Labeled>
+                  <Labeled label="Fonction">
+                    <Input value={form.contact2Fonction} onChange={set("contact2Fonction")} />
+                  </Labeled>
+                  <Labeled label="Email">
+                    <Input value={form.contact2Email} onChange={set("contact2Email")} />
+                  </Labeled>
+                  <Labeled label="Téléphone">
+                    <Input value={form.contact2Telephone} onChange={set("contact2Telephone")} />
+                  </Labeled>
+                </div>
+              </div>
             </div>
-          </div>
-          <Labeled label="Adresse">
-            <Input value={form.adresse} onChange={set("adresse")} />
-          </Labeled>
-          <Labeled label="Complément adresse">
-            <Input value={form.complementAdresse} onChange={set("complementAdresse")} />
-          </Labeled>
-          <Labeled label="Code postal">
-            <Input value={form.codePostal} onChange={set("codePostal")} />
-          </Labeled>
-          <Labeled label="Ville">
-            <Input value={form.ville} onChange={set("ville")} />
-          </Labeled>
-          <Labeled label="Pays">
-            <Input value={form.pays} onChange={set("pays")} />
-          </Labeled>
-          <Labeled label="Site web">
-            <Input value={form.siteWeb} onChange={set("siteWeb")} />
-          </Labeled>
-          <div className="sm:col-span-2">
-            <Labeled label="Notes">
-              <Input value={form.notes} onChange={set("notes")} />
-            </Labeled>
-          </div>
-          <div className="space-y-3 rounded-lg border p-3 sm:col-span-2">
-            <p className="text-xs font-semibold text-muted-foreground">Responsable 1</p>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <Labeled label="Nom">
-                <Input value={form.contact1Nom} onChange={set("contact1Nom")} />
-              </Labeled>
-              <Labeled label="Fonction">
-                <Input value={form.contact1Fonction} onChange={set("contact1Fonction")} />
-              </Labeled>
-              <Labeled label="Email">
-                <Input value={form.contact1Email} onChange={set("contact1Email")} />
-              </Labeled>
-              <Labeled label="Téléphone">
-                <Input value={form.contact1Telephone} onChange={set("contact1Telephone")} />
-              </Labeled>
-            </div>
-            <p className="pt-2 text-xs font-semibold text-muted-foreground">Responsable 2</p>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <Labeled label="Nom">
-                <Input value={form.contact2Nom} onChange={set("contact2Nom")} />
-              </Labeled>
-              <Labeled label="Fonction">
-                <Input value={form.contact2Fonction} onChange={set("contact2Fonction")} />
-              </Labeled>
-              <Labeled label="Email">
-                <Input value={form.contact2Email} onChange={set("contact2Email")} />
-              </Labeled>
-              <Labeled label="Téléphone">
-                <Input value={form.contact2Telephone} onChange={set("contact2Telephone")} />
-              </Labeled>
-            </div>
-          </div>
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
-            Annuler
-          </Button>
-          <Button onClick={submit} disabled={pending}>
-            {pending ? "Création…" : "Créer le fournisseur"}
-          </Button>
-        </DialogFooter>
+            <DialogFooter>
+              <Button variant="outline" onClick={onClose}>
+                Annuler
+              </Button>
+              <Button onClick={submit} disabled={pending}>
+                {pending ? "Création…" : "Créer le fournisseur"}
+              </Button>
+            </DialogFooter>
+          </>
+        )}
       </DialogContent>
     </Dialog>
   );

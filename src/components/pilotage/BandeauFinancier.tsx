@@ -220,7 +220,7 @@ export default function BandeauFinancier({
                 ) : (
                   <Link
                     to="/fournisseurs"
-                    search={{ vue: "factures" }}
+                    search={{ ajouter: true }}
                     className="text-primary hover:underline"
                   >
                     Aucun syndic repéré : les cocher dans Fournisseurs

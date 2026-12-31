@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Plus, Search, Star } from "lucide-react";
 import * as SliderPrimitive from "@radix-ui/react-slider";
 import { toast } from "sonner";
@@ -15,7 +15,6 @@ import { cn } from "@/lib/utils";
 import NiveauBadge from "@/components/NiveauBadge";
 import AjouterFournisseurDialog from "@/components/fournisseurs/AjouterFournisseurDialog";
 import CorpsEtatMultiSelect from "@/components/fournisseurs/CorpsEtatMultiSelect";
-import FournisseursFactures from "@/components/fournisseurs/FournisseursFactures";
 import FournisseursParLot from "@/components/fournisseurs/FournisseursParLot";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -36,6 +35,8 @@ import {
 } from "@/lib/fournisseurs/functions";
 import { useFavorisLocal } from "@/lib/fournisseurs/favoris.hooks";
 import { libelleEntreprise } from "@/lib/fournisseurs";
+import { fournisseursDesFactures, type FournisseurFactures } from "@/lib/factures";
+import { getFactures, type FactureSuivie } from "@/lib/factures/functions";
 import { ORDRE_NIVEAU, PROFIL_TON, trierLignes } from "@/lib/fournisseurs/analyse";
 import { money0, pct } from "@/lib/formats";
 import { formatDateCommandeFr } from "@/lib/psp/validation";
@@ -47,6 +48,7 @@ const PROFILS: Record<string, string> = {
   secondaire: "Secondaire",
   occasionnel: "Occasionnel",
 };
+const TYPES: Record<string, string> = { entreprises: "Entreprises", syndics: "Syndics" };
 const ACTIVITES: Record<string, string> = {
   annee: "Actif sur l'année",
   "3ans": "Actif sur 3 ans",
@@ -60,7 +62,10 @@ const montantMoyen = (lignes: LigneFournisseurListe[]) => {
 
 /** Search de la liste Fournisseurs (filtres + tri persistés dans l'URL, P0-2). */
 export type ListeFournisseursSearch = {
-  vue?: "factures" | "lots" | undefined;
+  vue?: "lots" | undefined;
+  /** Ouvre l'ajout de fournisseurs, puis disparaît de l'adresse. */
+  ajouter?: boolean | undefined;
+  type?: "entreprises" | "syndics" | undefined;
   q?: string | undefined;
   corps?: string[] | undefined;
   famille?: string | undefined;
@@ -79,6 +84,8 @@ export type ListeFournisseursSearch = {
 /** Search « vide » réutilisable par les liens vers /fournisseurs. */
 export const LISTE_FOURNISSEURS_SEARCH_VIDE: ListeFournisseursSearch = {
   vue: undefined,
+  ajouter: undefined,
+  type: undefined,
   q: undefined,
   corps: undefined,
   famille: undefined,
@@ -101,7 +108,13 @@ function validerListeSearch(s: Record<string, unknown>): ListeFournisseursSearch
   const dir = (v: unknown): "asc" | "desc" | undefined =>
     v === "asc" || v === "desc" ? v : undefined;
   return {
-    vue: s["vue"] === "factures" || s["vue"] === "lots" ? s["vue"] : undefined,
+    vue: s["vue"] === "lots" ? "lots" : undefined,
+    // `vue=factures` : adresse de l'ancien onglet.
+    ajouter:
+      s["ajouter"] === true || s["ajouter"] === "true" || s["vue"] === "factures"
+        ? true
+        : undefined,
+    type: s["type"] === "entreprises" || s["type"] === "syndics" ? s["type"] : undefined,
     q: str(s["q"]),
     corps: Array.isArray(s["corps"])
       ? s["corps"].map(String)
@@ -212,9 +225,10 @@ function FournisseursPage() {
   // Case cochée = les afficher (persisté dans l'URL via `sansCmd`).
   const [sansCmdVisible, setSansCmdVisible] = useState(routeSearch.sansCmd === true);
   const [activite, setActivite] = useState(routeSearch.activite ?? "");
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(routeSearch.ajouter === true);
+  const [type, setType] = useState<string>(routeSearch.type ?? "");
   // V9 — vue « Par lot de travaux » : entreprises classées par corps d'état.
-  const [vue, setVue] = useState<"liste" | "factures" | "lots">(routeSearch.vue ?? "liste");
+  const [vue, setVue] = useState<"liste" | "lots">(routeSearch.vue ?? "liste");
   // Tri : 1er clic = desc, 2e = asc, 3e = retour au tri par défaut (null).
   const [sort, setSort] = useState<{ key: string; dir: "asc" | "desc" } | null>(
     routeSearch.triC && routeSearch.triD ? { key: routeSearch.triC, dir: routeSearch.triD } : null,
@@ -240,6 +254,7 @@ function FournisseursPage() {
       anneeFin: anneeFin ?? undefined,
       profil: profil || undefined,
       favoris: favorisOnly || undefined,
+      type: (type || undefined) as ListeFournisseursSearch["type"],
       sansCmd: sansCmdVisible || undefined,
       activite: activite || undefined,
       triC: sort?.key ?? undefined,
@@ -263,6 +278,7 @@ function FournisseursPage() {
     anneeFin,
     profil,
     favorisOnly,
+    type,
     sansCmdVisible,
     activite,
     sort,
@@ -312,13 +328,30 @@ function FournisseursPage() {
     de: anneeDe ?? anneesMin,
     fin: anneeFin ?? anneesMax,
   };
+  // Qui a facturé, par numéro de fournisseur : repère syndic et nombre de factures.
+  const lireFactures = useServerFn(getFactures);
+  const factures = useQuery({
+    queryKey: ["factures"],
+    queryFn: () => lireFactures(),
+    retry: false,
+  });
+  const facturation = useMemo(
+    () => new Map(fournisseursDesFactures(factures.data ?? []).map((f) => [f.cle, f])),
+    [factures.data],
+  );
+  const facturesDe = useCallback(
+    (l: LigneFournisseurListe) => l.identifiants.map((n) => facturation.get(n)).find(Boolean),
+    [facturation],
+  );
   // Filtres CLIENT : favoris (localStorage) + entreprises sans commande masquées.
   const lignesFiltrees = useMemo(() => {
     let out = lignes;
     if (favorisOnly) out = out.filter((l) => estFavori(l.id));
-    if (!sansCmdVisible) out = out.filter((l) => !l.sans_commande);
+    if (!sansCmdVisible) out = out.filter((l) => !l.sans_commande || facturesDe(l));
+    if (type)
+      out = out.filter((l) => (facturesDe(l)?.syndic === "syndic") === (type === "syndics"));
     return out;
-  }, [lignes, favorisOnly, sansCmdVisible, estFavori]);
+  }, [lignes, favorisOnly, sansCmdVisible, estFavori, type, facturesDe]);
 
   const triees = useMemo(() => {
     if (sort) return trierListe(lignesFiltrees, sort.key, sort.dir);
@@ -413,6 +446,7 @@ function FournisseursPage() {
       texte: c,
       retirer: () => setCorpsEtats(corpsEtats.filter((x) => x !== c)),
     })),
+    ...(type ? [{ cle: "type", texte: TYPES[type] ?? type, retirer: () => setType("") }] : []),
     ...(famille
       ? [
           {
@@ -466,7 +500,6 @@ function FournisseursPage() {
             surChange={setVue}
             options={[
               { valeur: "liste", label: "Liste" },
-              { valeur: "factures", label: "Ont facturé le Secteur 11" },
               { valeur: "lots", label: "Par lot de travaux" },
             ]}
           />
@@ -503,6 +536,13 @@ function FournisseursPage() {
                   options={corpsDisponibles}
                   selected={corpsEtats}
                   onChange={setCorpsEtats}
+                />
+                <Choix
+                  label="Type"
+                  tous="Tous les types"
+                  valeur={type}
+                  surChange={setType}
+                  options={TYPES}
                 />
                 <Choix
                   label="Famille"
@@ -574,14 +614,12 @@ function FournisseursPage() {
         }
       >
         <Button onClick={() => setOpen(true)}>
-          <Plus className="size-4" /> Ajouter un fournisseur
+          <Plus className="size-4" /> Ajouter des fournisseurs
         </Button>
       </PageHeader>
 
       <main className={cn(LARGEUR_PAGE.large, "space-y-4 py-4")}>
-        {vue === "factures" ? (
-          <FournisseursFactures />
-        ) : vue === "lots" ? (
+        {vue === "lots" ? (
           <FournisseursParLot />
         ) : error ? (
           <EtatErreur erreur={error} surReessayer={() => void refetch()} />
@@ -669,6 +707,7 @@ function FournisseursPage() {
                       <LigneEntreprise
                         key={l.id ?? `ref:${l.ref_isis ?? l.identifiants[0] ?? "?"}`}
                         l={l}
+                        facturation={facturesDe(l)}
                         favori={favorisDisponibles && l.id ? estFavori(l.id) : null}
                         surFavori={() => onToggleFavori(l)}
                         surCreer={renseignerRef}
@@ -729,6 +768,7 @@ function Choix({
 
 function LigneEntreprise({
   l,
+  facturation,
   favori,
   surFavori,
   surCreer,
@@ -736,6 +776,7 @@ function LigneEntreprise({
   partMax,
 }: {
   l: LigneFournisseurListe;
+  facturation: FournisseurFactures<FactureSuivie> | undefined;
   /** `null` : favoris indisponibles pour cette ligne. */
   favori: boolean | null;
   surFavori: () => void;
@@ -771,6 +812,14 @@ function LigneEntreprise({
             </Link>
             <span className="block text-xs text-muted-foreground">
               {identifiants}
+              {facturation
+                ? ` · ${facturation.factures.length} facture${facturation.factures.length > 1 ? "s" : ""}`
+                : null}
+              {facturation?.syndic === "syndic" ? (
+                <Badge variant="info" className="ml-2">
+                  Syndic
+                </Badge>
+              ) : null}
               {l.a_completer ? (
                 <span
                   className="ml-2 font-medium text-warning-text"

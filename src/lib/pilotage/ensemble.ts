@@ -1,6 +1,6 @@
 /** Chiffres de la vue d'ensemble (module pur) : prévu et réel par corps d'état. */
 import type { LigneRegistreAnnuel } from "../psp/suivi.view.ts";
-import { cleBudget, totaliser } from "../travaux/suivi.stats.ts";
+import { cleBudget, totaliser, type LigneStatsSuivi } from "../travaux/suivi.stats.ts";
 
 export const CATEGORIES = ["GE", "GT", "CP"] as const;
 export type Categorie = (typeof CATEGORIES)[number];
@@ -11,12 +11,20 @@ export const nomCorpsEtat = (corps: string | null | undefined): string =>
 
 export type PrevuReel = { libelle: string; prevu: number; engage: number };
 
-/** Prévu et engagé des lignes programmées, par corps d'état ; au-delà de `max` lignes, le reste est regroupé. */
-export function prevuReelParCorpsEtat(registre: LigneRegistreAnnuel[], max = 8): PrevuReel[] {
-  const groupes = new Map<string, LigneRegistreAnnuel[]>();
+/** Prévu et engagé des lignes programmées, par corps d'état. */
+export const prevuReelParCorpsEtat = (registre: LigneRegistreAnnuel[], max = 8): PrevuReel[] =>
+  prevuReelPar(registre, (l) => nomCorpsEtat(l.corps_etat), max);
+
+/** Prévu et engagé des lignes programmées, par groupe ; au-delà de `max` groupes, le reste est réuni. */
+export function prevuReelPar<L extends LigneStatsSuivi>(
+  registre: L[],
+  cleDe: (l: L) => string,
+  max = 8,
+): PrevuReel[] {
+  const groupes = new Map<string, L[]>();
   // Comme sur Budget : une commande hors programme n'est pas un dépassement du prévu.
   for (const l of registre.filter((r) => !!cleBudget(r))) {
-    const cle = nomCorpsEtat(l.corps_etat);
+    const cle = cleDe(l);
     const liste = groupes.get(cle);
     if (liste) liste.push(l);
     else groupes.set(cle, [l]);

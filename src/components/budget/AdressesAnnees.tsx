@@ -43,7 +43,7 @@ export default function AdressesAnnees({
                 </th>
               ))}
               <th className="text-right">Lignes</th>
-              <th className="text-right">Engagé</th>
+              {annees.length > 1 ? <th className="text-right">Engagé</th> : null}
             </tr>
           </thead>
           <tbody>
@@ -80,8 +80,10 @@ export default function AdressesAnnees({
                     </td>
                   );
                 })}
-                <td className="tabnum px-2 py-1.5 text-right">{g.lignes.length}</td>
-                <td className="tabnum px-4 py-1.5 text-right font-medium">{money0(g.engage)}</td>
+                <td className="tabnum text-right">{g.lignes.length}</td>
+                {annees.length > 1 ? (
+                  <td className="tabnum text-right font-medium">{money0(g.engage)}</td>
+                ) : null}
               </tr>
             ))}
           </tbody>

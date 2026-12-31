@@ -1,5 +1,5 @@
 /**
- * Accueil : le budget de l'exercice en un seul panneau. À gauche ce qui reste disponible, à droite
+ * Accueil et Budgets : le budget de l'exercice en un seul panneau. À gauche ce qui reste disponible, à droite
  * la répartition ; chaque ligne ouvre les travaux qui la composent.
  */
 import { useState } from "react";
@@ -45,7 +45,14 @@ const Legende = ({ classe, texte }: { classe: string; texte: string }) => (
   </span>
 );
 
-export default function BandeauFinancier({ annee }: { annee: number | undefined }) {
+export default function BandeauFinancier({
+  annee,
+  lien = true,
+}: {
+  annee: number | undefined;
+  /** Faux sur la page Budgets, où le lien ramènerait au même endroit. */
+  lien?: boolean;
+}) {
   const { pret, erreur, exercice, de } = useIndices(annee);
   const [detail, setDetail] = useState<Detail | null>(null);
   if (erreur) return <EtatErreur titre="Budget indisponible" erreur={erreur} />;
@@ -68,20 +75,22 @@ export default function BandeauFinancier({ annee }: { annee: number | undefined 
   return (
     <section
       aria-label={`Budget ${exercice}`}
-      className="overflow-hidden rounded-lg border bg-card lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]"
+      className="overflow-hidden rounded-lg border bg-card xl:grid xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]"
     >
       <div className="flex flex-col p-5">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-sm font-semibold">
             {depasse ? "Budget dépassé" : "Budget disponible"} {exercice}
           </h2>
-          <Link
-            to="/dashboard-travaux"
-            search={{ commande: undefined, de: exercice, a: exercice }}
-            className={cn(LIEN_PANNEAU, "inline-flex items-center gap-1")}
-          >
-            Ouvrir Budgets <ArrowRight className="size-3.5" aria-hidden />
-          </Link>
+          {lien ? (
+            <Link
+              to="/dashboard-travaux"
+              search={{ commande: undefined, de: exercice, a: exercice }}
+              className={cn(LIEN_PANNEAU, "inline-flex items-center gap-1")}
+            >
+              Ouvrir Budgets <ArrowRight className="size-3.5" aria-hidden />
+            </Link>
+          ) : null}
         </div>
         <button
           type="button"
@@ -126,7 +135,7 @@ export default function BandeauFinancier({ annee }: { annee: number | undefined 
         </dl>
       </div>
 
-      <div className="overflow-x-auto border-t lg:border-l lg:border-t-0">
+      <div className="overflow-x-auto border-t xl:border-l xl:border-t-0">
         <table className="h-full w-full text-sm">
           <thead>
             <tr className="text-xs text-muted-foreground [&_th]:h-10 [&_th]:whitespace-nowrap [&_th]:font-medium">

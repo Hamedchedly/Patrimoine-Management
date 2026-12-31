@@ -56,6 +56,7 @@ import {
 import { rueDe } from "../adresses.ts";
 import { exerciceCourant } from "@/lib/dates";
 import { exerciceLigneSuivi } from "@/lib/travaux/suivi.stats";
+import { avecFacturesVisees, COLONNES_FACTURE_SUIVI } from "@/lib/factures";
 import {
   cleLigneBudget,
   ligneSuivieSansCommande,
@@ -2365,6 +2366,7 @@ export const getPspSuiviAnnuel = createServerFn({ method: "POST" })
       importsExerciceR,
       lotsR,
       aliasesR,
+      facturesR,
     ] = await Promise.all([
       toutLire(() => db.from("travaux_commandes").select("annee_exercice")),
       db
@@ -2402,6 +2404,7 @@ export const getPspSuiviAnnuel = createServerFn({ method: "POST" })
       toutLire(() =>
         db.from("fournisseur_aliases").select("fournisseur_id, source, identifiant_source"),
       ),
+      toutLire(() => db.from("travaux_factures").select(COLONNES_FACTURE_SUIVI)),
     ]);
     if (commandesR.error) throw new Error(`Lecture du registre : ${commandesR.error.message}`);
 
@@ -2513,7 +2516,7 @@ export const getPspSuiviAnnuel = createServerFn({ method: "POST" })
       ]),
     ].sort() as number[];
 
-    const commandes = (commandesR.data ?? []) as any[];
+    const commandes = avecFacturesVisees((commandesR.data ?? []) as any[], facturesR.data ?? []);
     const lignes = (lignesR.data ?? []) as any[];
     const perim = (perimR.data ?? []) as any[];
     const devis = (devisR.data ?? []) as any[];

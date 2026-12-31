@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { comparerFactures, etatFacture, lignesVersFactures } from "../src/lib/factures/index.ts";
+import {
+  avecFacturesVisees,
+  comparerFactures,
+  etatFacture,
+  lignesVersFactures,
+} from "../src/lib/factures/index.ts";
 
 const entetes = [
   "FTUN_NUM",
@@ -31,4 +36,35 @@ test("un réimport compte les nouveautés et les changements de stade", () => {
     modifiees: 1,
     inchangees: 0,
   });
+});
+
+test("une facture visée compte comme facturée, sans dépasser l'engagé", () => {
+  const f = (
+    numero_commande: string,
+    montant: number,
+    stade: string,
+    date_visa: string | null,
+  ) => ({
+    numero_commande,
+    montant,
+    stade,
+    date_visa,
+  });
+  const r = avecFacturesVisees(
+    [
+      { numero_commande: "1", engage: 1000, paye: null },
+      { numero_commande: "2", engage: 500, paye: 100 },
+      { numero_commande: "3", engage: 800, paye: null },
+    ],
+    [
+      f("1", 600, "Att. ana.", "2026-12-30"),
+      f("2", 900, "Payée", "2026-12-01"),
+      f("3", 800, "Saisie", null),
+      f("3", 800, "Annulée", null),
+    ],
+  );
+  assert.deepEqual(
+    r.map((c) => c.paye),
+    [600, 500, null],
+  );
 });

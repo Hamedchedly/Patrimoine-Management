@@ -155,10 +155,10 @@ export const avecFacturesVisees = <
 export type MotifAPart = "syndic" | "HO" | "PMR" | "autre_secteur";
 
 export const LIBELLE_A_PART: Record<MotifAPart, string> = {
-  syndic: "Syndic",
-  HO: "Honoraires (HO)",
-  PMR: "PMR",
-  autre_secteur: "Autre secteur",
+  syndic: "Copro / Syndic",
+  HO: "HO",
+  PMR: "Adaptation PMR",
+  autre_secteur: "Hors Secteur 11",
 };
 
 /**

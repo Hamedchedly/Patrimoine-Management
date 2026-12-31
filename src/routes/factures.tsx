@@ -9,9 +9,10 @@ import { CarteChiffre } from "@/components/commun/Indicateurs";
 import { Segments } from "@/components/commun/Segments";
 import { Button } from "@/components/ui/button";
 import ZoneImport from "@/components/imports/ZoneImport";
+import TableauFactures from "@/components/factures/TableauFactures";
 import SuiviEntreprises from "@/components/pilotage/SuiviEntreprises";
 import { estEchue } from "@/lib/pilotage/entreprises";
-import { etatFacture, LIBELLE_A_PART, LIBELLE_ETAT, parseFacturesWorkbook } from "@/lib/factures";
+import { etatFacture, parseFacturesWorkbook } from "@/lib/factures";
 import {
   classerFactures,
   getFactures,
@@ -32,7 +33,6 @@ export const Route = createFileRoute("/factures")({
 
 type Vue = "a_suivre" | "payees" | "a_part" | "toutes";
 
-const jour = (d: string | null) => (d ? d.split("-").reverse().join("/") : "");
 const somme = (liste: FactureSuivie[]) => liste.reduce((t, f) => t + (f.montant ?? 0), 0);
 
 function FacturesPage() {
@@ -108,21 +108,20 @@ function FacturesPage() {
   const payees = de("payee");
   const aujourdhui = new Date().toLocaleDateString("sv", { timeZone: "Europe/Paris" });
   const echues = suivies.filter((f) => estEchue(f, aujourdhui));
-  const affichees = useMemo(() => {
-    const liste =
+  const affichees = useMemo(
+    () =>
       vue === "toutes"
-        ? [...perimetre]
+        ? perimetre
         : vue === "a_part"
           ? perimetre.filter((f) => f.aPart)
           : perimetre.filter((f) => {
               if (f.aPart) return false;
               const e = etatFacture(f);
               return vue === "payees" ? e === "payee" : e === "a_viser" || e === "en_validation";
-            });
-    return liste.sort((a, b) => (a.date_echeance ?? "").localeCompare(b.date_echeance ?? ""));
-  }, [perimetre, vue]);
+            }),
+    [perimetre, vue],
+  );
   const choisies = affichees.filter((f) => coches.has(f.id));
-  const toutCoche = affichees.length > 0 && choisies.length === affichees.length;
   const cocher = (ids: string[], oui: boolean) =>
     setCoches((avant) => {
       const apres = new Set(avant);
@@ -245,86 +244,14 @@ function FacturesPage() {
                 </Button>
               </div>
             ) : null}
-            <div className="overflow-x-auto rounded-xl border bg-card">
-              <table className="w-full text-sm">
-                <thead className="border-b text-left text-xs text-muted-foreground">
-                  <tr>
-                    <th className="w-10 px-3 py-2">
-                      <input
-                        type="checkbox"
-                        aria-label="Cocher toutes les factures affichées"
-                        checked={toutCoche}
-                        onChange={(e) =>
-                          cocher(
-                            affichees.map((f) => f.id),
-                            e.target.checked,
-                          )
-                        }
-                      />
-                    </th>
-                    {[
-                      "Facture",
-                      "Commande",
-                      "Objet",
-                      "Entreprise",
-                      "Montant",
-                      "État",
-                      "Échéance",
-                    ].map((t) => (
-                      <th key={t} className="whitespace-nowrap px-3 py-2 font-medium">
-                        {t}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {affichees.map((f) => (
-                    <tr key={f.id} className="border-b last:border-0">
-                      <td className="px-3 py-2">
-                        <input
-                          type="checkbox"
-                          aria-label={`Cocher la facture ${f.reference ?? f.numero_facture}`}
-                          checked={coches.has(f.id)}
-                          onChange={(e) => cocher([f.id], e.target.checked)}
-                        />
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-2">
-                        {f.reference ?? f.numero_facture}
-                      </td>
-                      <td className="tabnum px-3 py-2">{f.numero_commande}</td>
-                      <td className="px-3 py-2">
-                        {f.aPart ? (
-                          <span className="mr-2 whitespace-nowrap rounded border px-1.5 text-xs">
-                            {LIBELLE_A_PART[f.aPart]}
-                          </span>
-                        ) : null}
-                        {f.commande ? (
-                          `${f.commande.tranche_code ?? ""} ${f.commande.descriptif ?? ""}`
-                        ) : (
-                          <span className="text-muted-foreground">
-                            {f.categorie === "syndic" ? "Appel de fonds" : "Commande hors suivi"}
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-3 py-2">{f.fournisseur}</td>
-                      <td className="tabnum whitespace-nowrap px-3 py-2">{money2(f.montant)}</td>
-                      <td className="whitespace-nowrap px-3 py-2">
-                        {LIBELLE_ETAT[etatFacture(f)]}
-                      </td>
-                      <td
-                        className={`tabnum px-3 py-2 ${estEchue(f, aujourdhui) ? "font-semibold text-destructive" : ""}`}
-                      >
-                        {jour(f.date_echeance)}
-                        {estEchue(f, aujourdhui) ? " · échue" : ""}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              {affichees.length === 0 ? (
-                <p className="p-4 text-sm text-muted-foreground">Aucune facture dans cette vue.</p>
-              ) : null}
-            </div>
+            <TableauFactures
+              key={vue === "a_part" ? "a_part" : "liste"}
+              factures={affichees}
+              groupees={vue === "a_part"}
+              coches={coches}
+              surCocher={cocher}
+              aujourdhui={aujourdhui}
+            />
           </>
         )}
       </main>

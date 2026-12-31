@@ -67,4 +67,9 @@ test("une facture visée compte comme facturée, sans dépasser l'engagé", () =
     r.map((c) => c.paye),
     [600, 500, null],
   );
+  // Visée en totalité : travaux réalisés. Un acompte ne change pas leur état.
+  assert.deepEqual(
+    r.map((c) => (c as { etat_travaux?: string }).etat_travaux),
+    [undefined, "Terminés", undefined],
+  );
 });

@@ -1583,7 +1583,8 @@ function DashboardTravauxPage() {
                               <td
                                 className={cn(
                                   "tabnum whitespace-nowrap text-right font-medium",
-                                  row.budget &&
+                                  cleBudget(row) &&
+                                    row.budget &&
                                     (row.engage ?? 0) > row.budget &&
                                     "text-destructive",
                                 )}

@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { toutLire } from "@/lib/lecture";
-import { comparerFactures, type Facture } from "./index";
+import { comparerFactures, motifAPart, type Facture, type MotifAPart } from "./index";
 
 const texte = z.string().nullable();
 const factureSchema = z.object({
@@ -63,15 +63,24 @@ export type FactureSuivie = Facture & {
   categorie?: string | null;
   /** Commande connue du suivi annuel : tranche et objet. */
   commande: { tranche_code: string | null; descriptif: string | null } | null;
+  /** Hors du suivi pour une raison normale : syndic, HO, PMR ou autre secteur. */
+  aPart: MotifAPart | null;
 };
 
 export const getFactures = createServerFn({ method: "GET" }).handler(async () => {
   const { supabaseAdmin } = await import("@/integrations/supabase-ext/client.server");
   const db = supabaseAdmin as any;
-  const [factures, commandes] = await Promise.all([
+  const [factures, commandes, exportees] = await Promise.all([
     toutLire(() => db.from("travaux_factures").select("*")),
     toutLire(() =>
       db.from("travaux_commandes").select("id, numero_commande, tranche_code, descriptif"),
+    ),
+    toutLire(() =>
+      db
+        .from("psp_import_rows")
+        .select(
+          "id, numero_commande_interne, nature_analytique, descriptif:donnees_brutes->>descriptif",
+        ),
     ),
   ]);
   if (factures.error) throw new Error(`Lecture des factures : ${factures.error.message}`);
@@ -82,9 +91,17 @@ export const getFactures = createServerFn({ method: "GET" }).handler(async () =>
       { tranche_code: c.tranche_code, descriptif: c.descriptif },
     ]),
   );
-  return (factures.data ?? []).map((f: any) => ({
-    ...f,
-    montant: f.montant == null ? null : Number(f.montant),
-    commande: parNumero.get(String(f.numero_commande)) ?? null,
-  })) as FactureSuivie[];
+  if (exportees.error) throw new Error(`Lecture de l'export : ${exportees.error.message}`);
+  const parExport = new Map<string, any>(
+    (exportees.data ?? []).map((c: any) => [String(c.numero_commande_interne), c]),
+  );
+  return (factures.data ?? []).map((f: any) => {
+    const commande = parNumero.get(String(f.numero_commande)) ?? null;
+    return {
+      ...f,
+      montant: f.montant == null ? null : Number(f.montant),
+      commande,
+      aPart: motifAPart(f, !!commande, parExport),
+    };
+  }) as FactureSuivie[];
 });

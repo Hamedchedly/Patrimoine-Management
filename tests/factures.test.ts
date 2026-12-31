@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  motifAPart,
   avecFacturesVisees,
   comparerFactures,
   etatFacture,
@@ -71,5 +72,25 @@ test("une facture visée compte comme facturée, sans dépasser l'engagé", () =
   assert.deepEqual(
     r.map((c) => (c as { etat_travaux?: string }).etat_travaux),
     [undefined, "Terminés", undefined],
+  );
+});
+
+test("factures à part : syndic, HO, PMR et autre secteur", () => {
+  const exportees = new Map([
+    ["1", { nature_analytique: "HO", descriptif: "Recherche de fuite" }],
+    ["2", { nature_analytique: "CP", descriptif: "Travaux d'adaptation PMR" }],
+    ["3", { nature_analytique: "CP", descriptif: "Pompe de relevage" }],
+  ]);
+  const motif = (numero_commande: string, dansSuivi = false) =>
+    motifAPart({ numero_commande }, dansSuivi, exportees);
+  assert.equal(motif("1"), "HO");
+  assert.equal(motif("2"), "PMR");
+  assert.equal(motif("3"), null); // vraie commande manquante au suivi
+  assert.equal(motif("9"), "autre_secteur");
+  assert.equal(motif("9", true), null);
+  assert.equal(motifAPart({ numero_commande: "9" }, false, new Map()), null);
+  assert.equal(
+    motifAPart({ numero_commande: "3", categorie: "syndic" }, true, exportees),
+    "syndic",
   );
 });

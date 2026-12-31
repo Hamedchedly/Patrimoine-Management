@@ -1,5 +1,5 @@
 /** Lecture de l'export « Factures ER » et règles de suivi de la facturation. */
-import { ECART_ARRONDI } from "../travaux/suivi.stats.ts";
+import { categorieAPart, ECART_ARRONDI } from "../travaux/suivi.stats.ts";
 import { chargerXlsx } from "../xlsx.ts";
 
 export type Facture = {
@@ -150,4 +150,29 @@ export const avecFacturesVisees = <
     const totale = Number(c.engage) > 0 && facture >= Number(c.engage) - ECART_ARRONDI;
     return { ...c, paye: facture, ...(totale ? { etat_travaux: "Terminés" } : {}) };
   });
+};
+
+export type MotifAPart = "syndic" | "HO" | "PMR" | "autre_secteur";
+
+export const LIBELLE_A_PART: Record<MotifAPart, string> = {
+  syndic: "Syndic",
+  HO: "Honoraires (HO)",
+  PMR: "PMR",
+  autre_secteur: "Autre secteur",
+};
+
+/**
+ * Ce qui met une facture à part du suivi annuel : un appel de fonds de syndic, une commande HO ou
+ * PMR, ou une commande que l'export des commandes ne contient pas (autre secteur ou projet).
+ * `exportees` vide : aucun export chargé, on ne conclut rien sur le secteur.
+ */
+export const motifAPart = (
+  f: { numero_commande?: string | null; categorie?: string | null },
+  dansSuivi: boolean,
+  exportees: ReadonlyMap<string, { nature_analytique?: string | null; descriptif?: string | null }>,
+): MotifAPart | null => {
+  if (f.categorie === "syndic") return "syndic";
+  if (dansSuivi || !f.numero_commande || exportees.size === 0) return null;
+  const commande = exportees.get(f.numero_commande);
+  return commande ? categorieAPart(commande) : "autre_secteur";
 };

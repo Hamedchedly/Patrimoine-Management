@@ -39,6 +39,8 @@ export type FactureAlerte = {
   etat: EtatFacture;
   connue: boolean;
   categorie?: string | null;
+  /** Syndic, HO, PMR ou autre secteur : son absence du suivi est normale. */
+  aPart?: string | null;
   date_facture?: string | null;
 };
 
@@ -245,7 +247,7 @@ export function calculerAlertes(
         choix: ["Je la vise", "Je la conteste"],
       });
     // Une commande de l'export est déjà signalée ci-dessus, ou son absence est normale.
-    if (f.connue || f.etat === "annulee" || f.categorie === "syndic") continue;
+    if (f.connue || f.etat === "annulee" || f.categorie === "syndic" || f.aPart) continue;
     if (absentes.has(f.numero_commande ?? "")) continue;
     if (f.date_facture && new Date(f.date_facture).getTime() < debut) continue;
     alertes.push({

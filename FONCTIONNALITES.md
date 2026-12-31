@@ -83,7 +83,8 @@
 
 | ID | Fonctionnalité | Règles / comportement | À vérifier |
 | --- | --- | --- | --- |
-| NAV-01 | Menu latéral permanent et barre du haut | Quatre rubriques : Pilotage (Vue d'ensemble, Opérations avec compteur à rapprocher, Programmation, Budgets), Gestion technique (Commandes, Facturation, Alertes, Courriers), Référentiels (Patrimoine, Fournisseurs), Administration (Imports et données, Paramètres, Signalements). En bas : date des données, signaler un problème, réduire. Icônes seules sur tablette, tiroir sur téléphone ; le choix réduit/ouvert est gardé dans le navigateur. Barre du haut : fil d'Ariane cliquable, recherche (Ctrl+K), exercice, notifications, « Créer » | [ ] Lien actif surligné · [ ] Le tiroir se ferme au clic |
+| NAV-01 | Menu latéral permanent et barre du haut | Quatre rubriques : Pilotage (Vue d'ensemble, Opérations avec compteur à rapprocher, Programmation, Budgets), Gestion technique (Commandes, Facturation, Alertes, Courriers), Référentiels (Patrimoine, Fournisseurs), Administration (Imports et données, Paramètres, Signalements). En bas : date des données, mode sombre, signaler un problème, réduire. Icônes seules sur tablette, tiroir sur téléphone ; le choix réduit/ouvert est gardé dans le navigateur. Barre du haut : fil d'Ariane cliquable, recherche (Ctrl+K), exercice, notifications, « Créer » | [ ] Lien actif surligné · [ ] Le tiroir se ferme au clic |
+| NAV-01 bis | Mode sombre (`lib/theme.ts`) | Bouton en bas du menu ; clair par défaut, choix gardé dans le navigateur et posé avant le premier affichage | [ ] Pas d'éclair blanc au rechargement |
 | NAV-02 | Exercice commun (`ChoixExercice`) | Choisi une seule fois dans la barre du haut, porté par l'adresse de la page (`exercice`, ou `de` et `a` pour Budgets) et gardé d'une page à l'autre. Affiché seulement sur Vue d'ensemble, Opérations et Budgets ; Budgets garde en plus son curseur de plusieurs années | [ ] Changer d'exercice vide la sélection d'opérations |
 | NAV-03 | Imports | Menu « Imports et données » : dépôt d'un fichier reconnu automatiquement, puis Patrimoine (ISIS), Suivi annuel ou Historique CMD | [ ] Liens fonctionnels |
 | NAV-04 | Admin › Paramètres | Ouvre `ParametresDialog` : référentiel Chargés clientèle et Corps d'état | [ ] Dialogue s'ouvre / se ferme · [ ] Modifications persistées |
@@ -264,6 +265,15 @@ Paramètres d'URL : `commande` (fiche ouverte), `de`, `a` (bornes d'années). Re
 | CMD-PAN | Fiche commande | S'ouvre en panneau latéral | [ ] — |
 
 ---
+
+### 7.0 Alertes (`/alertes`) et courriers (`/courriers`)
+
+| ID | Fonctionnalité | Règles | À vérifier |
+| --- | --- | --- | --- |
+| ALE-01 | Alertes à traiter | Calculées par `calculerAlertes`, regroupées par type et rangées par priorité (`REGLES_ALERTE`) : d'abord factures à viser, lignes dépassées, montants différents ; puis non commandé, absences du SUIVSECT ; enfin sans facture, doublons possibles. Filtres par type, année et texte ; liens vers la commande, la tranche ou les factures | [ ] Même compte qu'à l'accueil |
+| ALE-02 | Répondre | Une résolution proposée, une autre réponse écrite, ou les deux ; la réponse est enregistrée puis appliquée à part | [ ] Les alertes persistantes restent affichées avec la réponse |
+| ALE-03 | Demander une correction · Vos réponses | Remarque libre sans alerte ; onglet des réponses avec leur état (à appliquer, appliqué) | [ ] — |
+| COU-01 | Courriers | Un courrier par sous-secteur pour les travaux à venir de l'année : liste à gauche (e-mail manquant signalé), courrier complet à droite ; copier le texte ou l'ouvrir dans la messagerie | [ ] Rien n'est envoyé par le site |
 
 ### 7.1 Préparation des travaux et devis reçus
 

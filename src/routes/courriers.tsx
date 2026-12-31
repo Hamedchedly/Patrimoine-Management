@@ -6,9 +6,10 @@ import { useServerFn } from "@tanstack/react-start";
 import { Copy, Mail } from "lucide-react";
 import { toast } from "sonner";
 
-import PageHeader from "@/components/PageHeader";
+import PageHeader, { LARGEUR_PAGE } from "@/components/PageHeader";
 import { ParametresDialog } from "@/components/ParametresDialog";
 import { EtatChargement, EtatErreur, EtatVide } from "@/components/commun/Etats";
+import { Segments } from "@/components/commun/Segments";
 import { useLignesOperations } from "@/components/operations/useLignesOperations";
 import { Button } from "@/components/ui/button";
 import { exerciceCourant } from "@/lib/dates";
@@ -21,6 +22,7 @@ import {
 import { getDestinataires } from "@/lib/pilotage/courriers.functions";
 import { getPspChargesClientele } from "@/lib/psp/prep.data.functions";
 import { datesDe } from "@/lib/pilotage/pastille";
+import { cn } from "@/lib/utils";
 import type { LigneRegistreAnnuel } from "@/lib/psp/suivi.view";
 
 export const Route = createFileRoute("/courriers")({
@@ -44,6 +46,7 @@ function CourriersPage() {
   );
   const queryClient = useQueryClient();
   const [parametres, setParametres] = useState(false);
+  const [choix, setChoix] = useState<string | null>(null);
 
   const lignes = useMemo(() => {
     const parTranche = new Map(
@@ -78,24 +81,26 @@ function CourriersPage() {
   const erreur = ops.error ?? registre.error;
   const parSousSecteur = new Map((destinataires.data ?? []).map((d) => [d.sous_secteur, d]));
 
+  const courrier = groupes.find(([k]) => k === choix) ?? groupes[0];
+
   return (
     <div className="pb-12">
       <PageHeader
+        largeur="large"
         title="Courriers"
-        subtitle="Un courrier par sous-secteur, au chargé de clientèle avec sa responsable en copie. Il s'ouvre dans votre messagerie : rien ne part sans vous."
+        subtitle="Un courrier par sous-secteur. Il s'ouvre dans votre messagerie : rien ne part sans vous."
       >
-        <select
-          aria-label="Année"
-          className="h-9 rounded-md border bg-card px-2 text-sm"
-          value={annee}
-          onChange={(e) => setAnnee(Number(e.target.value))}
-        >
-          {[courant - 1, courant, courant + 1].map((a) => (
-            <option key={a}>{a}</option>
-          ))}
-        </select>
+        <Segments
+          label="Année"
+          valeur={String(annee)}
+          surChange={(v) => setAnnee(Number(v))}
+          options={[courant - 1, courant, courant + 1].map((a) => ({
+            valeur: String(a),
+            label: String(a),
+          }))}
+        />
       </PageHeader>
-      <main className="w-full space-y-4 px-4 py-6 sm:px-6">
+      <main className={cn(LARGEUR_PAGE.large, "py-4")}>
         {erreur || destinataires.error ? (
           <EtatErreur erreur={erreur ?? destinataires.error} />
         ) : !ops.data || !registre.data || !destinataires.data ? (
@@ -103,17 +108,54 @@ function CourriersPage() {
         ) : groupes.length === 0 ? (
           <EtatVide titre="Rien à annoncer" texte={`Aucun travail à venir en ${annee}.`} />
         ) : (
-          groupes.map(([sousSecteur, liste]) => (
-            <Courrier
-              key={`${sousSecteur}-${parSousSecteur.has(sousSecteur)}`}
-              annee={annee}
-              sousSecteur={sousSecteur}
-              lignes={liste}
-              destinataires={parSousSecteur.get(sousSecteur)}
-              nom={nomParSousSecteur.get(sousSecteur) ?? null}
-              surModifier={() => setParametres(true)}
-            />
-          ))
+          <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-[17rem_minmax(0,1fr)]">
+            <nav
+              aria-label="Sous-secteurs"
+              className="flex gap-1 overflow-x-auto rounded-lg border bg-card p-1.5 md:sticky md:top-16 md:flex-col"
+            >
+              {groupes.map(([sousSecteur, liste]) => {
+                const nom = nomParSousSecteur.get(sousSecteur) ?? liste.find((l) => l.cc)?.cc;
+                const choisi = sousSecteur === courrier?.[0];
+                return (
+                  <button
+                    key={sousSecteur}
+                    type="button"
+                    aria-pressed={choisi}
+                    onClick={() => setChoix(sousSecteur)}
+                    className={cn(
+                      "min-w-48 shrink-0 cursor-pointer rounded-md px-2.5 py-1.5 text-left text-sm transition-colors",
+                      choisi ? "bg-accent text-accent-foreground" : "hover:bg-muted",
+                    )}
+                  >
+                    <span className="flex justify-between gap-2 font-medium">
+                      Sous-secteur {sousSecteur}
+                      <span className="tabnum text-xs font-normal text-muted-foreground">
+                        {liste.length} travaux
+                      </span>
+                    </span>
+                    <span className="block text-xs text-muted-foreground">
+                      {nom ?? "Chargé de clientèle à renseigner"}
+                    </span>
+                    {parSousSecteur.get(sousSecteur)?.charge_email ? null : (
+                      <span className="block text-xs font-medium text-warning-text">
+                        E-mail à saisir
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </nav>
+            {courrier ? (
+              <Courrier
+                annee={annee}
+                sousSecteur={courrier[0]}
+                lignes={courrier[1]}
+                destinataires={parSousSecteur.get(courrier[0])}
+                nom={nomParSousSecteur.get(courrier[0]) ?? null}
+                surModifier={() => setParametres(true)}
+              />
+            ) : null}
+          </div>
         )}
       </main>
       {parametres ? (
@@ -154,8 +196,11 @@ function Courrier({
   const { sujet, corps } = texteCourrier(annee, sousSecteur, valeurs.charge_nom, lignes);
   const lien = lienCourrier(valeurs, sujet, corps);
   return (
-    <section aria-label={`Sous-secteur ${sousSecteur}`} className="rounded-lg border bg-card p-4">
-      <header className="mb-3 flex flex-wrap items-center gap-2">
+    <section
+      aria-label={`Sous-secteur ${sousSecteur}`}
+      className="min-w-0 overflow-hidden rounded-lg border bg-card"
+    >
+      <header className="flex flex-wrap items-center gap-2 border-b px-4 py-2.5">
         <h2 className="mr-auto text-sm font-semibold">
           Sous-secteur {sousSecteur} · {lignes.length} travaux
         </h2>
@@ -174,28 +219,31 @@ function Courrier({
           </a>
         </Button>
       </header>
-      <p className="text-sm">
-        À : <Personne nom={valeurs.charge_nom} email={valeurs.charge_email} />. Copie :{" "}
-        <Personne nom={valeurs.responsable_nom} email={valeurs.responsable_email} />.{" "}
+      <dl className="grid grid-cols-[4rem_minmax(0,1fr)_auto] gap-x-3 gap-y-1 border-b px-4 py-3 text-sm">
+        <dt className="text-muted-foreground">À</dt>
+        <dd>
+          <Personne nom={valeurs.charge_nom} email={valeurs.charge_email} />
+        </dd>
         <button
           type="button"
           onClick={surModifier}
-          className="cursor-pointer underline underline-offset-2"
+          className="cursor-pointer font-medium text-primary hover:underline"
         >
           Modifier
         </button>
-      </p>
+        <dt className="text-muted-foreground">Copie</dt>
+        <dd className="col-span-2">
+          <Personne nom={valeurs.responsable_nom} email={valeurs.responsable_email} />
+        </dd>
+        <dt className="text-muted-foreground">Objet</dt>
+        <dd className="col-span-2">{sujet}</dd>
+      </dl>
       {!lien.complet ? (
-        <p className="mt-2 text-xs text-muted-foreground">
+        <p className="border-b bg-warning/10 px-4 py-2 text-sm">
           La liste est longue : copiez le texte, puis collez-le dans le courrier ouvert.
         </p>
       ) : null}
-      <details className="mt-2 text-sm">
-        <summary className="cursor-pointer text-muted-foreground">Lire le courrier</summary>
-        <pre className="mt-2 whitespace-pre-wrap rounded-md bg-muted p-3 font-sans text-sm">
-          {corps}
-        </pre>
-      </details>
+      <pre className="whitespace-pre-wrap px-4 py-4 font-sans text-sm leading-relaxed">{corps}</pre>
     </section>
   );
 }

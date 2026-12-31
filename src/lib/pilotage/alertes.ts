@@ -16,9 +16,47 @@ export const TYPES_ALERTE = {
 } as const;
 export type TypeAlerte = keyof typeof TYPES_ALERTE;
 
+/** Ordre de traitement, et la règle qui déclenche chaque alerte en une phrase. */
+export const PRIORITES = { haute: "À traiter d'abord", normale: "À trancher", basse: "À vérifier" };
+export type Priorite = keyof typeof PRIORITES;
+export const REGLES_ALERTE: Record<TypeAlerte, { priorite: Priorite; pourquoi: string }> = {
+  a_viser: { priorite: "haute", pourquoi: "Ces factures attendent votre visa." },
+  depassement: {
+    priorite: "haute",
+    pourquoi: "L'engagé dépasse le prévu de plus de 5 % et de plus de 100 €.",
+  },
+  montants: {
+    priorite: "haute",
+    pourquoi: "La même ligne budget porte des montants différents : le prévu est incertain.",
+  },
+  non_commandee: {
+    priorite: "normale",
+    pourquoi: "Un budget est prévu, mais aucune commande n'est passée.",
+  },
+  absente_suivi: {
+    priorite: "normale",
+    pourquoi: "La commande est dans l'export des commandes, pas dans le SUIVSECT importé.",
+  },
+  sans_commande: {
+    priorite: "normale",
+    pourquoi: "La facture cite une commande que le SUIVSECT importé ne contient pas.",
+  },
+  sans_facture: {
+    priorite: "basse",
+    pourquoi: "La commande est passée, mais aucune facture n'est arrivée.",
+  },
+  doublon: {
+    priorite: "basse",
+    pourquoi: "Une ligne sans commande et une commande portent le même libellé.",
+  },
+};
+
 export type Alerte = {
   cle: string;
   type: TypeAlerte;
+  /** Commande ou tranche à ouvrir pour vérifier. */
+  commande?: string | null;
+  tranche?: string | null;
   /** Exercice concerné, pour filtrer. */
   annee: number | null;
   titre: string;
@@ -137,6 +175,7 @@ export function calculerAlertes(
       alertes.push({
         cle: `montants:${k}`,
         type: "montants",
+        tranche: premiere.tranche,
         annee: premiere.annee,
         titre: nom,
         detail: `Montants trouvés : ${montants.map(money0).join(" et ")}.`,
@@ -148,6 +187,7 @@ export function calculerAlertes(
       alertes.push({
         cle: `depassement:${k}`,
         type: "depassement",
+        tranche: premiere.tranche,
         annee: premiere.annee,
         titre: nom,
         detail: `${money0(engage)} engagés pour ${money0(budget)} prévus. ${liste.map(libelle).join(" ; ")}`,
@@ -171,6 +211,8 @@ export function calculerAlertes(
     alertes.push({
       cle: `doublon:${l.id}`,
       type: "doublon",
+      tranche: l.tranche,
+      commande: jumelle.numero_commande,
       annee: l.annee,
       titre: `Tranche ${l.tranche ?? "?"} · ${libelle(l)}`,
       detail: `Une ligne sans commande (${money0(l.budget ?? 0)}) et la commande ${jumelle.numero_commande} portent le même libellé.`,
@@ -182,6 +224,7 @@ export function calculerAlertes(
     alertes.push({
       cle: `non_commandee:${l.id}`,
       type: "non_commandee",
+      tranche: l.tranche,
       annee: l.annee,
       titre: `Tranche ${l.tranche ?? "?"} · ${libelle(l)}`,
       detail: `${money0(l.budget ?? 0)} prévus en ${l.annee}, aucune commande.`,
@@ -197,6 +240,8 @@ export function calculerAlertes(
     alertes.push({
       cle: `sans_facture:${l.numero_commande}`,
       type: "sans_facture",
+      tranche: l.tranche,
+      commande: l.numero_commande,
       annee: l.annee,
       titre: `Commande ${l.numero_commande} · tranche ${l.tranche ?? "?"} · ${libelle(l)}`,
       detail: `${money0(l.engage || l.budget || 0)} commandés en ${l.annee}, rien de facturé.`,
@@ -241,6 +286,7 @@ export function calculerAlertes(
       alertes.push({
         cle: `a_viser:${f.numero_facture}`,
         type: "a_viser",
+        commande: f.connue ? f.numero_commande : null,
         annee,
         titre,
         detail: `Commande ${f.numero_commande ?? "?"}${f.date_echeance ? `, échéance le ${jourFr(f.date_echeance)}` : ""}.`,

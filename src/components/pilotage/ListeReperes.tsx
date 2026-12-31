@@ -8,19 +8,14 @@ import { useLignesOperations } from "@/components/operations/useLignesOperations
 import Panneau, { LIEN_PANNEAU } from "@/components/pilotage/Panneau";
 import { Badge } from "@/components/ui/badge";
 import { getFactures } from "@/lib/factures/functions";
+import { money0 } from "@/lib/formats";
 import {
   activiteRecente,
+  jourLisible,
   jourParis,
   prochainesEcheances,
   type Repere,
 } from "@/lib/pilotage/cockpit";
-
-const jourCourt = (d: string) =>
-  new Date(`${d}T00:00:00Z`).toLocaleDateString("fr-FR", {
-    day: "numeric",
-    month: "short",
-    timeZone: "UTC",
-  });
 
 function useReperes(annee: number | undefined) {
   const donnees = useLignesOperations(annee);
@@ -61,7 +56,7 @@ function Liste({
         const contenu: ReactNode = (
           <>
             <span className="tabnum w-14 shrink-0 text-xs text-muted-foreground">
-              {jourCourt(r.date)}
+              {jourLisible(r.date)}
             </span>
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-medium">{r.texte}</span>
@@ -69,6 +64,9 @@ function Liste({
                 <span className="block truncate text-xs text-muted-foreground">{r.detail}</span>
               ) : null}
             </span>
+            {r.montant != null ? (
+              <span className="tabnum shrink-0 text-sm">{money0(r.montant)}</span>
+            ) : null}
             <Badge variant={r.ton}>{r.type}</Badge>
           </>
         );
@@ -115,9 +113,12 @@ export function Echeances({ annee }: { annee: number | undefined }) {
     <Panneau
       titre="Prochaines échéances"
       compte={pret ? reperes.length : undefined}
-      action={<span className="text-xs text-muted-foreground">45 jours</span>}
-      className="max-h-96"
+      action={<span className="text-xs text-muted-foreground">45 prochains jours</span>}
+      className="xl:max-h-[32rem]"
     >
+      <p className="border-b px-4 py-2 text-xs text-muted-foreground">
+        Débuts et fins de travaux, réponses de devis attendues, factures à viser ou à payer.
+      </p>
       <Liste
         reperes={reperes}
         pret={pret}

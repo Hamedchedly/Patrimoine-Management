@@ -868,7 +868,7 @@ function FournisseurFiche() {
                         <thead>
                           <tr>
                             <EnTeteTri cle="corps_etat" tri={triAfficheAct} surTri={triClickAct}>
-                              Corps d'état
+                              Lot de travaux
                             </EnTeteTri>
                             <EnTeteTri
                               cle="commandes"
@@ -965,7 +965,7 @@ function FournisseurFiche() {
                     {editActivites && activitesDisponibles ? (
                       <div className="border-t p-3">
                         <p className="mb-2 text-xs font-semibold text-muted-foreground">
-                          Ajouter un corps d'état
+                          Ajouter un lot de travaux
                         </p>
                         <div className="flex flex-wrap items-end gap-2">
                           <div className="relative min-w-[240px] flex-1">

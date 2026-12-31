@@ -87,13 +87,13 @@ const SECTIONS: Array<{ titre: string; entrees: Array<Lien | Commande> }> = [
     entrees: [
       { to: ROUTES.accueil, label: LABELS.accueil, exact: true, icone: LayoutDashboard },
       { to: ROUTES.operations, label: LABELS.operations, icone: ClipboardList },
-      { to: ROUTES.preparation, label: LABELS.preparation, icone: CalendarRange },
       { to: ROUTES.dashboard, label: LABELS.dashboard, icone: Wallet },
     ],
   },
   {
     titre: "Gestion technique",
     entrees: [
+      { to: ROUTES.preparation, label: LABELS.preparation, icone: CalendarRange },
       { to: ROUTES.donnees, label: LABELS.donnees, icone: History },
       { to: ROUTES.factures, label: LABELS.factures, icone: ReceiptText },
       { to: ROUTES.alertes, label: LABELS.alertes, icone: TriangleAlert },

@@ -77,6 +77,17 @@ test("un lien qui ne porte que la tranche ou l'adresse retrouve sa place", () =>
     tranche: "1100",
     rue: "2 RUE DES TILLEULS",
   });
+  // Liens des fiches fournisseur : ville écrite autrement, adresse abrégée ou inconnue.
+  const lieu = { ville: "Valmont", tranche: "1100", rue: "10 rue des tilleuls" };
+  assert.deepEqual(completerLieu(LOTS, lieu), {
+    ville: "VALMONT",
+    tranche: "1100",
+    rue: "10 RUE DES TILLEULS",
+  });
+  assert.deepEqual(completerLieu(LOTS, { ...lieu, rue: "99 RUE ABSENTE" }), {
+    ville: "VALMONT",
+    tranche: "1100",
+  });
   assert.deepEqual(completerLieu(LOTS, { tranche: "9999" }), { tranche: "9999" });
   assert.deepEqual(completerLieu(LOTS, {}), {});
 });

@@ -91,26 +91,24 @@ export const numeroDe = (entree: Entree, rue: string): string =>
     : entree.libelle;
 
 /**
- * Complète un lieu incomplet (lien ne portant que la tranche, ou que l'adresse) d'après les lots.
- * Un lieu introuvable est rendu tel quel : l'écran dit alors qu'il n'y a aucun lot.
+ * Place exacte d'un lieu donné par un lien : adresse abrégée ou écrite autrement, tranche ou
+ * adresse seule, ville absente ou différente. À défaut de l'adresse, sa tranche. Un lieu
+ * introuvable est rendu tel quel : l'écran dit alors qu'il n'y a aucun lot.
  */
 export function completerLieu(lots: LotItem[], lieu: Lieu): Lieu {
-  if (lieu.rue ? lieu.ville && lieu.tranche : !lieu.tranche || lieu.ville) return lieu;
-  const trouve =
-    lotsDuLieu(lots, lieu)[0] ??
-    lots.find(
-      (l) =>
-        (!lieu.ville || villeDe(l) === lieu.ville) &&
-        (!lieu.tranche || trancheDe(l) === lieu.tranche) &&
-        !!lieu.rue &&
-        contientMots(normaliserRecherche(l.adresse), normaliserRecherche(lieu.rue)),
-    );
-  if (!trouve) return lieu;
-  return {
-    ville: villeDe(trouve),
-    tranche: trancheDe(trouve),
-    ...(lieu.rue ? { rue: adresseDe(trouve) } : {}),
-  };
+  if (!lieu.rue && !lieu.tranche) return lieu;
+  const saisie = normaliserRecherche(lieu.rue);
+  const vise = (l: LotItem) => contientMots(normaliserRecherche(l.adresse), saisie);
+  const { ville, tranche } = lieu;
+  const situe = lotsDuLieu(lots, { ville, tranche });
+  const deTranche = tranche && !situe.length ? lotsDuLieu(lots, { tranche }) : situe;
+  const adresse = lieu.rue
+    ? (deTranche.find((l) => adresseDe(l) === lieu.rue) ?? deTranche.find(vise))
+    : undefined;
+  if (adresse)
+    return { ville: villeDe(adresse), tranche: trancheDe(adresse), rue: adresseDe(adresse) };
+  const premier = tranche ? deTranche[0] : undefined;
+  return premier ? { ville: villeDe(premier), tranche: trancheDe(premier) } : lieu;
 }
 
 export const lotsDuLieu = (lots: LotItem[], lieu: Lieu): LotItem[] =>

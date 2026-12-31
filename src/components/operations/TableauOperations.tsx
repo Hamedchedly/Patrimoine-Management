@@ -7,6 +7,7 @@ import {
   EtatOperation,
   PastilleSuivi,
   type ActionsLigne,
+  RepereDemande,
 } from "@/components/operations/CarteOperation";
 import { EtiquetteTranche } from "@/components/tranches/EtiquetteTranche";
 import { Button } from "@/components/ui/button";
@@ -170,6 +171,9 @@ export default function TableauOperations({
                     {l.nature ?? "Sans description"}
                   </button>
                   <span className="block text-xs text-muted-foreground">{l.corps_etat}</span>
+                  <span className="block max-w-md">
+                    <RepereDemande ligne={l} />
+                  </span>
                 </td>
                 <td className="tabnum align-top">{l.ligne_budget ?? "Hors PSP"}</td>
                 <td className="align-top">{l.cc ?? "—"}</td>

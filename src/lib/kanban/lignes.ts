@@ -19,6 +19,7 @@ import {
 import { commandeReelleDepuisLigne, type CarteCommandeReelle } from "./reelles.ts";
 import type { LigneRegistreAnnuel } from "../psp/suivi.view.ts";
 import { statutExecutionDepuisCommandes, type SuiviOperationVue } from "../psp/suivi.foundation.ts";
+import { engagementDe } from "../pilotage/planning.ts";
 import { estNonRealisee, totaliser } from "../travaux/suivi.stats.ts";
 
 type Commun = {
@@ -44,6 +45,10 @@ type Commun = {
   signaleeTerminee: boolean;
   /** Programmée mais pas faite : gardée pour mémoire, sortie des listes à faire. */
   nonRealisee?: boolean;
+  /** Opération marquée prioritaire dans la programmation. */
+  urgent?: boolean;
+  /** Date de réalisation promise ou demande en attente. */
+  engagement?: string | null;
 };
 export type LigneOperation = Commun &
   ({ kind: "op"; carte: CarteKanban } | { kind: "cmd"; carte: CarteCommandeReelle });
@@ -144,6 +149,8 @@ export function construireLignesOperations({
       engage: l.engage,
       paye: l.paye,
       colonne: carte.colonne,
+      urgent: op.programmation.ligne.priorite === "prioritaire",
+      engagement: engagementDe(op.programmation.ligne.remarques),
       nonRealisee:
         estNonRealisee(op.programmation.ligne.remarques) && !carte.commandePassee && !commande,
       signaleeTerminee:

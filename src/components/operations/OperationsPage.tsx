@@ -26,6 +26,8 @@ import { ChampRecherche } from "@/components/commun/ChampRecherche";
 import { suggestions } from "@/lib/pilotage/suggestions";
 import { Segments } from "@/components/commun/Segments";
 import { CLE_PREPARATION } from "@/components/operations/AvantTravaux";
+import CampagneDevis from "@/components/operations/CampagneDevis";
+import SaisirDevisDialog from "@/components/operations/SaisirDevisDialog";
 import CarteOperation, { type ActionsLigne } from "@/components/operations/CarteOperation";
 import CommandesARapprocher from "@/components/operations/CommandesARapprocher";
 import DeclarerTermineeDialog from "@/components/operations/DeclarerTermineeDialog";
@@ -105,6 +107,7 @@ export const VUES_OPERATIONS = [
   "kanban",
   "preparer",
   "planning",
+  "campagne",
   "devis-recus",
   "rapprocher",
 ] as const;
@@ -248,6 +251,8 @@ export default function OperationsPage({
   const [devisGroupes, setDevisGroupes] = useState(false);
   const [demande, setDemande] = useState(false);
   const [confirmerReport, setConfirmerReport] = useState(false);
+  /** Saisie d'un devis : opération préremplie ("" = à choisir), `null` = fermée. */
+  const [saisie, setSaisie] = useState<string | null>(null);
   useEffect(() => {
     if (!recherche.creer) return;
     setDemande(true);
@@ -400,6 +405,14 @@ export default function OperationsPage({
                   ),
                 },
                 {
+                  valeur: "campagne",
+                  label: (
+                    <>
+                      <Send aria-hidden /> Campagne de devis
+                    </>
+                  ),
+                },
+                {
                   valeur: "devis-recus",
                   label: (
                     <>
@@ -499,15 +512,14 @@ export default function OperationsPage({
         <Button variant="outline" onClick={() => setDemande(true)}>
           <Plus className="size-4" /> Nouvelle demande
         </Button>
+        <Button variant="outline" onClick={() => setSaisie("")}>
+          Saisir un devis
+        </Button>
         <Button
-          disabled={sansDevis.length === 0}
-          title="Un mail par lot de travaux, aux entreprises habituelles. Vous relisez tout avant l'envoi."
-          onClick={() => {
-            setSelection(new Set(sansDevis.map((l) => l.key)));
-            setDevisGroupes(true);
-          }}
+          title="Par lot de travaux ou ligne par ligne. Vous relisez tout avant l'envoi."
+          onClick={() => surRecherche({ vue: "campagne" })}
         >
-          <Send className="size-4" /> Demander les devis ({sansDevis.length})
+          <Send className="size-4" /> Demander des devis ({sansDevis.length})
         </Button>
       </PageHeader>
 
@@ -551,6 +563,16 @@ export default function OperationsPage({
           ) : (
             <EtatChargement libelle="Chargement de la préparation des travaux…" />
           )
+        ) : vue === "campagne" ? (
+          <CampagneDevis
+            lignes={filtrees}
+            surFiche={actions.surFiche}
+            surSaisir={setSaisie}
+            surPreparer={(cles) => {
+              setSelection(new Set(cles));
+              setDevisGroupes(true);
+            }}
+          />
         ) : vue === "devis-recus" ? (
           <DevisRecus
             devis={preparation.data?.devisRecus ?? []}
@@ -692,7 +714,7 @@ export default function OperationsPage({
                       </>
                     ) : (
                       <Button size="sm" variant="outline" onClick={() => setSelection(new Set())}>
-                        Choisir des opérations
+                        Sélectionner plusieurs lignes
                       </Button>
                     )}
                   </div>
@@ -809,6 +831,14 @@ export default function OperationsPage({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      {saisie != null ? (
+        <SaisirDevisDialog
+          operations={candidates}
+          operationInitiale={saisie}
+          onFermer={() => setSaisie(null)}
+          onEnregistre={rafraichir}
+        />
+      ) : null}
       <DevisGroupesParLotDialog
         lignes={lignesDevis}
         ouvert={devisGroupes}

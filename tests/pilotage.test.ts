@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { bornesTrimestre, engagementDe, trimestresDe } from "../src/lib/pilotage/planning.ts";
 
 import { correspond, lignesAnalyse, parAnnee } from "../src/lib/pilotage/analyse.ts";
 import { prevuReelParCorpsEtat } from "../src/lib/pilotage/ensemble.ts";
@@ -146,4 +147,15 @@ test("au-delà de la limite, les petits corps d'état sont regroupés", () => {
     r.map((x) => x.libelle),
     ["a", "Autres (2)"],
   );
+});
+
+test("planning : trimestres et dates promises", () => {
+  assert.deepEqual(bornesTrimestre(2027, 2), { debut: "2027-04-01", fin: "2027-06-30" });
+  assert.deepEqual(trimestresDe(2027, "2027-05-10", "2027-08-02"), [2, 3]);
+  assert.deepEqual(trimestresDe(2027, "2026-05-10", "2026-06-02"), []);
+  assert.equal(
+    engagementDe("Programmation retenue. [Promis 2027] Confirmé le 01/12."),
+    "Promis 2027 : Confirmé le 01/12.",
+  );
+  assert.equal(engagementDe("Programmation retenue."), null);
 });

@@ -79,6 +79,25 @@ export function EtatOperation({ ligne }: { ligne: LigneOperation }) {
   );
 }
 
+/** Urgence de l'opération et date promise ou demande en attente. */
+export function RepereDemande({ ligne }: { ligne: LigneOperation }) {
+  if (!ligne.urgent && !ligne.engagement) return null;
+  return (
+    <span className="mt-1 flex min-w-0 items-center gap-1 text-xs">
+      {ligne.urgent ? (
+        <span className="shrink-0 rounded-md bg-destructive/10 px-1.5 font-medium text-destructive">
+          Urgent
+        </span>
+      ) : null}
+      {ligne.engagement ? (
+        <span className="truncate text-warning-text" title={ligne.engagement}>
+          {ligne.engagement}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
 /** Signale les points urgents avant travaux. */
 export function BadgeAlertes({ alertes }: { alertes: AlerteChantier[] | undefined }) {
   const urgentes = (alertes ?? []).filter((a) => a.niveau === "urgent");
@@ -128,6 +147,7 @@ export default function CarteOperation({
         </p>
       ) : null}
 
+      <RepereDemande ligne={ligne} />
       <BadgeAlertes alertes={actions.alertes.get(ligne.key)} />
 
       {ligne.entreprise ? (

@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
+import { estNomARenseigner } from "@/lib/fournisseurs";
 import { toutLire } from "@/lib/lecture";
 import {
   comparerFactures,
@@ -70,6 +71,73 @@ export const classerFactures = createServerFn({ method: "POST" })
       .in("id", data.ids);
     if (error) throw new Error(`Classement des factures : ${error.message}`);
     return { nombre: data.ids.length };
+  });
+
+/**
+ * Fournisseurs cochés parmi ceux qui ont facturé : crée la fiche de ceux qui n'en ont pas, donne
+ * son nom à une fiche « À renseigner » et classe leurs factures (syndic ou entreprise).
+ */
+export const ajouterDepuisFactures = createServerFn({ method: "POST" })
+  .validator((d: unknown) =>
+    z
+      .object({
+        syndic: z.boolean(),
+        fournisseurs: z.array(z.object({ nom: z.string().min(1), numero: texte })).max(500),
+        factures: z.array(z.string().uuid()).min(1).max(5000),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase-ext/client.server");
+    const db = supabaseAdmin as any;
+    const verifier = (error: { message: string } | null, quoi: string) => {
+      if (error) throw new Error(`${quoi} : ${error.message}`);
+    };
+    const [aliases, fiches] = await Promise.all([
+      toutLire(() => db.from("fournisseur_aliases").select("*").eq("source", "travaux_commandes")),
+      toutLire(() => db.from("fournisseurs").select("*")),
+    ]);
+    verifier(aliases.error, "Lecture des identifiants");
+    verifier(fiches.error, "Lecture des fournisseurs");
+    const ficheDe = new Map<string, string>(
+      (aliases.data ?? []).map((a: any) => [
+        String(a.identifiant_source).trim(),
+        a.fournisseur_id as string,
+      ]),
+    );
+    const noms = new Map<string, string>((fiches.data ?? []).map((f: any) => [f.id, f.nom]));
+    let crees = 0;
+    for (const f of data.fournisseurs) {
+      const numero = f.numero?.trim();
+      // Sans numéro, rien ne relierait la fiche à ses factures ni à ses commandes.
+      if (!numero) continue;
+      const id = ficheDe.get(numero);
+      if (id) {
+        if (!estNomARenseigner(noms.get(id))) continue;
+        const { error } = await db.from("fournisseurs").update({ nom: f.nom }).eq("id", id);
+        verifier(error, "Nom du fournisseur");
+        continue;
+      }
+      const fiche = await db.from("fournisseurs").insert({ nom: f.nom }).select("id").single();
+      verifier(fiche.error, "Création du fournisseur");
+      const { error } = await db.from("fournisseur_aliases").insert({
+        fournisseur_id: fiche.data.id,
+        source: "travaux_commandes",
+        identifiant_source: numero,
+      });
+      if (error) await db.from("fournisseurs").delete().eq("id", fiche.data.id);
+      verifier(error, "Identifiant du fournisseur");
+      ficheDe.set(numero, fiche.data.id);
+      crees += 1;
+    }
+    for (let i = 0; i < data.factures.length; i += 200) {
+      const { error } = await db
+        .from("travaux_factures")
+        .update({ categorie: data.syndic ? "syndic" : null })
+        .in("id", data.factures.slice(i, i + 200));
+      verifier(error, "Classement des factures");
+    }
+    return { crees };
   });
 
 export type FactureSuivie = Facture & {

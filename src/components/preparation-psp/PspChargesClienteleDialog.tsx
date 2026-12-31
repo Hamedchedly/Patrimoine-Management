@@ -256,6 +256,15 @@ export function ReferentielChargesClienteleBody({
                     <span className="block font-normal text-muted-foreground">
                       {mailsDe.get(l.sous_secteur)?.charge_email ?? "E-mail à saisir"}
                     </span>
+                    {l.anciens?.map((a) => (
+                      <span
+                        key={`${a.identifiant_personnel}-${a.fin}`}
+                        className="block font-normal text-muted-foreground"
+                      >
+                        Avant : {a.identifiant_personnel} jusqu'au{" "}
+                        {a.fin.split("-").reverse().join("/")}
+                      </span>
+                    ))}
                   </TableCell>
                   <TableCell className="font-mono text-xs font-semibold">
                     {l.identifiant_personnel ?? "—"}

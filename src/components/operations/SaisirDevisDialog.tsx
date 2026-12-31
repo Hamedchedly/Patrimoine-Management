@@ -57,7 +57,7 @@ export default function SaisirDevisDialog({
     setEnCours(true);
     try {
       const devis = {
-        entreprise: entreprise.nom,
+        entreprise: entreprise.nom.trim(),
         dateDevis: date || null,
         montant: valeur,
         statut: "recu" as const,
@@ -129,6 +129,7 @@ export default function SaisirDevisDialog({
               key={saisie}
               value={entreprise?.nom ?? ""}
               onSelect={setEntreprise}
+              surTexte={(nom) => setEntreprise(nom.trim() ? { nom } : null)}
               placeholder="Chercher ou taper un nom d'entreprise…"
             />
           </div>

@@ -69,12 +69,22 @@ export const getPspReferencePatrimoine = createServerFn({ method: "GET" }).handl
 export const getPspChargesClientele = createServerFn({ method: "GET" }).handler(async () => {
   const { supabaseAdmin } = await import("@/integrations/supabase-ext/client.server");
   const db = supabaseAdmin as any;
-  const { data, error } = await db
-    .from("psp_charges_clientele")
-    .select("sous_secteur, charge_clientele, identifiant_personnel, actif")
-    .order("sous_secteur", { ascending: true });
+  const [{ data, error }, anciens] = await Promise.all([
+    db
+      .from("psp_charges_clientele")
+      .select("sous_secteur, charge_clientele, identifiant_personnel, actif")
+      .order("sous_secteur", { ascending: true }),
+    db
+      .from("psp_charges_historique")
+      .select("sous_secteur, identifiant_personnel, fin")
+      .order("created_at", { ascending: false }),
+  ]);
   if (error) throw new Error(`Lecture du référentiel CC : ${error.message}`);
-  return (data ?? []) as ChargesClienteleReferentiel[];
+  if (anciens.error) throw new Error(`Lecture de l'historique CC : ${anciens.error.message}`);
+  return ((data ?? []) as ChargesClienteleReferentiel[]).map((l) => ({
+    ...l,
+    anciens: (anciens.data ?? []).filter((a: any) => a.sous_secteur === l.sous_secteur),
+  }));
 });
 
 /**

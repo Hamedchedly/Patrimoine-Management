@@ -49,7 +49,7 @@ export interface Reperes {
 export const cleAdresse = (tranche: string, adresse: string) => `${tranche}|${adresse}`;
 
 /** `a` contient `b` comme suite de mots entiers (« 3 RUE X » n'est pas dans « 13 RUE X »). */
-const contientMots = (a: string, b: string) => b.length > 0 && ` ${a} `.includes(` ${b} `);
+export const contientMots = (a: string, b: string) => b.length > 0 && ` ${a} `.includes(` ${b} `);
 
 function marquer(
   cible: Record<string, Repere>,

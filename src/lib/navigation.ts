@@ -20,7 +20,7 @@ export const ROUTES = {
 
 export const LABELS = {
   accueil: "Vue d'ensemble",
-  adresses: "Adresses",
+  adresses: "Patrimoine",
   fournisseurs: "Fournisseurs",
   donnees: "Commandes",
   preparation: "Programmation",

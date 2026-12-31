@@ -120,7 +120,7 @@ export function MenuLigne({ l, actions }: { l: LigneOperation; actions: ActionsL
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
           <Link to="/adresses" search={{ tranche: l.tranche }}>
-            <MapPin aria-hidden /> Voir la tranche dans Adresses
+            <MapPin aria-hidden /> Voir la tranche dans Patrimoine
           </Link>
         </DropdownMenuItem>
         {l.signaleeTerminee || saisie ? <DropdownMenuSeparator /> : null}

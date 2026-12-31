@@ -39,37 +39,6 @@ export function entreeDe(adresse: string | null) {
 export const cleAdresse = (adresse: string, ville: string) =>
   `${adresse.replace(/\s+/g, " ").trim()}|${ville.trim()}`.toUpperCase();
 
-export type AdresseParTranche = {
-  code: string;
-  adresses: { adresse: string; lots: number }[];
-  nbAdresses: number;
-  nbLots: number;
-};
-
-/**
- * Regroupement des adresses par tranche (page /adresses, niveau ville).
- * `tranches` = hiérarchie { codeTranche: { adresse: LotItem[] } } déjà filtrée des garages
- * masqués : une tranche sans adresse visible n'apparaît pas.
- */
-export function adressesParTranche(
-  tranches: Record<string, Record<string, LotItem[]>>,
-): AdresseParTranche[] {
-  return Object.entries(tranches)
-    .map(([code, rues]) => {
-      const adresses = Object.entries(rues).map(([adresse, lots]) => ({
-        adresse,
-        lots: lots.length,
-      }));
-      return {
-        code,
-        adresses,
-        nbAdresses: adresses.length,
-        nbLots: adresses.reduce((s, a) => s + a.lots, 0),
-      };
-    })
-    .filter((g) => g.nbAdresses > 0);
-}
-
 /**
  * Normalisation unique de recherche : majuscules, accents retirés, tirets/ponctuation → espace,
  * espaces superflus supprimés. Permet de comparer « othis »=« OTHIS », « é »=« e »,
@@ -169,7 +138,7 @@ export function libelleNbCommandesTravaux(n: number): string {
 
 /**
  * Recherche hiérarchique du patrimoine, multi-catégories (jamais exclusive) :
- *  1. VILLES    — dans le référentiel des villes (getVilles, hors lots filtrés) ;
+ *  1. VILLES    — villes de l'arborescence affichée ;
  *  2. ADRESSES  — lots dont l'adresse contient le terme (regroupées par adresse) ;
  *  3. LOCATAIRES— lots dont le locataire contient le terme (avec contexte d'adresse) ;
  *  4. ER        — lots dont l'identifiant patrimoine (code_patrimoine, ex. ER.123456)

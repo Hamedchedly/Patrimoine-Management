@@ -15,7 +15,7 @@
 1. [Vue d'ensemble et architecture](#1-vue-densemble-et-architecture)
 2. [Transverse : navigation, erreurs, signalement de bugs, paramètres](#2-transverse)
 3. [Accueil — carte du patrimoine](#3-accueil--carte-du-patrimoine-)
-4. [Adresses — base patrimoine](#4-adresses--base-patrimoine-adresses)
+4. [Patrimoine](#4-patrimoine-adresses)
 5. [Fournisseurs — liste et fiche](#5-fournisseurs)
 6. [Dashboard annuel (travaux)](#6-dashboard-annuel-dashboard-travaux)
 7. [Opérations](#7-opérations-operations)
@@ -50,7 +50,7 @@
 | URL | Libellé navigation | Fichier |
 | --- | --- | --- |
 | `/` | Accueil | `src/routes/index.tsx` |
-| `/adresses` | Référentiels › Adresses | `src/routes/adresses.tsx` |
+| `/adresses` | Référentiels › Patrimoine | `src/routes/adresses.tsx` |
 | `/fournisseurs` | Référentiels › Fournisseurs | `src/routes/fournisseurs.index.tsx` |
 | `/fournisseurs/$fournisseurId` | Fiche fournisseur | `src/routes/fournisseurs.$fournisseurId.tsx` |
 | `/psp-validation` | Référentiels › Historique des commandes | `src/routes/psp-validation.tsx` |
@@ -83,7 +83,7 @@
 
 | ID | Fonctionnalité | Règles / comportement | À vérifier |
 | --- | --- | --- | --- |
-| NAV-01 | Menu latéral permanent et barre du haut | Quatre rubriques : Pilotage (Vue d'ensemble, Opérations avec compteur à rapprocher, Programmation, Budgets), Gestion technique (Commandes, Facturation, Alertes, Courriers), Référentiels (Adresses, Fournisseurs), Administration (Imports et données, Paramètres, Signalements). En bas : date des données, signaler un problème, réduire. Icônes seules sur tablette, tiroir sur téléphone ; le choix réduit/ouvert est gardé dans le navigateur. Barre du haut : fil d'Ariane cliquable, recherche (Ctrl+K), exercice, notifications, « Créer » | [ ] Lien actif surligné · [ ] Le tiroir se ferme au clic |
+| NAV-01 | Menu latéral permanent et barre du haut | Quatre rubriques : Pilotage (Vue d'ensemble, Opérations avec compteur à rapprocher, Programmation, Budgets), Gestion technique (Commandes, Facturation, Alertes, Courriers), Référentiels (Patrimoine, Fournisseurs), Administration (Imports et données, Paramètres, Signalements). En bas : date des données, signaler un problème, réduire. Icônes seules sur tablette, tiroir sur téléphone ; le choix réduit/ouvert est gardé dans le navigateur. Barre du haut : fil d'Ariane cliquable, recherche (Ctrl+K), exercice, notifications, « Créer » | [ ] Lien actif surligné · [ ] Le tiroir se ferme au clic |
 | NAV-02 | Exercice commun (`ChoixExercice`) | Choisi une seule fois dans la barre du haut, porté par l'adresse de la page (`exercice`, ou `de` et `a` pour Budgets) et gardé d'une page à l'autre. Affiché seulement sur Vue d'ensemble, Opérations et Budgets ; Budgets garde en plus son curseur de plusieurs années | [ ] Changer d'exercice vide la sélection d'opérations |
 | NAV-03 | Imports | Menu « Imports et données » : dépôt d'un fichier reconnu automatiquement, puis Patrimoine (ISIS), Suivi annuel ou Historique CMD | [ ] Liens fonctionnels |
 | NAV-04 | Admin › Paramètres | Ouvre `ParametresDialog` : référentiel Chargés clientèle et Corps d'état | [ ] Dialogue s'ouvre / se ferme · [ ] Modifications persistées |
@@ -123,7 +123,7 @@
 
 | ID | Fonctionnalité | Règles | À vérifier |
 | --- | --- | --- | --- |
-| PAR-01 | Référentiel Chargés clientèle (CC) | Sous-secteur (code ISIS, non modifiable) → nom CC + ID CC (1ʳᵉ lettre du prénom + nom, ex. `CMICHEL`), actif/inactif ; ajout, modification | [ ] Unicité sous-secteur · [ ] Format ID · [ ] Impact immédiat sur Adresses / PSP / Suivi / Kanban |
+| PAR-01 | Référentiel Chargés clientèle (CC) | Sous-secteur (code ISIS, non modifiable) → nom CC + ID CC (1ʳᵉ lettre du prénom + nom, ex. `CMICHEL`), actif/inactif ; ajout, modification | [ ] Unicité sous-secteur · [ ] Format ID · [ ] Impact immédiat sur Patrimoine / PSP / Suivi / Kanban |
 | PAR-02 | Référentiel Corps d'état | Code (ex. `(d)`), libellé, catégorie GE/GT/CP, actif ; ajout, modification | [ ] Unicité du code · [ ] Catégorie obligatoire · [ ] Désactivation sans casser l'historique |
 
 ---
@@ -153,14 +153,16 @@
 
 ---
 
-## 4. Adresses — base patrimoine (`/adresses`)
+## 4. Patrimoine (`/adresses`)
 
-Paramètres d'URL : `q`, `ville`, `tranche`, `rue`, `adresse`, `cc`, `lot` (fiche logement ouverte), `retour` (provenance, ex. fiche fournisseur).
+Paramètres d'URL : `q`, `ville`, `tranche`, `rue`, `adresse`, `cc`, `lot` (fiche logement ouverte), `vue` (onglet de la fiche : `programmation`, `commandes`, `budget`, `historique`), `retour` (provenance, ex. fiche fournisseur).
 
 | ID | Fonctionnalité | Règles | À vérifier |
 | --- | --- | --- | --- |
 | ADR-01 | Recherche globale patrimoine (`PatrimoineSearch`) | Recherche sur ville, tranche, rue, lot, locataire ; joker `*` = toute suite de caractères | [ ] Pertinence · [ ] Accents/casse ignorés · [ ] Performance |
-| ADR-02 | Navigation hiérarchique | Villes → Adresses (rues) → Tranches → Lots, avec fil de navigation et compteurs (Villes, Adresses, Tranches, Locataires) | [ ] Liens profonds (URL partageable) · [ ] Bouton retour navigateur |
+| ADR-02 | Navigation hiérarchique | Arborescence Secteur → Ville → Tranche → Rue → Entrée (`ArbrePatrimoine`, `lib/patrimoine.arbre.ts`), logements par bâtiment et étage dans la fiche, fil d'emplacement. Un lien ne portant que `tranche` ou `adresse` retrouve sa ville. L'onglet et le chargé de clientèle sont gardés d'un lieu à l'autre. Sous 1400 px, l'arborescence s'ouvre par un bouton | [ ] Liens profonds (URL partageable) · [ ] Bouton retour navigateur |
+| ADR-FIC | Fiche d'un lieu (secteur, ville, résidence, bâtiment) | Logements, adresses, prévu / engagé / payé de l'exercice (mêmes calculs que Budgets) ; onglets contenu, Programmation (exercice en cours et suivants), Commandes, Budget par exercice, Historique ; surface moyenne, DPE, chargé de clientèle, copropriété ; lien vers Opérations. Pour un bâtiment, seules les commandes qui désignent son adresse ou l'un de ses logements lui sont rattachées ; le budget affiché est celui de la tranche | [ ] Total de la ville identique à Budgets · [ ] Commande sans adresse visible au niveau tranche |
+| ADR-CAR | Carte du lieu | Villes du secteur, puis adresses de la ville ; le lieu affiché en vert, les autres en gris ; un clic ouvre le lieu | [ ] Adresse sans position signalée |
 | ADR-03 | Filtre Chargé clientèle | « Tous », « Sans CC », ou un CC précis (CC dérivé de `tranches.sous_secteur` → référentiel) | [ ] « Sans CC » liste les tranches sans référentiel |
 | ADR-04 | « Afficher les garages » | Garages/boxes/parkings masqués par défaut (code `ER.G…` ou type PAR/GAR/BOX/MOT) | [ ] Règle appliquée partout de la même façon (attention : PSP n'utilise que GAR/BOX) |
 | ADR-05 | Étiquette de tranche (V8.18) | VEFA, RACHAT, USUFRUIT, BAIL À CONSTRUIRE… ou saisie libre ; ajouter/modifier/effacer | [ ] Persistance · [ ] Affichage partout où la tranche apparaît |
@@ -251,7 +253,7 @@ Paramètres d'URL : `commande` (fiche ouverte), `de`, `a` (bornes d'années). Re
 | SUI-13 | Liens Préparation PSP / Dashboard travaux | Boutons d'en-tête | [ ] — |
 | OPS-NAV | Vues Tableau, Kanban, Planning, Devis et À rapprocher | « Devis » regroupe la campagne, la liste de contrôle et les devis reçus ; les adresses `?vue=campagne`, `preparer` et `devis-recus` restent valables | [ ] Anciens liens |
 | OPS-FIL | Barre de filtres (`FiltresOperations`, `lib/kanban/filtres.ts`) | Recherche, chargé, ville, corps d'état, entreprise et pastille se cumulent, restent d'une vue à l'autre et sont dans l'adresse de la page ; chaque filtre actif se retire d'un clic | [ ] Rechargement de la page |
-| OPS-ACT | Actions par ligne (`MenuLigne`) | Étape suivante ou fin de travaux en direct ; menu ⋯ : fiche, dates et points avant travaux, demande et saisie de devis, tranche dans Adresses, retrait d'un signalement, suppression d'une commande saisie | [ ] Mêmes actions dans le tableau et le Kanban |
+| OPS-ACT | Actions par ligne (`MenuLigne`) | Étape suivante ou fin de travaux en direct ; menu ⋯ : fiche, dates et points avant travaux, demande et saisie de devis, tranche dans Patrimoine, retrait d'un signalement, suppression d'une commande saisie | [ ] Mêmes actions dans le tableau et le Kanban |
 | OPS-TAB | Tableau | Échéance en rouge si la fin prévue est dépassée ; budget et ligne, entreprise et chargé partagent une colonne avec un tri chacun | [ ] Actions toujours visibles |
 | OPS-PLN | Vue « Planning » | Frise de l'année par opération datée, dates à poser pour les autres | [ ] Retards en rouge |
 | OPS-VUE | Vues enregistrées (Opérations et Budget) | Filtres nommés, gardés dans le navigateur utilisé | [ ] — |
@@ -490,7 +492,7 @@ BAN (data.gouv) puis Photon ; requête assainie (début alphanumérique) ; la vi
 
 | Fichier | Fonctions |
 | --- | --- |
-| `lib/isis/functions.ts` | `getPatrimoine`, `getVilles`, `getAdresses`, `getOccupants`, `getTravaux`, `getCcParTranche`, `getTranchesEtiquettes`, `updateTrancheEtiquette`, `importIsisBatch`, `finalizeIsisImport` |
+| `lib/isis/functions.ts` | `getPatrimoine`, `getOccupants`, `getTravaux`, `getCcParTranche`, `getTranchesEtiquettes`, `updateTrancheEtiquette`, `importIsisBatch`, `finalizeIsisImport` |
 | `lib/geo/functions.ts` | `getAdressesGeo`, `getVillesGeo`, `geocodeAdresses` |
 | `lib/fournisseurs/functions.ts` | `getFournisseursList`, `getFournisseurDetail`, `getFournisseursPourCommandes`, `createFournisseur`, `creerFournisseurDepuisRef`, `updateFournisseur`, `saveActivitesManuelles`, `getFournisseurFavoris`, `toggleFournisseurFavori` |
 | `lib/travaux/functions.ts` | `createTravauxImport`, `importTravauxBatch`, `finalizeTravauxImport`, `failTravauxImport` |

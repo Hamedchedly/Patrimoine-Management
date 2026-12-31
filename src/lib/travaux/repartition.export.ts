@@ -1,17 +1,18 @@
 /** Fichier Excel « facturé / reste à facturer » (bibliothèque chargée au clic). */
 import { chargerXlsx } from "@/lib/xlsx";
-import { feuillesFacturation, type LigneBudget } from "./repartition";
+import { feuillesFacturation, type FeuilleExport, type LigneBudget } from "./repartition";
 
 export const exporterFacturation = async (
   lignes: LigneBudget[],
   periode: string,
+  devant: FeuilleExport[] = [],
 ): Promise<void> => {
   const XLSX = await chargerXlsx();
   const classeur = XLSX.utils.book_new();
-  for (const f of feuillesFacturation(lignes)) {
+  for (const f of [...devant, ...feuillesFacturation(lignes)]) {
     const feuille = XLSX.utils.aoa_to_sheet([f.entetes, ...f.lignes]);
     const n = f.lignes.length;
-    if (n > 0) {
+    if (n > 0 && f.totaux.length > 0) {
       const colonne = XLSX.utils.encode_col;
       // SOUS.TOTAL : le total suit les filtres posés dans Excel.
       for (const c of f.totaux) {

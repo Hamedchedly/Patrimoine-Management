@@ -27,7 +27,7 @@ export const LABELS = {
   operations: "Opérations",
   alertes: "Alertes",
   courriers: "Courriers",
-  dashboard: "Budget",
+  dashboard: "Budget et KPI",
   importPatrimoine: "Importer le patrimoine",
   importCmd: "Importer l'historique des commandes",
   importSuivi: "Importer le suivi annuel",

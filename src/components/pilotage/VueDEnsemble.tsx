@@ -151,7 +151,6 @@ export default function VueDEnsemble({
   if (!budget.data || !registre.data)
     return <EtatChargement libelle="Chargement de la vue d'ensemble…" lignes={4} />;
 
-  const natures = avancement(duExercice);
   const prevuReel = prevuReelParCorpsEtat(duExercice as unknown as LigneRegistreAnnuel[], 12);
   const maxStatut = Math.max(1, ...statuts.map((s) => s.nombre));
   const maxCorps = Math.max(1, ...prevuReel.map((l) => Math.max(l.prevu, l.engage)));
@@ -229,23 +228,7 @@ export default function VueDEnsemble({
         </Button>
       </div>
 
-      <section aria-label={`Avancement ${annee}`} className="space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-base font-semibold">Avancement {annee}</h2>
-          <span className="flex gap-3 text-xs text-muted-foreground">
-            <Legende couleur="var(--primary)" texte="Payé" />
-            <Legende
-              couleur="color-mix(in oklab, var(--primary) 45%, transparent)"
-              texte="Commandé"
-            />
-            <Legende couleur="var(--muted)" texte="Reste à commander" />
-          </span>
-        </div>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {natures.map((n) => (
-            <CarteNature key={n.code} nature={n} annee={annee} voir={voir} />
-          ))}
-        </div>
+      <div className="flex flex-wrap gap-2">
         {CATEGORIES_A_PART.map((c) => {
           const liste = duExercice.filter((l) => l.apart === c);
           if (liste.length === 0) return null;
@@ -256,7 +239,7 @@ export default function VueDEnsemble({
               key={c}
               type="button"
               onClick={() => voir(`${c} ${annee}`, liste)}
-              className="mr-2 rounded-xl border border-dashed bg-card px-4 py-2 text-left text-sm hover:border-primary"
+              className="rounded-xl border border-dashed bg-card px-4 py-2 text-left text-sm hover:border-primary"
             >
               <span className="font-semibold">{c === "HO" ? "HO, à part" : "PMR, à part"}</span>
               <span className="tabnum ml-3 text-muted-foreground">
@@ -265,7 +248,7 @@ export default function VueDEnsemble({
             </button>
           );
         })}
-      </section>
+      </div>
 
       <div className="grid grid-cols-1 gap-3 xl:grid-cols-[3fr_2fr]">
         <Bloc
@@ -385,93 +368,6 @@ export default function VueDEnsemble({
       </Bloc>
       <DetailLignes detail={detail} onFermer={() => setDetail(null)} />
     </section>
-  );
-}
-
-function CarteNature({
-  nature: n,
-  annee,
-  voir,
-}: {
-  nature: Avancement;
-  annee: number;
-  voir: (titre: string, liste: Avancement["lignes"]) => void;
-}) {
-  const nom = n.code === "Total" ? "Tout le budget" : n.code;
-  const base = Math.max(n.budget, n.engage, 1);
-  const commande = n.budget > 0 ? Math.round((n.engage / n.budget) * 100) : null;
-  const paye = n.budget > 0 ? Math.round((n.paye / n.budget) * 100) : null;
-  const objectifs = [
-    {
-      label: n.depassement > 0 ? "Au-delà du budget" : "Reste à commander",
-      valeur: n.depassement > 0 ? n.depassement : n.aCommander,
-      liste: n.lignes.filter((l) => !l.numero_commande && (l.budget ?? 0) > 0),
-      alerte: n.depassement > 0,
-    },
-    {
-      label: "Reste à facturer",
-      valeur: n.aFacturer,
-      liste: n.lignes.filter((l) => (l.engage ?? 0) - (l.paye ?? 0) > 0),
-      alerte: false,
-    },
-  ];
-  return (
-    <article
-      className={cn("rounded-xl border bg-card p-3", n.code === "Total" && "border-primary/50")}
-    >
-      <button
-        type="button"
-        onClick={() => voir(`${nom} ${annee}`, n.lignes)}
-        className="block w-full rounded-md p-1 text-left hover:bg-muted"
-      >
-        <span className="flex items-center justify-between gap-2">
-          <span className="flex items-center gap-1.5 text-sm font-semibold">
-            {n.code !== "Total" ? (
-              <span
-                className="size-2.5 rounded-sm"
-                style={{ backgroundColor: COULEURS[n.code] }}
-                aria-hidden
-              />
-            ) : null}
-            {nom}
-          </span>
-          <span className="tabnum text-xs text-muted-foreground">sur {money0(n.budget)}</span>
-        </span>
-        <span className="tabnum mt-1 flex items-baseline gap-2">
-          <span className="text-2xl font-semibold">
-            {commande === null ? "—" : `${commande} %`}
-          </span>
-          <span className="text-xs text-muted-foreground">
-            commandé{paye === null ? "" : `, ${paye} % payé`}
-          </span>
-        </span>
-        <span className="mt-1.5 flex h-2.5 overflow-hidden rounded bg-muted" aria-hidden>
-          <span
-            className="bg-primary"
-            style={{ width: `${(Math.max(0, n.paye) / base) * 100}%` }}
-          />
-          <span
-            className="bg-primary/45"
-            style={{ width: `${(Math.max(0, n.engage - n.paye) / base) * 100}%` }}
-          />
-        </span>
-      </button>
-      <dl className="mt-2 grid grid-cols-2 gap-1">
-        {objectifs.map((o) => (
-          <button
-            key={o.label}
-            type="button"
-            onClick={() => voir(`${o.label}, ${nom} ${annee}`, o.liste)}
-            className="rounded-md p-1 text-left hover:bg-muted"
-          >
-            <dt className="text-xs text-muted-foreground">{o.label}</dt>
-            <dd className={cn("tabnum text-base font-semibold", o.alerte && "text-destructive")}>
-              {money0(o.valeur)}
-            </dd>
-          </button>
-        ))}
-      </dl>
-    </article>
   );
 }
 

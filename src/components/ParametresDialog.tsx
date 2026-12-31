@@ -137,7 +137,7 @@ function Enveloppes() {
     return (
       <EtatVide
         titre="Aucune programmation en préparation"
-        texte="Créez d'abord la préparation depuis la page Préparation PSP. Vous pourrez ensuite saisir ses enveloppes ici."
+        texte="Créez d'abord la préparation depuis la page Programmation. Vous pourrez ensuite saisir ses enveloppes ici."
       />
     );
   }
@@ -181,12 +181,12 @@ function Enveloppes() {
   return (
     <div className="space-y-3">
       <div className="overflow-x-auto rounded-lg border">
-        <table className="w-full text-sm">
+        <table className="tableau">
           <thead>
-            <tr className="border-b bg-muted/40 text-xs text-muted-foreground">
-              <th className="p-2 text-left font-medium">Catégorie</th>
+            <tr>
+              <th>Catégorie</th>
               {PSP_ANNEES.map((a) => (
-                <th key={a} className="tabnum p-2 text-right font-medium">
+                <th key={a} className="tabnum text-right">
                   {a}
                 </th>
               ))}
@@ -194,12 +194,12 @@ function Enveloppes() {
           </thead>
           <tbody>
             {CATEGORIES.map((cat) => (
-              <tr key={cat.code} className="border-b last:border-0">
-                <th className="whitespace-nowrap p-2 text-left font-medium">{cat.label}</th>
+              <tr key={cat.code}>
+                <th className="whitespace-nowrap font-medium">{cat.label}</th>
                 {PSP_ANNEES.map((a) => {
                   const cle = `${a}|${cat.code}`;
                   return (
-                    <td key={a} className="p-1.5">
+                    <td key={a} className="px-1.5">
                       <Input
                         inputMode="numeric"
                         aria-label={`Enveloppe ${cat.code} ${a}`}

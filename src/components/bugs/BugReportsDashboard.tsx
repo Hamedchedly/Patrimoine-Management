@@ -173,7 +173,7 @@ export function BugReportsDashboard({
                     <TableCell className="text-xs">
                       <p className="whitespace-pre-wrap">{r.description}</p>
                       {r.categorie ? (
-                        <Badge variant="outline" className="mt-1 text-[11px]">
+                        <Badge variant="outline" className="mt-1 text-xs">
                           {r.categorie}
                         </Badge>
                       ) : null}
@@ -185,7 +185,7 @@ export function BugReportsDashboard({
                         />
                       ) : null}
                       {r.url ? (
-                        <p className="mt-1 truncate font-mono text-[11px] text-muted-foreground">
+                        <p className="mt-1 truncate font-mono text-xs text-muted-foreground">
                           {r.url}
                         </p>
                       ) : null}
@@ -195,11 +195,11 @@ export function BugReportsDashboard({
                     </TableCell>
                     <TableCell>
                       {r.statut === "ouvert" ? (
-                        <Badge className="bg-warning/15 text-warning-text">
+                        <Badge variant="attention">
                           <Circle className="size-2.5" /> Ouvert
                         </Badge>
                       ) : (
-                        <Badge className="bg-success/10 text-success">
+                        <Badge variant="succes">
                           <CheckCircle2 className="size-2.5" /> Résolu
                         </Badge>
                       )}

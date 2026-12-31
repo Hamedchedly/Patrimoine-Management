@@ -66,7 +66,7 @@ export type DecideState = {
 function InfoLigne({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div className="flex justify-between gap-3 border-b border-border pb-1.5">
-      <span className="shrink-0 text-[11px] font-semibold text-muted-foreground">{label}</span>
+      <span className="shrink-0 text-xs font-semibold text-muted-foreground">{label}</span>
       <span className="break-words text-right text-xs font-semibold text-foreground">
         {value ?? "—"}
       </span>
@@ -131,9 +131,7 @@ function FicheHistoriqueCmd({
                 ambigu ? (
                   <span>
                     <span>{commande.psp_patrimoine ?? "—"}</span>{" "}
-                    <span className="ml-1 text-[11px] font-semibold text-warning-text">
-                      À vérifier
-                    </span>
+                    <span className="ml-1 text-xs font-semibold text-warning-text">À vérifier</span>
                   </span>
                 ) : (
                   (commande.psp_patrimoine ?? "—")
@@ -164,8 +162,8 @@ function FicheHistoriqueCmd({
             <InfoLigne label="Payé" value={money2(commande.psp_montant_paye)} />
           </div>
           {wnotes ? (
-            <p className="mt-3 whitespace-pre-wrap rounded-xl border border-info/40 bg-info/10 p-3 text-xs text-foreground">
-              <span className="text-[11px] font-semibold text-info-text">Travaux — </span>
+            <p className="mt-3 whitespace-pre-wrap rounded-lg border border-info/40 bg-info/10 p-3 text-xs text-foreground">
+              <span className="text-xs font-semibold text-info-text">Travaux — </span>
               {wnotes}
             </p>
           ) : null}
@@ -188,7 +186,7 @@ function FicheHistoriqueCmd({
             <InfoLigne label="Confiance" value={confianceLabel(commande.lien_confiance)} />
           </div>
           {commande.analyse_statut || commande.categorie_budget ? (
-            <p className="mt-3 rounded-xl border border-success/30 bg-success/10 p-3 text-xs text-muted-foreground">
+            <p className="mt-3 rounded-lg border border-success/30 bg-success/10 p-3 text-xs text-muted-foreground">
               <span className="font-semibold">Analyse :</span> {commande.analyse_statut ?? "—"}
               {commande.type_intervention ? ` · Type : ${commande.type_intervention}` : ""}
               {commande.cause_probable ? ` · Cause : ${commande.cause_probable}` : ""}
@@ -203,7 +201,7 @@ function FicheHistoriqueCmd({
       ) : null}
 
       {incoNat && (
-        <section className="rounded-xl border border-warning/40 bg-warning/10 p-4">
+        <section className="rounded-lg border border-warning/40 bg-warning/10 p-4">
           <h3 className="mb-2 flex items-center gap-2 text-xs font-semibold text-warning-text">
             <AlertTriangle className="size-4" /> Incohérence de nature
           </h3>
@@ -329,7 +327,7 @@ export default function CommandeFicheDialog({
             <DialogDescription className="sr-only">Détail de la commande</DialogDescription>
           </DialogHeader>
           <div className="mb-5">
-            <p className="text-[11px] font-semibold text-muted-foreground mb-2">Descriptif</p>
+            <p className="text-xs font-semibold text-muted-foreground mb-2">Descriptif</p>
             {isEditing ? (
               <Textarea
                 value={editForm?.descriptif || ""}
@@ -345,7 +343,7 @@ export default function CommandeFicheDialog({
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="grid min-w-full flex-1 grid-cols-2 gap-4 sm:grid-cols-3">
               <div className="space-y-1">
-                <p className="text-[11px] font-semibold text-muted-foreground">Budget</p>
+                <p className="text-xs font-semibold text-muted-foreground">Budget</p>
                 {isEditing ? (
                   <select
                     value={editForm?.secteur || ""}
@@ -361,7 +359,7 @@ export default function CommandeFicheDialog({
                 )}
               </div>
               <div className="space-y-1">
-                <p className="text-[11px] font-semibold text-muted-foreground">Tranche</p>
+                <p className="text-xs font-semibold text-muted-foreground">Tranche</p>
                 <p className="text-sm font-semibold text-primary">
                   <Link
                     to="/adresses"
@@ -373,7 +371,7 @@ export default function CommandeFicheDialog({
                 </p>
               </div>
               <div className="space-y-1">
-                <p className="text-[11px] font-semibold text-muted-foreground">Lot</p>
+                <p className="text-xs font-semibold text-muted-foreground">Lot</p>
                 {isEditing ? (
                   <Input
                     value={editForm?.lot_code || ""}
@@ -419,7 +417,7 @@ export default function CommandeFicheDialog({
               </div>
 
               <div className="space-y-1">
-                <p className="text-[11px] font-semibold text-muted-foreground">État</p>
+                <p className="text-xs font-semibold text-muted-foreground">État</p>
                 {isEditing ? (
                   <Input
                     value={editForm?.etat_travaux || ""}
@@ -433,13 +431,13 @@ export default function CommandeFicheDialog({
                 )}
               </div>
               <div className="space-y-1">
-                <p className="text-[11px] font-semibold text-muted-foreground">Programmation</p>
+                <p className="text-xs font-semibold text-muted-foreground">Programmation</p>
                 <p className="text-sm font-semibold">
                   {commande?.ligne_budget ? "Programmée" : "Hors budget"}
                 </p>
               </div>
               <div className="space-y-1">
-                <p className="text-[11px] font-semibold text-muted-foreground">Année</p>
+                <p className="text-xs font-semibold text-muted-foreground">Année</p>
                 <p className="text-sm font-semibold">{commande?.annee_exercice ?? "—"}</p>
               </div>
             </div>
@@ -564,18 +562,18 @@ export default function CommandeFicheDialog({
                   <Euro className="size-4 text-primary" /> Finance
                 </h3>
                 <div className="grid grid-cols-2 gap-4">
-                  <div className="bg-muted/40 p-4 rounded-xl">
-                    <p className="text-[11px] font-semibold text-muted-foreground">Budget</p>
+                  <div className="bg-muted/40 p-4 rounded-lg">
+                    <p className="text-xs font-semibold text-muted-foreground">Budget</p>
                     <p className="text-lg font-semibold text-foreground">
                       {money2(commande?.budget)}
                     </p>
                   </div>
-                  <div className="bg-muted/40 p-4 rounded-xl">
-                    <p className="text-[11px] font-semibold text-muted-foreground">Écart</p>
+                  <div className="bg-muted/40 p-4 rounded-lg">
+                    <p className="text-xs font-semibold text-muted-foreground">Écart</p>
                     <p className="text-lg font-semibold">{money2(commande?.ecart)}</p>
                   </div>
-                  <div className="bg-muted/40 p-4 rounded-xl">
-                    <p className="text-[11px] font-semibold text-muted-foreground">Engagé</p>
+                  <div className="bg-muted/40 p-4 rounded-lg">
+                    <p className="text-xs font-semibold text-muted-foreground">Engagé</p>
                     {isEditing ? (
                       <Input
                         type="number"
@@ -589,8 +587,8 @@ export default function CommandeFicheDialog({
                       </p>
                     )}
                   </div>
-                  <div className="bg-muted/40 p-4 rounded-xl">
-                    <p className="text-[11px] font-semibold text-muted-foreground">Payé</p>
+                  <div className="bg-muted/40 p-4 rounded-lg">
+                    <p className="text-xs font-semibold text-muted-foreground">Payé</p>
                     {isEditing ? (
                       <Input
                         type="number"

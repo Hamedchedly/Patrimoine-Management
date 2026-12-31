@@ -19,18 +19,26 @@ export const ROUTES = {
 } as const;
 
 export const LABELS = {
-  accueil: "Accueil",
+  accueil: "Vue d'ensemble",
   adresses: "Adresses",
   fournisseurs: "Fournisseurs",
-  donnees: "Historique des commandes",
-  preparation: "Préparation PSP",
+  donnees: "Commandes",
+  preparation: "Programmation",
   operations: "Opérations",
   alertes: "Alertes",
   courriers: "Courriers",
-  dashboard: "Budget et KPI",
+  dashboard: "Budgets",
   importPatrimoine: "Importer le patrimoine",
   importCmd: "Importer l'historique des commandes",
   importSuivi: "Importer le suivi annuel",
   factures: "Facturation",
-  imports: "Déposer un fichier",
+  imports: "Imports et données",
 } as const;
+
+/** Paramètres d'adresse qui portent l'exercice, page par page ; `null` : la page n'en dépend pas. */
+export const rechercheExercice = (chemin: string, annee: number): Record<string, number> | null =>
+  chemin === ROUTES.accueil || chemin === ROUTES.operations
+    ? { exercice: annee }
+    : chemin === ROUTES.dashboard
+      ? { de: annee, a: annee }
+      : null;

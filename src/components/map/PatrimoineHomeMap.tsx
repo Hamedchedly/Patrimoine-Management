@@ -6,7 +6,7 @@ import type { LotItem } from "@/lib/adresses";
 /** Chargement de la carte (placeholder rendu serveur / pendant le chargement du module Leaflet). */
 function MapLoading() {
   return (
-    <div className="flex h-[420px] items-center justify-center gap-2 rounded-xl border bg-card text-sm text-muted-foreground">
+    <div className="flex h-[420px] items-center justify-center gap-2 rounded-lg border bg-card text-sm text-muted-foreground">
       <Loader2 className="size-4 animate-spin" /> Chargement de la carte…
     </div>
   );

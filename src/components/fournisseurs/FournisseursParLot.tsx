@@ -96,11 +96,7 @@ export default function FournisseursParLot() {
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-semibold">{lot.corps_etat}</span>
                   <Badge variant="secondary">{lot.entreprises.length} entreprise(s)</Badge>
-                  {sansEmail > 0 && (
-                    <Badge variant="outline" className="border-warning/40 text-warning-text">
-                      {sansEmail} sans e-mail
-                    </Badge>
-                  )}
+                  {sansEmail > 0 && <Badge variant="attention">{sansEmail} sans e-mail</Badge>}
                 </div>
                 <ol className="space-y-1">
                   {visibles.map((e, i) => (

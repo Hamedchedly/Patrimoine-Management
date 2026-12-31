@@ -17,7 +17,7 @@ export function CarteChiffre({
   ton?: "neutre" | "succes" | "alerte" | "danger";
 }) {
   return (
-    <div className="rounded-xl border bg-card px-4 py-3">
+    <div className="rounded-lg border bg-card px-4 py-3">
       <p className="text-xs text-muted-foreground">{label}</p>
       <p
         className={cn(
@@ -50,7 +50,7 @@ export function BarreEmpilee({
 }) {
   const somme = segments.reduce((s, x) => s + Math.max(0, x.valeur), 0);
   return (
-    <div className="rounded-xl border bg-card px-4 py-3">
+    <div className="rounded-lg border bg-card px-4 py-3">
       <p className="flex items-baseline justify-between gap-2 text-xs text-muted-foreground">
         {titre}
         {total ? (

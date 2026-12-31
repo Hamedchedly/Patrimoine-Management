@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 
 import { usePreparationTravaux } from "@/components/operations/AvantTravaux";
-import { exerciceCourant } from "@/lib/dates";
+import { exerciceParDefaut } from "@/lib/dates";
 import {
   getKanbanClotures,
   getKanbanCommandesPassees,
@@ -27,15 +27,9 @@ export function useLignesOperations(exerciceDemande?: number | undefined) {
     staleTime: 1000 * 60 * 5,
     retry: 1,
   });
-  // Exercice par défaut : l'année en cours dès qu'elle est programmée (au 1er janvier, les
-  // commandes à passer), sinon le dernier exercice qui contient des commandes.
   const exercice =
     exerciceDemande ??
-    (etatSite.data || etatSite.isError
-      ? etatSite.data && !etatSite.data.anneeProgrammee && etatSite.data.exercice
-        ? etatSite.data.exercice
-        : exerciceCourant()
-      : null);
+    (etatSite.data || etatSite.isError ? exerciceParDefaut(etatSite.data) : null);
   const pret = exercice != null;
 
   const opsFn = useServerFn(getPspSuiviOperations);

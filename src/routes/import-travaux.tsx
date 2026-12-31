@@ -233,7 +233,7 @@ function ImportTravauxPage() {
           </p>
         ) : null}
         {preview ? (
-          <section className="space-y-2 rounded-xl border bg-card p-4 text-sm">
+          <section className="space-y-2 rounded-lg border bg-card p-4 text-sm">
             <h2 className="font-semibold">Résumé de lecture</h2>
             <ul className="space-y-1 text-muted-foreground">
               <li>
@@ -254,7 +254,7 @@ function ImportTravauxPage() {
           </section>
         ) : null}
         {report ? (
-          <section className="space-y-2 rounded-xl border bg-card p-4 text-sm">
+          <section className="space-y-2 rounded-lg border bg-card p-4 text-sm">
             <h2 className="font-semibold">Rapport d’import</h2>
             {report.ccChanges.length ? (
               <div className="rounded-lg border border-warning/40 bg-warning/15 p-3 text-warning-text">
@@ -535,7 +535,7 @@ function ImportDetailsDialog({
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-4xl max-h-[85vh] overflow-hidden rounded-xl">
+      <DialogContent className="max-w-4xl max-h-[85vh] overflow-hidden rounded-lg">
         <DialogHeader>
           <DialogTitle>{DETAILS_LABELS[type]}</DialogTitle>
           <DialogDescription>
@@ -584,7 +584,7 @@ function ImportDetailsDialog({
             ))}
           </div>
         ) : null}
-        <ScrollArea className="max-h-[55vh] rounded-xl border">
+        <ScrollArea className="max-h-[55vh] rounded-lg border">
           {isLoading ? (
             <p className="p-4 text-sm text-muted-foreground">Chargement…</p>
           ) : lignesAffichees.length === 0 ? (

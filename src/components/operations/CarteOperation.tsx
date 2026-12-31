@@ -8,6 +8,8 @@ import { libelleEtat, type LigneOperation } from "@/lib/kanban/lignes";
 import type { AlerteChantier } from "@/lib/psp/chantier";
 import type { EtatEntrepriseDevis } from "@/lib/kanban/view";
 import { cn } from "@/lib/utils";
+import { Badge } from "@/components/ui/badge";
+import type { TonStatut } from "@/lib/statuts";
 
 export type ActionsLigne = {
   surFiche: (l: LigneOperation) => void;
@@ -53,29 +55,24 @@ const PASTILLE: Record<EtatEntrepriseDevis, { classe: string; label: string }> =
   recu: { classe: "bg-success", label: "reçu" },
 };
 
-export const COULEUR_ETAT: Record<LigneOperation["colonne"], string> = {
-  sans_devis: "bg-muted text-foreground",
-  demande_devis: "bg-warning/15 text-warning-text",
-  devis_recus: "bg-info/10 text-info-text",
-  commande_a_passer: "bg-info/10 text-info-text",
-  commande_passee: "bg-primary/10 text-primary",
-  travaux_en_cours: "bg-primary/10 text-primary",
-  fin_des_travaux: "bg-success/10 text-success",
+const TON_ETAT: Record<LigneOperation["colonne"], TonStatut> = {
+  sans_devis: "neutre",
+  demande_devis: "attention",
+  devis_recus: "info",
+  commande_a_passer: "info",
+  commande_passee: "accent",
+  travaux_en_cours: "accent",
+  fin_des_travaux: "succes",
 };
 
 export function EtatOperation({ ligne }: { ligne: LigneOperation }) {
   return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-medium",
-        ligne.signaleeTerminee ? "bg-warning/15 text-warning-text" : COULEUR_ETAT[ligne.colonne],
-      )}
-    >
+    <Badge variant={ligne.signaleeTerminee ? "attention" : TON_ETAT[ligne.colonne]}>
       {ligne.kind === "op" && ligne.carte.conflit_pilotage ? (
         <AlertTriangle className="size-3" aria-label="État fixé à la main, différent de l'import" />
       ) : null}
       {libelleEtat(ligne)}
-    </span>
+    </Badge>
   );
 }
 
@@ -85,9 +82,9 @@ export function RepereDemande({ ligne }: { ligne: LigneOperation }) {
   return (
     <span className="mt-1 flex min-w-0 items-center gap-1 text-xs">
       {ligne.urgent ? (
-        <span className="shrink-0 rounded-md bg-destructive/10 px-1.5 font-medium text-destructive">
+        <Badge variant="danger" className="shrink-0">
           Urgent
-        </span>
+        </Badge>
       ) : null}
       {ligne.report || ligne.reporteeSur ? (
         <span className="shrink-0 rounded-md bg-muted px-1.5 font-medium">
@@ -108,13 +105,14 @@ export function BadgeAlertes({ alertes }: { alertes: AlerteChantier[] | undefine
   const urgentes = (alertes ?? []).filter((a) => a.niveau === "urgent");
   if (urgentes.length === 0) return null;
   return (
-    <span
-      className="mt-1 flex w-fit items-center gap-1 rounded-md bg-destructive/10 px-2 py-0.5 text-xs font-medium text-destructive"
+    <Badge
+      variant="danger"
+      className="mt-1 flex w-fit"
       title={urgentes.map((a) => a.texte).join("\n")}
     >
       <AlertTriangle className="size-3" aria-hidden />
       {urgentes.length === 1 ? urgentes[0]?.texte : `${urgentes.length} points avant travaux`}
-    </span>
+    </Badge>
   );
 }
 

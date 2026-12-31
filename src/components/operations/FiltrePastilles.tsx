@@ -15,7 +15,7 @@ export default function FiltrePastilles({
   surChoix: (couleur: CouleurPastille | null) => void;
 }) {
   return (
-    <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrer par pastille">
+    <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filtrer par pastille">
       {PASTILLES.map((p) => (
         <button
           key={p.code}
@@ -23,7 +23,7 @@ export default function FiltrePastilles({
           aria-pressed={choisie === p.code}
           onClick={() => surChoix(choisie === p.code ? null : p.code)}
           className={cn(
-            "flex cursor-pointer items-center gap-2 rounded-full border bg-card px-3 py-1 text-sm hover:border-primary",
+            "flex cursor-pointer items-center gap-2 rounded-full border bg-card px-2.5 py-1 text-xs font-medium hover:border-primary",
             choisie === p.code && "border-primary ring-1 ring-primary",
           )}
         >

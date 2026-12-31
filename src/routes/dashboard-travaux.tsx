@@ -126,7 +126,7 @@ export const Route = createFileRoute("/dashboard-travaux")({
   },
   head: () => ({
     meta: [
-      { title: "Budget · Patrimoine S11" },
+      { title: "Budgets · Patrimoine S11" },
       {
         name: "description",
         content: "Budget programmé, engagé et payé des travaux, par catégorie, ville et commande.",
@@ -370,20 +370,14 @@ function DashboardTravauxPage() {
   // Sélection initiale : exercice courant uniquement ([exercice, exercice]), SAUF si
   // l'URL porte une plage persistée (`?de=&a=`, Phase 6B). Le domaine accessible
   // (sliderYearDomain) reste toutes les années — les deux sont distincts.
-  const [yearRange, setYearRange] = useState<[number, number]>([
-    routeSearch.de ?? exercice,
-    routeSearch.a ?? exercice,
-  ]);
-
-  // Phase 6B : persiste la plage d'années (exercice) dans l'URL → partageable et
-  // conservée lors du retour navigateur (ex. depuis /adresses) et de l'ouverture de fiche.
-  useEffect(() => {
-    navigate({
-      replace: true,
-      search: (prev) => ({ ...prev, de: yearRange[0], a: yearRange[1] }),
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [yearRange[0], yearRange[1]]);
+  // L'URL fait foi : la barre du haut, le curseur et les vues enregistrées y écrivent tous.
+  const de = routeSearch.de ?? exercice;
+  const a = routeSearch.a ?? exercice;
+  const yearRange = useMemo<[number, number]>(() => [de, a], [de, a]);
+  const setYearRange = ([d, f]: [number, number]) => {
+    if (d !== de || f !== a)
+      void navigate({ replace: true, search: (prev) => ({ ...prev, de: d, a: f }) });
+  };
   const [includeArchived, setIncludeArchived] = useState(false);
   const [progFilter, setProgFilter] = useState({ prog: true, hors: true });
   const [selectedSectors, setSelectedSectors] = useState<string[]>([...SECTEURS]);
@@ -685,8 +679,9 @@ function DashboardTravauxPage() {
       const lo = options.years[0] as number;
       const hi = options.years[options.years.length - 1] as number;
       // On conserve la sélection utilisateur tant qu'elle reste dans le domaine.
-      setYearRange(([a, b]) => (a < lo || b > hi || a > b ? [lo, hi] : [a, b]));
+      if (de < lo || a > hi || de > a) setYearRange([lo, hi]);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [options.years]);
 
   /** V8.16x — PRÉDICAT COMMUN des filtres d'en-tête du journal (commandes ET
@@ -1012,8 +1007,25 @@ function DashboardTravauxPage() {
     <div className="min-h-screen bg-background pb-12">
       <PageHeader
         largeur="large"
-        title="Budget"
+        title="Budgets"
         subtitle="Ce qui est programmé, engagé et payé, par catégorie, ville et commande."
+        onglets={
+          <Segments
+            label="Contenu"
+            variante="onglets"
+            valeur={vue}
+            surChange={(v) =>
+              void navigate({
+                search: ({ vue: _, ...s }) =>
+                  v === "detail" ? { ...s, vue: "detail" as const } : s,
+              })
+            }
+            options={[
+              { valeur: "ensemble", label: "Tableau de bord" },
+              { valeur: "detail", label: "Détail du budget" },
+            ]}
+          />
+        }
         bas={
           <div className="flex flex-wrap items-center gap-2">
             <div className="flex h-9 items-center gap-3 rounded-md border bg-card px-3">
@@ -1214,19 +1226,6 @@ function DashboardTravauxPage() {
       </PageHeader>
 
       <main className={`${LARGEUR_PAGE.large} space-y-4 pt-4`}>
-        <Segments
-          label="Contenu"
-          valeur={vue}
-          surChange={(v) =>
-            void navigate({
-              search: ({ vue: _, ...s }) => (v === "detail" ? { ...s, vue: "detail" as const } : s),
-            })
-          }
-          options={[
-            { valeur: "ensemble", label: "Tableau de bord" },
-            { valeur: "detail", label: "Détail du budget" },
-          ]}
-        />
         {vue === "ensemble" ? (
           <>
             <IndicesExercice annee={yearRange[1]} />
@@ -1250,7 +1249,7 @@ function DashboardTravauxPage() {
               <button
                 type="button"
                 onClick={() => setAnomaliesOuvertes(true)}
-                className="flex w-full cursor-pointer items-center gap-2 rounded-xl border border-warning/40 bg-warning/10 px-4 py-2 text-left text-sm hover:bg-warning/15"
+                className="flex w-full cursor-pointer items-center gap-2 rounded-lg border border-warning/40 bg-warning/10 px-4 py-2 text-left text-sm hover:bg-warning/15"
               >
                 <AlertTriangle className="size-4 shrink-0 text-warning-text" />
                 <span className="flex-1">
@@ -1316,7 +1315,7 @@ function DashboardTravauxPage() {
             <div className="grid gap-3 xl:grid-cols-[3fr_2fr]">
               <section
                 aria-label="Montant engagé par ville"
-                className="flex flex-col overflow-hidden rounded-xl border bg-card"
+                className="flex flex-col overflow-hidden rounded-lg border bg-card"
               >
                 <h2 className="border-b px-4 py-3 text-sm font-semibold">
                   Montant engagé par ville
@@ -1328,7 +1327,7 @@ function DashboardTravauxPage() {
                   </div>
                 </div>
               </section>
-              <section className="rounded-xl border bg-card p-4">
+              <section className="rounded-lg border bg-card p-4">
                 <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
                   <h2 className="text-sm font-semibold">Nature du budget</h2>
                   <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
@@ -1373,7 +1372,7 @@ function DashboardTravauxPage() {
 
             <section
               aria-label="Commandes et lignes programmées"
-              className="overflow-hidden rounded-xl border bg-card"
+              className="overflow-hidden rounded-lg border bg-card"
             >
               <header className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
                 <h2 className="text-sm font-semibold">
@@ -1399,10 +1398,10 @@ function DashboardTravauxPage() {
                   }
                 />
               ) : (
-                <div className="relative overflow-x-auto">
-                  <table className="w-full min-w-[1000px] text-left text-sm">
-                    <thead className="border-b bg-muted text-xs text-muted-foreground">
-                      <tr className="[&>th]:px-3 [&>th]:py-2 [&>th]:font-medium">
+                <div className="tableau-cadre">
+                  <table className="tableau min-w-[1000px]">
+                    <thead>
+                      <tr>
                         <EnteteTri cle="numero_commande" tri={sortConfig} surTri={toggleSort}>
                           Commande
                         </EnteteTri>
@@ -1431,7 +1430,7 @@ function DashboardTravauxPage() {
                         </th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y">
+                    <tbody>
                       {filteredJournal
                         .slice((pageAffichee - 1) * PAGE_SIZE, pageAffichee * PAGE_SIZE)
                         .map((row) => {
@@ -1439,10 +1438,7 @@ function DashboardTravauxPage() {
                           const alertes = getAlertesCommande(row);
                           const etiquette = etiquettesParTranche[row.tranche_code ?? ""];
                           return (
-                            <tr
-                              key={row.id}
-                              className="align-top hover:bg-accent/50 [&>td]:px-3 [&>td]:py-2"
-                            >
+                            <tr key={row.id} className="align-top">
                               <td className="tabnum whitespace-nowrap">
                                 {row.sans_commande ? (
                                   <span className="text-muted-foreground">Sans commande</span>
@@ -1646,7 +1642,7 @@ function DashboardTravauxPage() {
               <label
                 key={code}
                 className={cn(
-                  "cursor-pointer rounded-xl border p-4",
+                  "cursor-pointer rounded-lg border p-4",
                   versionChoice === code && "border-primary ring-1 ring-primary",
                 )}
               >
@@ -1914,7 +1910,7 @@ function CommandeHistoriqueDialog({
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto rounded-xl">
+      <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto rounded-lg">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <History className="size-4 text-primary" />
@@ -1938,7 +1934,7 @@ function CommandeHistoriqueDialog({
               return (
                 <div
                   key={h.id}
-                  className="rounded-xl border border-border bg-muted/40 p-4 space-y-2"
+                  className="rounded-lg border border-border bg-muted/40 p-4 space-y-2"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-semibold text-primary bg-primary/10 px-2 py-0.5 rounded">
@@ -1957,8 +1953,8 @@ function CommandeHistoriqueDialog({
 
                   {isConflit ? (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                      <div className="rounded-xl bg-card border border-border p-3 space-y-1">
-                        <p className="text-[11px] font-semibold text-muted-foreground">
+                      <div className="rounded-lg bg-card border border-border p-3 space-y-1">
+                        <p className="text-xs font-semibold text-muted-foreground">
                           Ancienne version
                         </p>
                         {displayedKeys.map((k) => (
@@ -1976,8 +1972,8 @@ function CommandeHistoriqueDialog({
                           </p>
                         ))}
                       </div>
-                      <div className="rounded-xl bg-card border border-border p-3 space-y-1">
-                        <p className="text-[11px] font-semibold text-muted-foreground">
+                      <div className="rounded-lg bg-card border border-border p-3 space-y-1">
+                        <p className="text-xs font-semibold text-muted-foreground">
                           Nouvelle version
                         </p>
                         {displayedKeys.map((k) => (
@@ -1997,7 +1993,7 @@ function CommandeHistoriqueDialog({
                       </div>
                     </div>
                   ) : (
-                    <div className="rounded-xl bg-card border border-border p-3">
+                    <div className="rounded-lg bg-card border border-border p-3">
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-xs">
                         {displayedKeys
                           .filter((k) => apres[k] !== null && apres[k] !== undefined)
@@ -2043,7 +2039,7 @@ function DecideDialog({
 
   return (
     <Dialog open={!!state} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-md rounded-xl border-none">
+      <DialogContent className="max-w-md rounded-lg border-none">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-base font-semibold">
             <AlertTriangle className="size-4 text-warning-text" /> {state?.titre ?? "Décision"}
@@ -2057,7 +2053,7 @@ function DecideDialog({
           {state?.options.map((o, i) => (
             <label
               key={i}
-              className="flex cursor-pointer items-start gap-2 rounded-xl border border-border p-3"
+              className="flex cursor-pointer items-start gap-2 rounded-lg border border-border p-3"
             >
               <RadioGroupItem value={o.value} id={`dec-${i}`} />
               <span className="text-xs font-semibold text-foreground">{o.label}</span>

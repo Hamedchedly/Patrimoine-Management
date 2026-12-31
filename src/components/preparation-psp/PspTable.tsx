@@ -194,7 +194,7 @@ export default function PspTable({
   const localiteTranche = (code: string): string => reference?.tranches.get(code)?.localite ?? "";
 
   return (
-    <div className="overflow-hidden rounded-xl border bg-card">
+    <div className="overflow-hidden rounded-lg border bg-card">
       <div className="flex flex-wrap items-center gap-2 border-b px-3 py-2">
         {mode === "detail" ? (
           <div className="min-w-0 flex-1">
@@ -235,20 +235,19 @@ export default function PspTable({
       </div>
       {reglesMasquage ? <style>{reglesMasquage}</style> : null}
 
-      <div className="max-h-[62vh] overflow-auto">
+      <div className="isolate max-h-[62vh] overflow-auto">
         <table
           className={cn(
-            "table-psp w-full caption-bottom text-sm [&_td]:px-2 [&_th]:px-2",
+            "tableau table-psp caption-bottom [&_td]:px-2 [&_th]:px-2",
             toutVisible ? "min-w-[1800px]" : "min-w-[1100px]",
           )}
         >
           <TableHeader>
-            <TableRow className="border-b bg-muted/50">
+            <TableRow>
               {COLONNES.map((col, i) => (
                 <TableHead
                   key={`${col.label}-${i}`}
                   className={cn(
-                    "sticky top-0 z-10 whitespace-nowrap bg-muted text-xs font-semibold",
                     col.align === "right" && "text-right",
                     col.cle && "cursor-pointer select-none hover:text-foreground",
                   )}

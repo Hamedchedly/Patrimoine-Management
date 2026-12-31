@@ -148,7 +148,7 @@ function CarteDevisRecu({
     `${o.tranche} · ${(o.nature ?? "Sans description").slice(0, 80)}`;
 
   return (
-    <li className="grid gap-4 rounded-xl border bg-card p-4 lg:grid-cols-2">
+    <li className="grid gap-4 rounded-lg border bg-card p-4 lg:grid-cols-2">
       <div className="min-w-0 space-y-1 text-sm">
         <p className="font-semibold">{devis.entreprise}</p>
         <p className="tabnum">

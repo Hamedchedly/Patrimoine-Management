@@ -35,6 +35,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import {
@@ -133,9 +134,7 @@ export default function PspOperationDetail({
               <div className="flex items-start gap-2">
                 <MapPin className="mt-0.5 size-3.5 shrink-0 text-info-text" />
                 <div>
-                  <p className="text-[11px] font-semibold text-info-text">
-                    Adresse — ER prioritaire
-                  </p>
+                  <p className="text-xs font-semibold text-info-text">Adresse — ER prioritaire</p>
                   <p
                     className="mt-0.5 font-semibold text-foreground"
                     title={resolueAdresse.adresse}
@@ -242,16 +241,10 @@ export default function PspOperationDetail({
                         return (
                           <li key={i} className="rounded border bg-surface/60 p-2">
                             <div className="flex flex-wrap items-center justify-between gap-1">
-                              <span
-                                className={
-                                  operationText === "creation"
-                                    ? "rounded bg-success/10 px-1.5 py-0.5 text-[11px] font-semibold text-success"
-                                    : "rounded bg-primary/10 px-1.5 py-0.5 text-[11px] font-semibold text-primary"
-                                }
-                              >
+                              <Badge variant={operationText === "creation" ? "succes" : "accent"}>
                                 {operationText === "creation" ? "Création" : "Modification"}
-                              </span>
-                              <span className="text-[11px] text-muted-foreground">{date}</span>
+                              </Badge>
+                              <span className="text-xs text-muted-foreground">{date}</span>
                             </div>
                             {diffs.length > 0 ? (
                               <ul className="mt-1.5 space-y-0.5">

@@ -8,6 +8,7 @@
  */
 import { useState } from "react";
 
+import type { TonStatut } from "@/lib/statuts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -21,10 +22,10 @@ import {
 import { money0 } from "@/lib/formats";
 import type { DecisionImport, PlanImport } from "@/lib/psp/import.programmation";
 
-const DECISION: Record<DecisionImport, { label: string; classe: string }> = {
-  creer: { label: "À créer", classe: "bg-success text-success-foreground" },
-  doublon: { label: "Déjà présente", classe: "bg-secondary text-foreground" },
-  tranche_inconnue: { label: "TR inconnue", classe: "bg-warning/15 text-warning-text" },
+const DECISION: Record<DecisionImport, { label: string; ton: TonStatut }> = {
+  creer: { label: "À créer", ton: "succes" },
+  doublon: { label: "Déjà présente", ton: "neutre" },
+  tranche_inconnue: { label: "TR inconnue", ton: "attention" },
 };
 
 export default function ImportProgrammationDialog({
@@ -100,41 +101,39 @@ export default function ImportProgrammationDialog({
         </div>
 
         <div className="overflow-x-auto rounded-lg border">
-          <table className="w-full min-w-[760px] text-xs">
-            <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
+          <table className="tableau min-w-[760px]">
+            <thead>
               <tr>
-                <th className="px-2 py-1">Ligne</th>
-                <th className="px-2 py-1">TR</th>
-                <th className="px-2 py-1">C</th>
-                <th className="px-2 py-1">Corps d'état</th>
-                <th className="px-2 py-1">Nature des travaux</th>
-                <th className="px-2 py-1 text-right">Total</th>
-                <th className="px-2 py-1">Décision</th>
+                <th>Ligne</th>
+                <th>TR</th>
+                <th>C</th>
+                <th>Corps d'état</th>
+                <th>Nature des travaux</th>
+                <th className="text-right">Total</th>
+                <th>Décision</th>
               </tr>
             </thead>
             <tbody>
               {visibles.slice(0, 300).map((l) => (
-                <tr key={l.ligne} className="border-t">
-                  <td className="px-2 py-1 text-muted-foreground">{l.ligne}</td>
-                  <td className="px-2 py-1 font-semibold">{l.tranche}</td>
-                  <td className="px-2 py-1">
+                <tr key={l.ligne}>
+                  <td className="text-muted-foreground">{l.ligne}</td>
+                  <td className="font-semibold">{l.tranche}</td>
+                  <td>
                     {l.categorie}
                     {l.categorie_deduite && (
                       <span
-                        className="ml-1 text-[11px] text-warning-text"
+                        className="ml-1 text-xs text-warning-text"
                         title="C déduite du corps d'état"
                       >
                         (déduite)
                       </span>
                     )}
                   </td>
-                  <td className="px-2 py-1">{l.corps_etat ?? "—"}</td>
-                  <td className="px-2 py-1">{l.nature_travaux}</td>
-                  <td className="px-2 py-1 text-right">{l.total > 0 ? money0(l.total) : "—"}</td>
-                  <td className="px-2 py-1">
-                    <Badge className={`${DECISION[l.decision].classe} text-[11px]`}>
-                      {DECISION[l.decision].label}
-                    </Badge>
+                  <td>{l.corps_etat ?? "—"}</td>
+                  <td>{l.nature_travaux}</td>
+                  <td className="text-right">{l.total > 0 ? money0(l.total) : "—"}</td>
+                  <td>
+                    <Badge variant={DECISION[l.decision].ton}>{DECISION[l.decision].label}</Badge>
                   </td>
                 </tr>
               ))}

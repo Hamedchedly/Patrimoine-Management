@@ -23,7 +23,7 @@ export function EtatVide({
   return (
     <div
       className={cn(
-        "flex flex-col items-center rounded-xl border border-dashed bg-card px-6 py-10 text-center",
+        "flex flex-col items-center rounded-lg border border-dashed bg-card px-6 py-10 text-center",
         className,
       )}
     >
@@ -51,7 +51,7 @@ export function EtatErreur({
   return (
     <div
       role="alert"
-      className={cn("rounded-xl border border-destructive/40 bg-destructive/5 p-4", className)}
+      className={cn("rounded-lg border border-destructive/40 bg-destructive/5 p-4", className)}
     >
       <div className="flex items-start gap-3">
         <AlertTriangle className="mt-0.5 size-5 shrink-0 text-destructive" aria-hidden />
@@ -84,7 +84,7 @@ export function EtatChargement({
   lignes?: number;
 }) {
   return (
-    <div role="status" className="space-y-2 rounded-xl border bg-card p-4">
+    <div role="status" className="space-y-2 rounded-lg border bg-card p-4">
       <p className="text-sm text-muted-foreground">{libelle}</p>
       {Array.from({ length: lignes }, (_, i) => (
         <div

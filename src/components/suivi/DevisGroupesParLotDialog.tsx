@@ -296,11 +296,11 @@ export default function DevisGroupesParLotDialog({
                     <span className="text-xs font-semibold">
                       {g.corps_etat ?? "Sans corps d'état"}
                     </span>
-                    <Badge variant="secondary" className="text-[11px]">
+                    <Badge variant="secondary" className="text-xs">
                       {g.operations.length} opération(s) · {g.entreprises.length} entreprise(s)
                     </Badge>
                     {mailsOuverts[g.cle] && (
-                      <Badge className="bg-success text-[11px] text-success-foreground">
+                      <Badge className="bg-success text-xs text-success-foreground">
                         Mail ouvert
                       </Badge>
                     )}
@@ -449,7 +449,7 @@ function CarteLot({
       >
         {ouvert ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />}
         <span className="text-xs font-semibold">{groupe.corps_etat ?? "Sans corps d'état"}</span>
-        <Badge variant="secondary" className="text-[11px]">
+        <Badge variant="secondary" className="text-xs">
           {groupe.operations.length} opération(s)
         </Badge>
         <span className="ml-auto text-xs text-muted-foreground">
@@ -489,14 +489,14 @@ function CarteLot({
                     <span className="block font-semibold">
                       {libelleEntrepriseAvecNumero(p.nom, p.numero)}
                     </span>
-                    <span className="block text-[11px] text-muted-foreground">
+                    <span className="block text-xs text-muted-foreground">
                       {p.commandes_corps_etat > 0
                         ? `${p.commandes_corps_etat} commande(s) sur ce lot`
                         : "Activité compatible"}
                       {p.email ? ` · ${p.email}` : ""}
                     </span>
                     {!p.email && (
-                      <span className="block text-[11px] font-semibold text-warning-text">
+                      <span className="block text-xs font-semibold text-warning-text">
                         E-mail non renseigné
                       </span>
                     )}
@@ -515,7 +515,7 @@ function CarteLot({
       {ajoutees.length > 0 && (
         <div className="flex flex-wrap gap-1">
           {ajoutees.map((d) => (
-            <Badge key={d.cle} variant="secondary" className="gap-1 pr-1 text-[11px]">
+            <Badge key={d.cle} variant="secondary" className="gap-1 pr-1 text-xs">
               {d.nom}
               {d.email ? ` · ${d.email}` : " · e-mail ?"}
               <button

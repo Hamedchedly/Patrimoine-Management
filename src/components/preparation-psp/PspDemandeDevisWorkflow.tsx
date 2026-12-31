@@ -240,12 +240,12 @@ export default function PspDemandeDevisWorkflow({
                 </button>
                 <Badge
                   variant={s.correspondance === "forte" ? "default" : "secondary"}
-                  className="text-[11px]"
+                  className="text-xs"
                 >
                   {s.correspondance === "forte" ? "Correspondance forte" : "Entreprise compatible"}
                 </Badge>
                 <span className="text-muted-foreground">{s.etiquettes.join(" · ")}</span>
-                <span className="text-[11px] text-muted-foreground">
+                <span className="text-xs text-muted-foreground">
                   {s.commandes_total > 0
                     ? `${s.commandes_total} commande(s) historique(s)${
                         s.commandes_corps_etat > 0
@@ -254,7 +254,7 @@ export default function PspDemandeDevisWorkflow({
                       }`
                     : "Aucun historique de commandes"}
                 </span>
-                {s.email && <span className="text-[11px] text-muted-foreground">{s.email}</span>}
+                {s.email && <span className="text-xs text-muted-foreground">{s.email}</span>}
               </li>
             );
           })}
@@ -273,7 +273,7 @@ export default function PspDemandeDevisWorkflow({
         >
           <Mail className="size-3" /> Préparer la demande de devis
         </Button>
-        <span className="text-[11px] text-muted-foreground">
+        <span className="text-xs text-muted-foreground">
           {selectionComplete.length} entreprise(s) sélectionnée(s)
         </span>
       </div>

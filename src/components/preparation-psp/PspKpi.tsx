@@ -145,7 +145,7 @@ export default function PspKpi({
         <CarteChiffre label="Opérations" valeur={kpi.nbOperations} />
       </div>
 
-      <div className="overflow-hidden rounded-xl border bg-card">
+      <div className="overflow-hidden rounded-lg border bg-card">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2">
           <h2 className="text-sm font-semibold">Budget par année</h2>
           <Button variant="ghost" size="sm" onClick={onOuvrirEnveloppes} disabled={figee}>

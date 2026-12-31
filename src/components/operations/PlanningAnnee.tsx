@@ -113,7 +113,7 @@ export default function PlanningAnnee({
           surChangement={surChangement}
         />
       ) : (
-        <section className="overflow-hidden rounded-xl border bg-card">
+        <section className="overflow-hidden rounded-lg border bg-card">
           <h2 className="border-b px-4 py-3 text-sm font-semibold">
             Planning {exercice} · {datees.length} opération{datees.length > 1 ? "s" : ""} datée
             {datees.length > 1 ? "s" : ""}
@@ -182,7 +182,7 @@ export default function PlanningAnnee({
       )}
 
       {aDater.length > 0 ? (
-        <section className="overflow-hidden rounded-xl border bg-card">
+        <section className="overflow-hidden rounded-lg border bg-card">
           <h2 className="border-b px-4 py-3 text-sm font-semibold">À placer · {aDater.length}</h2>
           <ul className="divide-y">
             {aDater.slice(0, limite).map((l) => (
@@ -245,7 +245,7 @@ function Trimestres({
         const ici = placees.filter((d) => d.qs[0] === q);
         const montant = ici.reduce((t, d) => t + (d.l.montant ?? 0), 0);
         return (
-          <section key={q} aria-label={`Trimestre ${q}`} className="rounded-xl border bg-card">
+          <section key={q} aria-label={`Trimestre ${q}`} className="rounded-lg border bg-card">
             <h2 className="border-b px-3 py-2 text-sm font-semibold">
               Q{q}
               <span className="ml-2 font-normal text-muted-foreground">

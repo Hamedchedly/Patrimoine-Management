@@ -85,14 +85,14 @@ function FicheLotCard({
             <button
               type="button"
               onClick={() => setEdition(true)}
-              className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
             >
               <Pencil className="size-2.5" /> Modifier
             </button>
             <button
               type="button"
               onClick={onSupprimer}
-              className="inline-flex items-center gap-1 text-[11px] font-semibold text-muted-foreground hover:text-destructive"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-destructive"
               title="Retirer de cette demande (le lot du référentiel n'est pas touché)"
             >
               <Trash2 className="size-2.5" /> Supprimer
@@ -113,7 +113,7 @@ function FicheLotCard({
         <button
           type="button"
           onClick={() => setEdition(false)}
-          className="text-[11px] font-semibold text-muted-foreground hover:text-primary"
+          className="text-xs font-semibold text-muted-foreground hover:text-primary"
         >
           Fermer l'édition
         </button>
@@ -138,7 +138,7 @@ function FicheLotCard({
       {/* Occupation + champs pour la demande (mail uniquement) */}
       <div className="grid grid-cols-2 gap-1.5">
         <label className="space-y-0.5">
-          <span className="text-[11px] font-semibold text-muted-foreground">Statut</span>
+          <span className="text-xs font-semibold text-muted-foreground">Statut</span>
           <Select
             value={fiche.statut_occupation}
             onValueChange={(v) => set({ statut_occupation: v as StatutOccupation })}
@@ -156,7 +156,7 @@ function FicheLotCard({
           </Select>
         </label>
         <label className="space-y-0.5">
-          <span className="text-[11px] font-semibold text-muted-foreground">Locataire</span>
+          <span className="text-xs font-semibold text-muted-foreground">Locataire</span>
           <Input
             value={fiche.locataire_nom ?? ""}
             onChange={(e) => set({ locataire_nom: e.target.value || null })}
@@ -165,7 +165,7 @@ function FicheLotCard({
           />
         </label>
         <label className="space-y-0.5">
-          <span className="text-[11px] font-semibold text-muted-foreground">Téléphone</span>
+          <span className="text-xs font-semibold text-muted-foreground">Téléphone</span>
           <Input
             value={fiche.locataire_telephone ?? ""}
             onChange={(e) => set({ locataire_telephone: e.target.value || null })}
@@ -174,7 +174,7 @@ function FicheLotCard({
           />
         </label>
         <label className="space-y-0.5">
-          <span className="text-[11px] font-semibold text-muted-foreground">
+          <span className="text-xs font-semibold text-muted-foreground">
             Contact complémentaire
           </span>
           <Input
@@ -185,7 +185,7 @@ function FicheLotCard({
           />
         </label>
         <label className="space-y-0.5">
-          <span className="text-[11px] font-semibold text-muted-foreground">Surface (m²)</span>
+          <span className="text-xs font-semibold text-muted-foreground">Surface (m²)</span>
           <Input
             inputMode="numeric"
             value={fiche.surface ?? ""}
@@ -198,7 +198,7 @@ function FicheLotCard({
           />
         </label>
         <label className="space-y-0.5">
-          <span className="text-[11px] font-semibold text-muted-foreground">Nb de pièces</span>
+          <span className="text-xs font-semibold text-muted-foreground">Nb de pièces</span>
           <Input
             value={fiche.nb_pieces}
             onChange={(e) => set({ nb_pieces: e.target.value })}
@@ -208,7 +208,7 @@ function FicheLotCard({
         </label>
       </div>
       <label className="space-y-0.5">
-        <span className="text-[11px] font-semibold text-muted-foreground">
+        <span className="text-xs font-semibold text-muted-foreground">
           Localisation précise de l'intervention
         </span>
         <Input
@@ -219,7 +219,7 @@ function FicheLotCard({
         />
       </label>
       <label className="space-y-0.5">
-        <span className="text-[11px] font-semibold text-muted-foreground">Conditions d'accès</span>
+        <span className="text-xs font-semibold text-muted-foreground">Conditions d'accès</span>
         <Input
           value={fiche.conditions_acces}
           onChange={(e) => set({ conditions_acces: e.target.value })}
@@ -229,7 +229,7 @@ function FicheLotCard({
       </label>
       <div className="grid grid-cols-2 gap-1.5">
         <label className="space-y-0.5">
-          <span className="text-[11px] font-semibold text-muted-foreground">Contraintes</span>
+          <span className="text-xs font-semibold text-muted-foreground">Contraintes</span>
           <Input
             value={fiche.contraintes}
             onChange={(e) => set({ contraintes: e.target.value })}
@@ -238,7 +238,7 @@ function FicheLotCard({
           />
         </label>
         <label className="space-y-0.5">
-          <span className="text-[11px] font-semibold text-muted-foreground">
+          <span className="text-xs font-semibold text-muted-foreground">
             Créneaux / disponibilités
           </span>
           <Input
@@ -250,7 +250,7 @@ function FicheLotCard({
         </label>
       </div>
       <label className="space-y-0.5">
-        <span className="text-[11px] font-semibold text-muted-foreground">
+        <span className="text-xs font-semibold text-muted-foreground">
           Observations complémentaires
         </span>
         <Textarea
@@ -348,7 +348,7 @@ export default function PspLotsDevisSection({
       )}
       {fiches.length > 0 && onAjouterAuMail ? (
         <div className="space-y-1.5 rounded-md border bg-card px-2 py-1.5">
-          <p className="text-[11px] font-semibold text-muted-foreground">
+          <p className="text-xs font-semibold text-muted-foreground">
             Champs à inclure dans le mail
           </p>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">

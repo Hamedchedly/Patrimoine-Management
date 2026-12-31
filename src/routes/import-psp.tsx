@@ -303,7 +303,7 @@ function ImportPspPage() {
                 </FiltreBouton>
               </div>
 
-              <ScrollArea className="mt-4 max-h-[55vh] rounded-xl border">
+              <ScrollArea className="mt-4 max-h-[55vh] rounded-lg border">
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -492,7 +492,7 @@ function ConfirmImportDialog({
   if (!resume) return null;
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onCancel()}>
-      <DialogContent className="max-w-md rounded-xl">
+      <DialogContent className="max-w-md rounded-lg">
         <DialogHeader>
           <DialogTitle>Confirmer l'import dans l'historique CMD</DialogTitle>
           <DialogDescription>
@@ -532,7 +532,7 @@ function LigneDetailDialog({
   if (!ligne) return null;
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[85vh] max-w-2xl overflow-hidden rounded-xl">
+      <DialogContent className="max-h-[85vh] max-w-2xl overflow-hidden rounded-lg">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             Commande {ligne.numero_commande || "sans numéro"}
@@ -540,7 +540,7 @@ function LigneDetailDialog({
           </DialogTitle>
           <DialogDescription>Ligne Excel n° {ligne.ligne}</DialogDescription>
         </DialogHeader>
-        <ScrollArea className="max-h-[60vh] rounded-xl border">
+        <ScrollArea className="max-h-[60vh] rounded-lg border">
           <div className="space-y-3 p-4">
             <DetailsGrid
               items={[

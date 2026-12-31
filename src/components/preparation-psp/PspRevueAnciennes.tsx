@@ -173,7 +173,7 @@ export default function PspRevueAnciennes({
                         {money0(e.montant)}
                       </TableCell>
                       <TableCell>
-                        <Badge variant="outline" className="text-[11px]">
+                        <Badge variant="outline" className="text-xs">
                           {e.origine}
                         </Badge>
                       </TableCell>
@@ -182,7 +182,7 @@ export default function PspRevueAnciennes({
                           <>
                             <p className="font-semibold">{e.commande.numero_commande}</p>
                             {e.commande.etat_commande ? (
-                              <p className="text-[11px] text-muted-foreground">
+                              <p className="text-xs text-muted-foreground">
                                 {e.commande.etat_commande}
                               </p>
                             ) : null}
@@ -199,7 +199,7 @@ export default function PspRevueAnciennes({
                       <TableCell className="text-xs">
                         {e.devis.length > 0 ? (
                           <>
-                            <Badge className="mb-1 text-[11px]">
+                            <Badge className="mb-1 text-xs">
                               {
                                 STATUT_CONSULTATION_PREP_LABELS[
                                   statutConsultationDepuisDevis(e.devis).code
@@ -210,7 +210,7 @@ export default function PspRevueAnciennes({
                               {e.devis.map((d, j) => (
                                 <li key={j} className="flex items-center gap-1">
                                   <span className="text-xs">{d.entreprise ?? "—"}</span>
-                                  <Badge variant="outline" className="text-[11px]">
+                                  <Badge variant="outline" className="text-xs">
                                     {d.statut}
                                   </Badge>
                                   {d.montant != null ? (

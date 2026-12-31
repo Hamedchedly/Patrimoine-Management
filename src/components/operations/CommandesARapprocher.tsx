@@ -12,16 +12,17 @@ import { EtatChargement, EtatErreur, EtatVide } from "@/components/commun/Etats"
 import { Segments } from "@/components/commun/Segments";
 import PspCorrespondanceCommandeDialog from "@/components/suivi/PspCorrespondanceCommandeDialog";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import type { TonStatut } from "@/lib/statuts";
 import { money0 } from "@/lib/formats";
 import { getPspCommandesARapprocher } from "@/lib/psp/prep.supabase.functions";
-import { cn } from "@/lib/utils";
 
 type Etat = "proposition_forte" | "a_confirmer" | "faible" | "sans_correspondance";
-const ETATS: Record<Etat, { label: string; classe: string }> = {
-  proposition_forte: { label: "Proposition sûre", classe: "bg-success/10 text-success" },
-  a_confirmer: { label: "À confirmer", classe: "bg-warning/15 text-warning-text" },
-  faible: { label: "Piste faible", classe: "bg-muted text-muted-foreground" },
-  sans_correspondance: { label: "Aucune piste", classe: "bg-muted text-muted-foreground" },
+const ETATS: Record<Etat, { label: string; ton: TonStatut }> = {
+  proposition_forte: { label: "Proposition sûre", ton: "succes" },
+  a_confirmer: { label: "À confirmer", ton: "attention" },
+  faible: { label: "Piste faible", ton: "neutre" },
+  sans_correspondance: { label: "Aucune piste", ton: "neutre" },
 };
 const PAGE = 60;
 
@@ -108,7 +109,7 @@ export default function CommandesARapprocher({
           })),
         ]}
       />
-      <ul className="divide-y rounded-xl border bg-card">
+      <ul className="divide-y rounded-lg border bg-card">
         {visibles.slice(0, limite).map((c) => {
           const cible = c.meilleure_proposition?.operation;
           const e = ETATS[c.etat as Etat];
@@ -131,9 +132,7 @@ export default function CommandesARapprocher({
               </div>
               <span className="tabnum w-24 text-right">{money0(c.commande.budget)}</span>
               <div className="min-w-52 flex-1">
-                <span className={cn("rounded-md px-2 py-0.5 text-xs font-medium", e.classe)}>
-                  {e.label}
-                </span>
+                <Badge variant={e.ton}>{e.label}</Badge>
                 {cible ? (
                   <button
                     type="button"

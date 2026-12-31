@@ -80,7 +80,7 @@ export default function PspCorpsEtatSelect({
           ) : null}
           {groupes.map((g) => (
             <div key={g.categorie}>
-              <p className="px-2 pb-0.5 pt-2 text-[11px] font-semibold text-muted-foreground">
+              <p className="px-2 pb-0.5 pt-2 text-xs font-semibold text-muted-foreground">
                 {g.categorie}
               </p>
               {g.items.map((c) => (

@@ -30,43 +30,45 @@ export default function SuiviEntreprises({
   return (
     <section
       aria-label="Suivi par entreprise"
-      className="overflow-x-auto rounded-xl border bg-card"
+      className="overflow-hidden rounded-lg border bg-card"
     >
       <h2 className="border-b px-4 py-3 text-sm font-semibold">Suivi par entreprise</h2>
-      <table className="w-full min-w-[720px] text-sm">
-        <thead className="border-b text-xs text-muted-foreground">
-          <tr>
-            <th className="px-3 py-2 text-left font-medium">Entreprise</th>
-            {[
-              "Commandes à solder",
-              "Reste à facturer",
-              "Factures à viser",
-              "En attente",
-              "Échues",
-            ].map((t) => (
-              <th key={t} className="px-3 py-2 text-right font-medium">
-                {t}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {liste.map((e) => (
-            <tr key={e.entreprise} className="border-b last:border-0">
-              <td className="px-3 py-1.5">{e.entreprise}</td>
-              <td className="tabnum px-3 py-1.5 text-right">{e.commandes}</td>
-              <td className="tabnum px-3 py-1.5 text-right">{money0(e.reste)}</td>
-              <td className="tabnum px-3 py-1.5 text-right">{e.aViser}</td>
-              <td className="tabnum px-3 py-1.5 text-right">{e.enAttente}</td>
-              <td
-                className={`tabnum px-3 py-1.5 text-right ${e.echues ? "font-semibold text-destructive" : ""}`}
-              >
-                {e.echues ? `${e.echues} · ${money0(e.montantEchu)}` : "0"}
-              </td>
+      <div className="tableau-cadre">
+        <table className="tableau min-w-[720px]">
+          <thead>
+            <tr>
+              <th>Entreprise</th>
+              {[
+                "Commandes à solder",
+                "Reste à facturer",
+                "Factures à viser",
+                "En attente",
+                "Échues",
+              ].map((t) => (
+                <th key={t} className="text-right">
+                  {t}
+                </th>
+              ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {liste.map((e) => (
+              <tr key={e.entreprise}>
+                <td>{e.entreprise}</td>
+                <td className="tabnum text-right">{e.commandes}</td>
+                <td className="tabnum text-right">{money0(e.reste)}</td>
+                <td className="tabnum text-right">{e.aViser}</td>
+                <td className="tabnum text-right">{e.enAttente}</td>
+                <td
+                  className={`tabnum text-right ${e.echues ? "font-semibold text-destructive" : ""}`}
+                >
+                  {e.echues ? `${e.echues} · ${money0(e.montantEchu)}` : "0"}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }

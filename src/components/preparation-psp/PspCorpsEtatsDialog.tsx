@@ -245,11 +245,9 @@ export function ReferentielCorpsEtatsBody({ onChanged }: { onChanged?: (() => vo
                   </TableCell>
                   <TableCell>
                     {l.actif ? (
-                      <Badge className="border-success/40 bg-success/10 text-success">Oui</Badge>
+                      <Badge variant="succes">Oui</Badge>
                     ) : (
-                      <Badge className="border-destructive/40 bg-destructive/10 text-destructive">
-                        Non
-                      </Badge>
+                      <Badge variant="danger">Non</Badge>
                     )}
                   </TableCell>
                   <TableCell>

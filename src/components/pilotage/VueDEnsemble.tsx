@@ -159,7 +159,7 @@ export default function VueDEnsemble({
 
   return (
     <section aria-label="Vue d'ensemble" className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-card p-3">
+      <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-card p-3">
         <ChampRecherche
           className="min-w-56 flex-1"
           label="Rechercher des travaux"
@@ -239,7 +239,7 @@ export default function VueDEnsemble({
               key={c}
               type="button"
               onClick={() => voir(`${c} ${annee}`, liste)}
-              className="rounded-xl border border-dashed bg-card px-4 py-2 text-left text-sm hover:border-primary"
+              className="rounded-lg border border-dashed bg-card px-4 py-2 text-left text-sm hover:border-primary"
             >
               <span className="font-semibold">{c === "HO" ? "HO, à part" : "PMR, à part"}</span>
               <span className="tabnum ml-3 text-muted-foreground">
@@ -501,7 +501,7 @@ function Bloc({
   children: ReactNode;
 }) {
   return (
-    <article className="rounded-xl border bg-card p-4">
+    <article className="rounded-lg border bg-card p-4">
       <header className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-sm font-semibold">{titre}</h3>
         {aside}

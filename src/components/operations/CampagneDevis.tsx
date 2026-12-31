@@ -70,7 +70,7 @@ export default function CampagneDevis({
 
   return (
     <div className="space-y-3">
-      <div className="sticky top-0 z-10 flex flex-wrap items-center gap-3 rounded-xl border bg-card p-3 text-sm">
+      <div className="sticky top-0 z-10 flex flex-wrap items-center gap-3 rounded-lg border bg-card p-3 text-sm">
         <label className="flex cursor-pointer items-center gap-2 font-medium">
           {caseDe(
             affichees.map((l) => l.key),
@@ -101,7 +101,7 @@ export default function CampagneDevis({
       </div>
 
       {lots.length === 0 ? (
-        <p className="rounded-xl border bg-card p-4 text-sm text-muted-foreground">
+        <p className="rounded-lg border bg-card p-4 text-sm text-muted-foreground">
           {sansDemande && aConsulter.length > 0
             ? "Tous les travaux à commander ont déjà une demande. Décochez le filtre pour consulter d'autres entreprises."
             : "Aucun travaux à consulter avec ces filtres."}
@@ -113,7 +113,7 @@ export default function CampagneDevis({
         const total = g.operations.reduce((t, o) => t + (o.operation.montant ?? 0), 0);
         const nom = g.corps_etat ?? "Sans corps d'état";
         return (
-          <section key={g.cle} className="rounded-xl border bg-card">
+          <section key={g.cle} className="rounded-lg border bg-card">
             <h2 className="flex items-center gap-3 px-3 py-2.5 text-sm">
               {caseDe(
                 g.operations.map((o) => o.key),

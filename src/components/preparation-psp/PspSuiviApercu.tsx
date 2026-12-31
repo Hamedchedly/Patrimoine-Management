@@ -46,7 +46,7 @@ export default function PspSuiviApercu({ pspLigneId }: { pspLigneId: string }) {
             {data.synthese.map((etape) => (
               <span
                 key={etape.code}
-                className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
+                className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-semibold ${
                   etape.atteint
                     ? "border-success/40 bg-success/10 text-success"
                     : "border-muted bg-muted/40 text-muted-foreground"
@@ -77,7 +77,7 @@ export default function PspSuiviApercu({ pspLigneId }: { pspLigneId: string }) {
               Exécution : {data.execution.statut_label}
             </Badge>
             {data.consultation.relance_necessaire && (
-              <Badge className="bg-warning/15 text-warning-text text-xs">Relance nécessaire</Badge>
+              <Badge variant="attention">Relance nécessaire</Badge>
             )}
           </div>
 
@@ -109,9 +109,7 @@ export default function PspSuiviApercu({ pspLigneId }: { pspLigneId: string }) {
                     <span className="font-semibold">
                       {e.montant == null ? "—" : money0(e.montant)}
                     </span>
-                    {e.relance_necessaire && (
-                      <Badge className="bg-warning/15 text-warning-text text-[11px]">Relance</Badge>
-                    )}
+                    {e.relance_necessaire && <Badge variant="attention">Relance</Badge>}
                   </li>
                 ))}
               </ul>
@@ -139,7 +137,7 @@ export default function PspSuiviApercu({ pspLigneId }: { pspLigneId: string }) {
                       {c.budget == null ? "—" : money0(c.budget)}
                     </span>
                     <span className="text-muted-foreground">{c.etat_commande ?? "—"}</span>
-                    <Badge variant="outline" className="text-[11px]">
+                    <Badge variant="outline" className="text-xs">
                       {c.statut_rapprochement_label}
                     </Badge>
                   </li>

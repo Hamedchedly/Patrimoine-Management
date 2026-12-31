@@ -289,7 +289,7 @@ export default function PspCorrespondanceCommandeDialog({
                         {p.dejaLie ? (
                           <Badge variant="default">Déjà rattachée</Badge>
                         ) : rattache ? (
-                          <Badge className="bg-success/10 text-success">Rattachée</Badge>
+                          <Badge variant="succes">Rattachée</Badge>
                         ) : null}
                         <span className="text-muted-foreground">{periode.libelle}</span>
                       </div>

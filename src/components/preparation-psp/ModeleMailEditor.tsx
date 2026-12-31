@@ -144,7 +144,7 @@ export default function ModeleMailEditor() {
                 key={v.cle}
                 type="button"
                 onClick={() => setCorps((c) => `${c}\n{${v.cle}}`)}
-                className="rounded border border-dashed px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground hover:bg-accent"
+                className="rounded border border-dashed px-1.5 py-0.5 font-mono text-xs text-muted-foreground hover:bg-accent"
                 title={v.libelle}
               >
                 {`{${v.cle}}`}

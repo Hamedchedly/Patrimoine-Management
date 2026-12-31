@@ -55,7 +55,7 @@ export function TuileRepartition({
     <button
       type="button"
       onClick={() => surOuvrir({ axe: axe.cle })}
-      className="flex cursor-pointer flex-col rounded-xl border bg-card p-4 text-left transition-colors hover:border-primary/50"
+      className="flex cursor-pointer flex-col rounded-lg border bg-card p-4 text-left transition-colors hover:border-primary/50"
     >
       <span className="flex w-full items-center justify-between gap-2 text-sm font-semibold">
         <span>
@@ -161,7 +161,7 @@ export function DetailRepartition({
       <th
         key={cle}
         aria-sort={tri?.cle === cle ? (tri.sens === 1 ? "ascending" : "descending") : "none"}
-        className={cn("px-3 py-2 font-medium", cle !== "label" && "text-right")}
+        className={cn(cle !== "label" && "text-right")}
       >
         <button
           type="button"
@@ -228,11 +228,11 @@ export function DetailRepartition({
         {nombre === 0 ? (
           <EtatVide titre="Aucun résultat" />
         ) : (
-          <div className="min-h-0 flex-1 overflow-auto rounded-lg border">
-            <table className="w-full min-w-[720px] text-left text-sm">
-              <thead className="sticky top-0 z-10 bg-muted text-xs text-muted-foreground">
+          <div className="isolate min-h-0 flex-1 overflow-auto rounded-lg border">
+            <table className="tableau min-w-[720px]">
+              <thead>
                 {groupe ? (
-                  <tr className="[&>th]:px-3 [&>th]:py-2 [&>th]:font-medium">
+                  <tr>
                     <th>Commande</th>
                     <th>Tranche</th>
                     <th>Travaux</th>
@@ -249,10 +249,10 @@ export function DetailRepartition({
                   </tr>
                 )}
               </thead>
-              <tbody className="divide-y">
+              <tbody>
                 {groupe
                   ? lignesVisibles.slice(0, limite).map((l) => (
-                      <tr key={l.id} className="align-top [&>td]:px-3 [&>td]:py-2">
+                      <tr key={l.id} className="align-top">
                         <td className="tabnum whitespace-nowrap">
                           {l.numero && l.commandeImportee ? (
                             <button
@@ -297,7 +297,7 @@ export function DetailRepartition({
                       </tr>
                     ))
                   : visibles.slice(0, limite).map((g) => (
-                      <tr key={g.cle} className="hover:bg-accent/50 [&>td]:px-3 [&>td]:py-2">
+                      <tr key={g.cle}>
                         <td>
                           <button
                             type="button"

@@ -44,7 +44,7 @@ export function EtiquetteTranche({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap",
+        "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-semibold whitespace-nowrap",
         PALETTE[cle] ?? "border-border bg-muted text-muted-foreground",
         className,
       )}

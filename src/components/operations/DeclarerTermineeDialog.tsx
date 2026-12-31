@@ -256,7 +256,7 @@ export default function DeclarerTermineeDialog({
                     <span className="truncate font-medium" title={f.nom}>
                       {f.nom}
                     </span>
-                    <span className="shrink-0 text-[11px] text-muted-foreground">
+                    <span className="shrink-0 text-xs text-muted-foreground">
                       {tailleLisible(f.taille)}
                     </span>
                     <span className="ml-auto flex shrink-0 items-center gap-0.5">
@@ -286,7 +286,7 @@ export default function DeclarerTermineeDialog({
                   >
                     <FileText className="size-3.5 shrink-0 text-success" />
                     <span className="truncate font-medium">{file.name}</span>
-                    <span className="shrink-0 text-[11px] text-muted-foreground">
+                    <span className="shrink-0 text-xs text-muted-foreground">
                       {tailleLisible(file.size)} · à envoyer
                     </span>
                     <button

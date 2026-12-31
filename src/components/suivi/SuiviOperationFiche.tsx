@@ -203,7 +203,7 @@ export default function SuiviOperationFiche({
                 />
                 <span
                   className={cn(
-                    "mt-1 hidden truncate text-[11px] sm:block",
+                    "mt-1 hidden truncate text-xs sm:block",
                     etape.atteint ? "font-medium" : "text-muted-foreground",
                   )}
                 >
@@ -283,7 +283,7 @@ export default function SuiviOperationFiche({
                         strong
                       />
                     </div>
-                    <p className="text-[11px] text-muted-foreground">
+                    <p className="text-xs text-muted-foreground">
                       Source : programmation (estimation) — jamais un montant de commande.
                     </p>
                   </div>
@@ -302,7 +302,7 @@ export default function SuiviOperationFiche({
                     strong
                   />
                 </div>
-                <p className="mt-1 text-[11px] text-muted-foreground">
+                <p className="mt-1 text-xs text-muted-foreground">
                   Source : commandes importées liées (travaux_commandes) — lecture seule.
                 </p>
               </Section>
@@ -316,9 +316,7 @@ export default function SuiviOperationFiche({
                     {c.nb_entreprises_consultees} entreprise(s) · {c.nb_demandes} demande(s) ·{" "}
                     {c.nb_devis_recus} devis reçu(s)
                   </span>
-                  {c.relance_necessaire && (
-                    <Badge className="bg-warning/15 text-warning-text">Relance nécessaire</Badge>
-                  )}
+                  {c.relance_necessaire && <Badge variant="attention">Relance nécessaire</Badge>}
                 </div>
                 {c.entreprises.length === 0 ? (
                   <p className="text-xs text-muted-foreground">Aucune donnée disponible.</p>
@@ -360,13 +358,11 @@ export default function SuiviOperationFiche({
                             </span>
                             {e.relance_necessaire ? (
                               <>
-                                <Badge className="bg-warning/15 text-warning-text text-[11px]">
-                                  Relance nécessaire
-                                </Badge>
+                                <Badge variant="attention">Relance nécessaire</Badge>
                                 <Button
                                   variant="outline"
                                   size="sm"
-                                  className="h-6 text-[11px]"
+                                  className="h-6 text-xs"
                                   onClick={() => setRelance(e)}
                                 >
                                   <Mail className="size-3" /> Préparer une relance
@@ -480,7 +476,7 @@ export default function SuiviOperationFiche({
                         <span className="text-muted-foreground">
                           État trav. : {l.etat_travaux ?? "—"}
                         </span>
-                        <Badge variant="outline" className="text-[11px]">
+                        <Badge variant="outline" className="text-xs">
                           {l.statut_rapprochement_label}
                         </Badge>
                         <span className="text-muted-foreground">{fmtDate(l.date_import)}</span>
@@ -651,7 +647,7 @@ function Cell({
 }) {
   return (
     <div className="rounded border border-dashed px-2 py-1">
-      <p className="text-[11px] text-muted-foreground">{label}</p>
+      <p className="text-xs text-muted-foreground">{label}</p>
       <p className={`font-semibold ${strong ? "text-primary" : ""}`}>{value}</p>
     </div>
   );

@@ -120,6 +120,23 @@ export function parAnnee(lignes: LigneAnalyse[], mesure: Mesure): AnneeAnalyse[]
   });
 }
 
+export type Exercice = {
+  annee: number;
+  budget: number;
+  engage: number;
+  paye: number;
+  aFacturer: number;
+};
+
+/** Budget, engagé et facturé de chaque exercice (HO et PMR à part, comme dans les indices). */
+export const parExercice = (lignes: LigneAnalyse[]): Exercice[] =>
+  [...new Set(lignes.map((l) => l.annee))]
+    .sort((a, b) => a - b)
+    .map((annee) => {
+      const t = totaliser(lignes.filter((l) => l.annee === annee && !l.apart));
+      return { annee, budget: t.budget, engage: t.engage, paye: t.facture, aFacturer: t.reste };
+    });
+
 export type Groupe = {
   cle: string;
   lignes: LigneAnalyse[];

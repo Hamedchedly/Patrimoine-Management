@@ -1,6 +1,6 @@
 /**
- * Vue d'ensemble de l'accueil : recherche et filtres, chiffres de l'exercice, budget par année,
- * statuts et corps d'état. Chaque chiffre ouvre la liste des lignes qu'il additionne.
+ * Tableau de bord du budget : recherche et filtres, évolution par exercice, répartition et
+ * statuts. Chaque chiffre ouvre la liste des lignes qu'il additionne.
  */
 import { useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -25,29 +25,53 @@ import {
   filtrerLignes,
   lignesAnalyse,
   parAnnee,
+  parExercice,
   type AnneeAnalyse,
+  type Exercice,
+  type LigneAnalyse,
   type Avancement,
   type Mesure,
 } from "@/lib/pilotage/analyse";
-import {
-  CATEGORIES,
-  nomCorpsEtat,
-  prevuReelParCorpsEtat,
-  type Categorie,
-} from "@/lib/pilotage/ensemble";
+import { CATEGORIES, nomCorpsEtat, prevuReelPar, type Categorie } from "@/lib/pilotage/ensemble";
 import { suggestions } from "@/lib/pilotage/suggestions";
 import type { LigneRegistreAnnuel } from "@/lib/psp/suivi.view";
-import { CATEGORIES_A_PART, categorieAPart, type CategorieAPart } from "@/lib/travaux/suivi.stats";
+import {
+  CATEGORIES_A_PART,
+  categorieAPart,
+  cleBudget,
+  type CategorieAPart,
+} from "@/lib/travaux/suivi.stats";
 import { getTravauxDashboard, type TravauxDashboardData } from "@/lib/travaux/dashboard.functions";
 import { cn } from "@/lib/utils";
 
 // Trois teintes vérifiées pour le daltonisme (ordre fixe).
 const COULEURS = { GE: "#3979c7", GT: "#c98a1e", CP: "#8a5cc2" } as const;
-const MESURES: Array<{ valeur: Mesure; label: string }> = [
+const MESURES: Array<{ valeur: Mesure | "tout"; label: string }> = [
+  { valeur: "tout", label: "Comparer" },
   { valeur: "budget", label: "Prévu" },
   { valeur: "engage", label: "Engagé" },
   { valeur: "paye", label: "Payé" },
 ];
+/** Prévu, engagé, payé : mêmes teintes que la jauge du bandeau financier. */
+const SERIES = [
+  {
+    cle: "budget",
+    label: "Prévu",
+    couleur: "color-mix(in srgb, var(--muted-foreground) 35%, var(--card))",
+  },
+  {
+    cle: "engage",
+    label: "Engagé",
+    couleur: "color-mix(in srgb, var(--primary) 45%, var(--card))",
+  },
+  { cle: "paye", label: "Payé", couleur: "var(--primary)" },
+] as const;
+const AXES = [
+  { valeur: "ville", label: "Ville", de: (l: LigneAnalyse) => l.ville ?? "Ville inconnue" },
+  { valeur: "nature", label: "Nature", de: (l: LigneAnalyse) => l.categorie ?? "Sans nature" },
+  { valeur: "tranche", label: "Tranche", de: (l: LigneAnalyse) => l.tranche ?? "Sans tranche" },
+  { valeur: "corps", label: "Corps d'état", de: (l: LigneAnalyse) => nomCorpsEtat(l.corps_etat) },
+] as const;
 const CHAMP = "h-9 rounded-md border bg-card px-2 text-sm";
 
 const enMilliers = (v: number) => `${Math.round(v / 1000).toLocaleString("fr-FR")} k€`;
@@ -76,7 +100,8 @@ export default function VueDEnsemble({
   const [texte, setTexte] = useState("");
   const [categorie, setCategorie] = useState<Categorie | CategorieAPart | null>(null);
   const [ville, setVille] = useState<string | null>(null);
-  const [mesure, setMesure] = useState<Mesure>("budget");
+  const [mesure, setMesure] = useState<Mesure | "tout">("tout");
+  const [axe, setAxe] = useState<(typeof AXES)[number]["valeur"]>("ville");
   const [detail, setDetail] = useState<Detail | null>(null);
 
   const lignes = useMemo(
@@ -87,7 +112,11 @@ export default function VueDEnsemble({
     () => filtrerLignes(lignes, { texte, categorie, ville }),
     [lignes, texte, categorie, ville],
   );
-  const annees = useMemo(() => parAnnee(filtrees, mesure), [filtrees, mesure]);
+  const annees = useMemo(
+    () => parAnnee(filtrees, mesure === "tout" ? "budget" : mesure),
+    [filtrees, mesure],
+  );
+  const exercices = useMemo(() => parExercice(filtrees), [filtrees]);
   const toutesAnnees = useMemo(
     () => [...new Set(lignes.map((l) => l.annee))].sort((a, b) => a - b),
     [lignes],
@@ -151,7 +180,14 @@ export default function VueDEnsemble({
   if (!budget.data || !registre.data)
     return <EtatChargement libelle="Chargement de la vue d'ensemble…" lignes={4} />;
 
-  const prevuReel = prevuReelParCorpsEtat(duExercice as unknown as LigneRegistreAnnuel[], 12);
+  const cleDe = AXES.find((a) => a.valeur === axe)!.de;
+  const prevuReel = prevuReelPar(
+    duExercice.filter((l) => !l.apart),
+    cleDe,
+    12,
+  );
+  const horsProg = duExercice.filter((l) => !l.apart && !cleBudget(l));
+  const engageHors = horsProg.reduce((s, l) => s + (l.engage ?? 0), 0);
   const maxStatut = Math.max(1, ...statuts.map((s) => s.nombre));
   const maxCorps = Math.max(1, ...prevuReel.map((l) => Math.max(l.prevu, l.engage)));
   const filtre = texte !== "" || categorie !== null || ville !== null;
@@ -228,7 +264,7 @@ export default function VueDEnsemble({
         </Button>
       </div>
 
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2 empty:hidden">
         {CATEGORIES_A_PART.map((c) => {
           const liste = duExercice.filter((l) => l.apart === c);
           if (liste.length === 0) return null;
@@ -252,20 +288,27 @@ export default function VueDEnsemble({
 
       <div className="grid grid-cols-1 gap-3 xl:grid-cols-[3fr_2fr]">
         <Bloc
-          titre="Budget par année"
+          titre="Évolution par exercice"
           aside={
             <Segments
               label="Montant affiché"
               valeur={mesure}
-              surChange={(v) => setMesure(v as Mesure)}
+              surChange={(v) => setMesure(v as Mesure | "tout")}
               options={MESURES}
             />
           }
         >
           <Colonnes
             annees={annees}
+            exercices={mesure === "tout" ? exercices : null}
             choisie={annee}
             surAnnee={setChoix}
+            surExercice={(a) =>
+              voir(
+                `Tout le budget ${a}`,
+                filtrees.filter((l) => l.annee === a && !l.apart),
+              )
+            }
             surSegment={(a, c) =>
               voir(
                 `${c} ${a}`,
@@ -273,6 +316,92 @@ export default function VueDEnsemble({
               )
             }
           />
+        </Bloc>
+        <TableauExercices exercices={exercices} choisie={annee} surAnnee={setChoix} />
+      </div>
+
+      <div className="grid grid-cols-1 gap-3 xl:grid-cols-[3fr_2fr]">
+        <Bloc
+          titre={`Répartition ${annee}`}
+          aside={
+            <Segments
+              label="Répartir par"
+              valeur={axe}
+              surChange={(v) => setAxe(v as typeof axe)}
+              options={AXES.map(({ valeur, label }) => ({ valeur, label }))}
+            />
+          }
+        >
+          <p className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+            <span className="flex gap-3 text-xs text-muted-foreground">
+              <Legende couleur="var(--border)" texte="Prévu" />
+              <Legende couleur="var(--primary)" texte="Engagé" />
+              <Legende couleur="var(--destructive)" texte="Au-delà" />
+            </span>
+            {horsProg.length ? (
+              <button
+                type="button"
+                className="ml-auto cursor-pointer hover:text-foreground hover:underline"
+                onClick={() => voir(`Hors programme ${annee}`, horsProg)}
+              >
+                Hors programme, non compté ici : {money0(engageHors)} engagés
+              </button>
+            ) : null}
+          </p>
+          {prevuReel.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Rien de prévu ni d'engagé.</p>
+          ) : (
+            <ul className="grid grid-cols-1 gap-x-8 gap-y-1 md:grid-cols-2">
+              {prevuReel.map((l) => {
+                const dans = Math.min(l.engage, l.prevu);
+                const audela = Math.max(0, l.engage - l.prevu);
+                const autres = l.libelle.startsWith("Autres (");
+                return (
+                  <li key={l.libelle}>
+                    <button
+                      type="button"
+                      disabled={autres}
+                      onClick={() =>
+                        voir(
+                          `${l.libelle} ${annee}`,
+                          duExercice.filter(
+                            (x) => !x.apart && !!cleBudget(x) && cleDe(x) === l.libelle,
+                          ),
+                        )
+                      }
+                      className="block w-full rounded-md px-1 py-1 text-left enabled:hover:bg-muted"
+                    >
+                      <span className="flex justify-between gap-2 text-sm">
+                        <span className="truncate">{l.libelle}</span>
+                        <span className="tabnum shrink-0 text-xs text-muted-foreground">
+                          {money0(l.engage)} sur {money0(l.prevu)}
+                        </span>
+                      </span>
+                      <span className="relative mt-1 block h-2.5" aria-hidden>
+                        <span
+                          className="absolute inset-y-0 left-0 rounded-r bg-border"
+                          style={{ width: `${(l.prevu / maxCorps) * 100}%` }}
+                        />
+                        <span
+                          className="absolute inset-y-0.5 left-0 bg-primary"
+                          style={{ width: `${(dans / maxCorps) * 100}%` }}
+                        />
+                        {audela > 0 ? (
+                          <span
+                            className="absolute inset-y-0.5 rounded-r bg-destructive"
+                            style={{
+                              left: `${(l.prevu / maxCorps) * 100}%`,
+                              width: `${(audela / maxCorps) * 100}%`,
+                            }}
+                          />
+                        ) : null}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </Bloc>
         <Bloc titre={`Opérations ${exercice} par statut`}>
           <ul className="space-y-1">
@@ -302,70 +431,6 @@ export default function VueDEnsemble({
           </ul>
         </Bloc>
       </div>
-
-      <Bloc
-        titre={`Prévu et engagé ${annee} par corps d'état`}
-        aside={
-          <span className="flex gap-3 text-xs text-muted-foreground">
-            <Legende couleur="var(--border)" texte="Prévu" />
-            <Legende couleur="var(--primary)" texte="Engagé" />
-            <Legende couleur="var(--destructive)" texte="Au-delà" />
-          </span>
-        }
-      >
-        {prevuReel.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Rien de prévu ni d'engagé.</p>
-        ) : (
-          <ul className="grid grid-cols-1 gap-x-8 gap-y-1 md:grid-cols-2 2xl:grid-cols-3">
-            {prevuReel.map((l) => {
-              const dans = Math.min(l.engage, l.prevu);
-              const audela = Math.max(0, l.engage - l.prevu);
-              const autres = l.libelle.startsWith("Autres (");
-              return (
-                <li key={l.libelle}>
-                  <button
-                    type="button"
-                    disabled={autres}
-                    onClick={() =>
-                      voir(
-                        `${l.libelle} ${annee}`,
-                        duExercice.filter((x) => nomCorpsEtat(x.corps_etat) === l.libelle),
-                      )
-                    }
-                    className="block w-full rounded-md px-1 py-1 text-left enabled:hover:bg-muted"
-                  >
-                    <span className="flex justify-between gap-2 text-sm">
-                      <span className="truncate">{l.libelle}</span>
-                      <span className="tabnum shrink-0 text-xs text-muted-foreground">
-                        {money0(l.engage)} sur {money0(l.prevu)}
-                      </span>
-                    </span>
-                    <span className="relative mt-1 block h-2.5" aria-hidden>
-                      <span
-                        className="absolute inset-y-0 left-0 rounded-r bg-border"
-                        style={{ width: `${(l.prevu / maxCorps) * 100}%` }}
-                      />
-                      <span
-                        className="absolute inset-y-0.5 left-0 bg-primary"
-                        style={{ width: `${(dans / maxCorps) * 100}%` }}
-                      />
-                      {audela > 0 ? (
-                        <span
-                          className="absolute inset-y-0.5 rounded-r bg-destructive"
-                          style={{
-                            left: `${(l.prevu / maxCorps) * 100}%`,
-                            width: `${(audela / maxCorps) * 100}%`,
-                          }}
-                        />
-                      ) : null}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </Bloc>
       <DetailLignes detail={detail} onFermer={() => setDetail(null)} />
     </section>
   );
@@ -374,19 +439,29 @@ export default function VueDEnsemble({
 /** Les années passées et l'année en cours ; les projections arrivent en glissant. */
 function Colonnes({
   annees,
+  exercices,
   choisie,
   surAnnee,
+  surExercice,
   surSegment,
 }: {
   annees: AnneeAnalyse[];
+  /** Renseigné : prévu, engagé et payé côte à côte. Sinon une colonne par nature de budget. */
+  exercices: Exercice[] | null;
   choisie: number;
   surAnnee: (annee: number) => void;
+  surExercice: (annee: number) => void;
   surSegment: (annee: number, categorie: Categorie) => void;
 }) {
   const [survol, setSurvol] = useState<string | null>(null);
   const [projections, setProjections] = useState(false);
   const courant = exerciceCourant();
-  const max = Math.max(1, ...annees.map((a) => a.total));
+  const max = Math.max(
+    1,
+    ...(exercices
+      ? exercices.flatMap((e) => [e.budget, e.engage, e.paye])
+      : annees.map((a) => a.total)),
+  );
   if (annees.length === 0)
     return <p className="text-sm text-muted-foreground">Aucune ligne ne correspond.</p>;
   const passees = annees.filter((a) => a.annee <= courant).length;
@@ -398,11 +473,11 @@ function Colonnes({
   return (
     <>
       <p className="mb-2 flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
-        {CATEGORIES.map((c) => (
-          <Legende key={c} couleur={COULEURS[c]} texte={c} />
-        ))}
-        <span className="ml-auto" aria-live="polite">
-          {survol ?? "Cliquez une couleur pour voir les lignes."}
+        {exercices
+          ? SERIES.map((x) => <Legende key={x.cle} couleur={x.couleur} texte={x.label} />)
+          : CATEGORIES.map((c) => <Legende key={c} couleur={COULEURS[c]} texte={c} />)}
+        <span className="tabnum ml-auto" aria-live="polite">
+          {survol ?? "Cliquez une colonne pour voir les lignes."}
         </span>
       </p>
       <div className="overflow-hidden">
@@ -420,32 +495,42 @@ function Colonnes({
               )}
               style={{ width: `${100 / places}%` }}
             >
-              <div className="flex h-64 flex-col items-center justify-end border-b">
-                <span className="tabnum mb-1 text-xs font-medium">{enMilliers(a.total)}</span>
-                <div
-                  className={cn(
-                    "flex w-full max-w-20 flex-col-reverse gap-0.5",
-                    a.annee !== choisie && "opacity-60 hover:opacity-100",
-                  )}
-                  style={{ height: `${(a.total / max) * 88}%` }}
-                >
-                  {CATEGORIES.map((c) =>
-                    a[c] > 0 ? (
-                      <button
-                        key={c}
-                        type="button"
-                        aria-label={`${a.annee}, ${c} : ${money0(a[c])}`}
-                        onMouseEnter={() => setSurvol(`${a.annee}, ${c} : ${money0(a[c])}`)}
-                        onFocus={() => setSurvol(`${a.annee}, ${c} : ${money0(a[c])}`)}
-                        onMouseLeave={() => setSurvol(null)}
-                        onClick={() => surSegment(a.annee, c)}
-                        className="min-h-1 cursor-pointer last:rounded-t hover:brightness-110"
-                        style={{ flexGrow: a[c], flexBasis: 0, backgroundColor: COULEURS[c] }}
-                      />
-                    ) : null,
-                  )}
+              {exercices ? (
+                <Groupe
+                  e={exercices.find((x) => x.annee === a.annee)}
+                  max={max}
+                  attenue={a.annee !== choisie}
+                  surSurvol={setSurvol}
+                  surClic={() => surExercice(a.annee)}
+                />
+              ) : (
+                <div className="flex h-64 flex-col items-center justify-end border-b">
+                  <span className="tabnum mb-1 text-xs font-medium">{enMilliers(a.total)}</span>
+                  <div
+                    className={cn(
+                      "flex w-full max-w-20 flex-col-reverse gap-0.5",
+                      a.annee !== choisie && "opacity-60 hover:opacity-100",
+                    )}
+                    style={{ height: `${(a.total / max) * 88}%` }}
+                  >
+                    {CATEGORIES.map((c) =>
+                      a[c] > 0 ? (
+                        <button
+                          key={c}
+                          type="button"
+                          aria-label={`${a.annee}, ${c} : ${money0(a[c])}`}
+                          onMouseEnter={() => setSurvol(`${a.annee}, ${c} : ${money0(a[c])}`)}
+                          onFocus={() => setSurvol(`${a.annee}, ${c} : ${money0(a[c])}`)}
+                          onMouseLeave={() => setSurvol(null)}
+                          onClick={() => surSegment(a.annee, c)}
+                          className="min-h-1 cursor-pointer last:rounded-t hover:brightness-110"
+                          style={{ flexGrow: a[c], flexBasis: 0, backgroundColor: COULEURS[c] }}
+                        />
+                      ) : null,
+                    )}
+                  </div>
                 </div>
-              </div>
+              )}
               <button
                 type="button"
                 aria-pressed={a.annee === choisie}
@@ -479,6 +564,118 @@ function Colonnes({
         </div>
       ) : null}
     </>
+  );
+}
+
+/** Un exercice : prévu, engagé et payé sur la même échelle. */
+function Groupe({
+  e,
+  max,
+  attenue,
+  surSurvol,
+  surClic,
+}: {
+  e: Exercice | undefined;
+  max: number;
+  attenue: boolean;
+  surSurvol: (texte: string | null) => void;
+  surClic: () => void;
+}) {
+  if (!e) return <div className="h-64 border-b" />;
+  const texte = `${e.annee} : prévu ${money0(e.budget)}, engagé ${money0(e.engage)}, payé ${money0(e.paye)}`;
+  return (
+    <button
+      type="button"
+      aria-label={texte}
+      onClick={surClic}
+      onMouseEnter={() => surSurvol(texte)}
+      onFocus={() => surSurvol(texte)}
+      onMouseLeave={() => surSurvol(null)}
+      onBlur={() => surSurvol(null)}
+      className={cn(
+        "flex h-64 w-full cursor-pointer items-end justify-center gap-0.5 rounded-t border-b hover:bg-muted/60",
+        attenue && "opacity-70 hover:opacity-100",
+      )}
+    >
+      {SERIES.map((x) => (
+        <span key={x.cle} className="flex h-full w-full max-w-9 flex-col items-center justify-end">
+          {x.cle === "engage" && e.engage > 0 ? (
+            <span className="tabnum mb-1 whitespace-nowrap text-xs font-medium">
+              {enMilliers(e.engage)}
+            </span>
+          ) : null}
+          <span
+            className="block w-full rounded-t"
+            style={{ height: `${(e[x.cle] / max) * 88}%`, backgroundColor: x.couleur }}
+          />
+        </span>
+      ))}
+    </button>
+  );
+}
+
+/** Les mêmes chiffres en tableau ; une ligne choisit l'exercice. */
+function TableauExercices({
+  exercices,
+  choisie,
+  surAnnee,
+}: {
+  exercices: Exercice[];
+  choisie: number;
+  surAnnee: (annee: number) => void;
+}) {
+  return (
+    <section aria-label="Exercices" className="overflow-hidden rounded-lg border bg-card">
+      <h3 className="px-4 pb-3 pt-4 text-sm font-semibold">Prévu, engagé, payé</h3>
+      <div className="overflow-x-auto border-t">
+        <table className="tableau [&_:is(td,th)]:px-1.5 [&_:is(td,th):first-child]:pl-4 [&_:is(td,th):last-child]:pr-4">
+          <thead>
+            <tr>
+              <th>Exercice</th>
+              <th className="text-right">Prévu</th>
+              <th className="text-right">Engagé</th>
+              <th className="text-right">Écart</th>
+              <th className="text-right">Payé</th>
+            </tr>
+          </thead>
+          <tbody>
+            {[...exercices].reverse().map((e) => {
+              const ecart = e.budget - e.engage;
+              const sansBudget = e.budget <= 0;
+              return (
+                <tr key={e.annee} aria-selected={e.annee === choisie}>
+                  <td>
+                    <button
+                      type="button"
+                      onClick={() => surAnnee(e.annee)}
+                      className="tabnum cursor-pointer font-medium hover:underline"
+                    >
+                      {e.annee}
+                    </button>
+                  </td>
+                  <td className="tabnum whitespace-nowrap text-right">
+                    {sansBudget ? "À définir" : money0(e.budget)}
+                  </td>
+                  <td className="tabnum whitespace-nowrap text-right">{money0(e.engage)}</td>
+                  <td
+                    className={cn(
+                      "tabnum whitespace-nowrap text-right",
+                      !sansBudget && ecart < 0 && "font-medium text-destructive",
+                    )}
+                  >
+                    {sansBudget ? "–" : ecart < 0 ? `− ${money0(-ecart)}` : money0(ecart)}
+                  </td>
+                  <td className="tabnum whitespace-nowrap text-right">{money0(e.paye)}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <p className="border-t px-4 py-2 text-xs text-muted-foreground">
+        Écart : ce qu'il reste à engager, ou le dépassement en rouge.
+      </p>
+    </section>
   );
 }
 

@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { bornesTrimestre, engagementDe, trimestresDe } from "../src/lib/pilotage/planning.ts";
 
-import { correspond, lignesAnalyse, parAnnee } from "../src/lib/pilotage/analyse.ts";
-import { prevuReelParCorpsEtat } from "../src/lib/pilotage/ensemble.ts";
+import { correspond, lignesAnalyse, parAnnee, parExercice } from "../src/lib/pilotage/analyse.ts";
+import { prevuReelPar, prevuReelParCorpsEtat } from "../src/lib/pilotage/ensemble.ts";
 import { placerSurAnnee } from "../src/lib/pilotage/planning.ts";
 import { relancesParEntreprise } from "../src/lib/pilotage/relances.ts";
 import { aFaire } from "../src/lib/pilotage/semaine.ts";
@@ -158,4 +158,33 @@ test("planning : trimestres et dates promises", () => {
     "Promis 2027 : Confirmé le 01/12.",
   );
   assert.equal(engagementDe("Programmation retenue."), null);
+});
+
+test("évolution : une ligne budget partagée compte une fois, HO et PMR restent à part", () => {
+  const l = (p: Record<string, unknown>) =>
+    ({
+      apart: null,
+      ligne_budget: null,
+      cle_budget: null,
+      budget: 0,
+      engage: 0,
+      paye: 0,
+      ...p,
+    }) as never;
+  const lignes = [
+    l({ annee: 2026, ligne_budget: "12", budget: 100, engage: 60, paye: 60, ville: "A" }),
+    l({ annee: 2026, ligne_budget: "12", budget: 100, engage: 70, paye: 20, ville: "A" }),
+    l({ annee: 2026, engage: 30, ville: "B" }),
+    l({ annee: 2026, apart: "HO", engage: 500 }),
+    l({ annee: 2025, ligne_budget: "12", budget: 80, engage: 80, paye: 80, ville: "B" }),
+  ];
+  assert.deepEqual(parExercice(lignes), [
+    { annee: 2025, budget: 80, engage: 80, paye: 80, aFacturer: 0 },
+    { annee: 2026, budget: 100, engage: 160, paye: 80, aFacturer: 80 },
+  ]);
+  // Répartition : les lignes hors programme n'y comptent pas.
+  assert.deepEqual(
+    prevuReelPar(lignes.slice(0, 3), (x: { ville: string }) => x.ville),
+    [{ libelle: "A", prevu: 100, engage: 130 }],
+  );
 });

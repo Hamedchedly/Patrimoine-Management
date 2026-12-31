@@ -735,35 +735,103 @@ export const detailIssue = (
   message: issue.message,
 });
 
-export type ImportDecisionType = "creee" | "inchangee" | "report" | "conflit";
+/** Ces champs ne changent plus une fois la ligne créée : un écart reste à valider. */
+const CHAMPS_IDENTITE = ["tranche_code", "nature_analytique", "ligne_budget"];
+/** Textes libres : la version qui contient l'autre est la plus complète. */
+const CHAMPS_TEXTE = ["descriptif", "observations", "adresse"];
+
+const estVide = (v: unknown): boolean => v === null || v === undefined || String(v).trim() === "";
+const normalise = (v: unknown): string => String(v).replace(/\s+/g, " ").trim().toUpperCase();
+
+/**
+ * Fusionne la commande enregistrée et la ligne importée en gardant le plus d'informations :
+ * un champ vide du fichier n'efface rien, un champ vide en base est rempli, et sinon le
+ * fichier (export officiel de l'entreprise) fait foi. `ecarts` liste les champs d'identité
+ * renseignés des deux côtés mais différents.
+ */
+export const fusionnerVersion = (
+  avant: Record<string, unknown>,
+  source: Record<string, unknown>,
+): { version: TravailComparable; ecarts: string[] } => {
+  const version = travauxComparable(avant);
+  const ecarts: string[] = [];
+  for (const champ of TRAVAUX_FIELDS) {
+    const a = avant[champ];
+    const s = source[champ] as TravailComparable[string] | undefined;
+    if (s === undefined || estVide(s)) continue;
+    if (!estVide(a)) {
+      if (normalise(a) === normalise(s)) continue;
+      if (CHAMPS_TEXTE.includes(champ) && normalise(a).includes(normalise(s))) continue;
+      if (CHAMPS_IDENTITE.includes(champ)) ecarts.push(champ);
+    }
+    version[champ] = s;
+  }
+  return { version, ecarts };
+};
+
+export type ImportDecisionType = "creee" | "inchangee" | "report" | "modification" | "conflit";
 
 /**
  * Décision métier pour une ligne d'import face à la commande existante.
  * Règle validée : `numero_commande` est l'identité UNIQUE et immuable ;
  * `annee_exercice` est une propriété mutable (report d'exercice).
- * - aucune commande existante            → création
- * - toutes les données identiques        → inchangée
- * - SEULE l'année change                 → report d'exercice (UPDATE de la même ligne)
- * - au moins un autre champ change       → conflit (version à valider)
+ * - aucune commande existante                          → création
+ * - la fusion n'apporte rien                           → inchangée
+ * - SEULE l'année change                               → report d'exercice
+ * - tranche, nature budget ou ligne budget différente  → conflit (à valider)
+ * - toute autre différence                             → mise à jour sans confirmation
  */
 export const decisionImportCommande = (params: {
   source: Record<string, unknown>;
   before?: Record<string, unknown> | null | undefined;
 }): ImportDecisionType => {
   if (!params.before) return "creee";
-  if (travauxIdentiques(params.before, params.source)) return "inchangee";
-  const diffs = champsDifferents(
-    travauxComparable(params.before),
-    travauxComparable(params.source),
-  );
-  if (
-    diffs.length === 1 &&
-    diffs[0] === "annee_exercice" &&
-    params.before["annee_exercice"] !== params.source["annee_exercice"]
-  ) {
-    return "report";
+  const { version, ecarts } = fusionnerVersion(params.before, params.source);
+  if (ecarts.length) return "conflit";
+  const diffs = champsDifferents(travauxComparable(params.before), version);
+  if (!diffs.length) return "inchangee";
+  if (diffs.length === 1 && diffs[0] === "annee_exercice") return "report";
+  return "modification";
+};
+
+export type LotPatrimoine = {
+  code_patrimoine: string;
+  tranche_code: string | null;
+  batiment: string | null;
+  adresse: string | null;
+  ville: string | null;
+};
+
+/** Code de lot d'une ligne : champ dédié, sinon cité dans le descriptif (ex. « ER.29915 »). */
+export const codeLot = (row: Record<string, unknown>): string | null =>
+  String(row["lot_code"] || "") ||
+  (/\bER\.\d+\b/i.exec(String(row["descriptif"] ?? ""))?.[0].toUpperCase() ?? null);
+
+/**
+ * Remplit les champs vides depuis le patrimoine, quand le lot est connu et que sa tranche
+ * ne contredit pas celle de la commande. N'écrase jamais une valeur du fichier.
+ */
+export const completerDepuisPatrimoine = (
+  row: Record<string, unknown>,
+  lots: ReadonlyMap<string, LotPatrimoine>,
+): Record<string, unknown> => {
+  const code = codeLot(row);
+  const lot = code ? lots.get(code) : undefined;
+  if (!lot || (!estVide(row["tranche_code"]) && row["tranche_code"] !== lot.tranche_code)) {
+    return row;
   }
-  return "conflit";
+  const rue = lot.adresse?.replace(/\s+/g, " ").trim();
+  const connus: Record<string, string | null | undefined> = {
+    lot_code: lot.code_patrimoine,
+    tranche_code: lot.tranche_code,
+    batiment: lot.batiment,
+    adresse: rue ? [rue, lot.ville].filter(Boolean).join(", ") : null,
+  };
+  const complete = { ...row };
+  for (const [champ, valeur] of Object.entries(connus)) {
+    if (estVide(complete[champ]) && valeur) complete[champ] = valeur;
+  }
+  return complete;
 };
 
 /**

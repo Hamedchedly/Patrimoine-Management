@@ -276,6 +276,7 @@ function ImportTravauxPage() {
                 count={report.creees}
                 onClick={() => setDetailsType("creee")}
               />
+              <ReportCounter label="mise(s) à jour" count={report.modifiees} />
               <ReportCounter
                 label="inchangée(s)"
                 count={report.inchangees}
@@ -368,9 +369,9 @@ function ReportCounter({
 }: {
   label: string;
   count: number;
-  onClick: () => void;
+  onClick?: () => void;
 }) {
-  if (count <= 0) {
+  if (count <= 0 || !onClick) {
     return (
       <p className="text-muted-foreground">
         {count} {label}

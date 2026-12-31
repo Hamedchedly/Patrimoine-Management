@@ -3,7 +3,11 @@ import { z } from "zod";
 import {
   TRAVAUX_FIELDS,
   commandesAAArchiver,
+  codeLot,
+  completerDepuisPatrimoine,
   decisionImportCommande,
+  fusionnerVersion,
+  type LotPatrimoine,
   detailArchivee,
   detailConflit,
   detailCreee,
@@ -340,6 +344,18 @@ export const importTravauxBatch = createServerFn({ method: "POST" })
       : { data: [], error: null };
     if (trancheError) throw new Error(`Validation des tranches : ${trancheError.message}`);
     const validTranches = new Set((tranches ?? []).map((row: { code: string }) => row.code));
+    const codesLots = [...new Set(data.commandes.map(codeLot).filter(Boolean))] as string[];
+    const { data: lots, error: lotsError } = codesLots.length
+      ? await db
+          .from("lots")
+          .select("code_patrimoine, tranche_code, batiment, adresse, ville")
+          .in("code_patrimoine", codesLots)
+      : { data: [], error: null };
+    if (lotsError) throw new Error(`Lecture des lots : ${lotsError.message}`);
+    const lotsParCode = new Map(
+      ((lots ?? []) as LotPatrimoine[]).map((lot) => [lot.code_patrimoine, lot]),
+    );
+    let modifiees = 0;
     let creees = 0;
     let conflits = 0;
     let reports = 0;
@@ -364,7 +380,9 @@ export const importTravauxBatch = createServerFn({ method: "POST" })
 
       // Filtrage strict pour ne garder que les colonnes valides
       const row = Object.fromEntries(
-        Object.entries(fullRow).filter(([key]) => VALID_COLUMNS.includes(key)),
+        Object.entries(completerDepuisPatrimoine(fullRow, lotsParCode)).filter(([key]) =>
+          VALID_COLUMNS.includes(key),
+        ),
       );
 
       // Rattachement patrimoine impossible : on l'enregistre sans bloquer la commande.
@@ -485,7 +503,31 @@ export const importTravauxBatch = createServerFn({ method: "POST" })
         continue;
       }
 
-      // CONFLIT : version différente (année + au moins un autre champ).
+      const fusion = fusionnerVersion(existingCmd, row).version;
+
+      if (decision === "modification") {
+        const maj = await db
+          .from("travaux_commandes")
+          .update({ ...fusion, vu_dans_import_id: data.importId, actif: true })
+          .eq("id", existingCmd["id"]);
+        if (maj.error)
+          throw new Error(`Mise à jour ${source.numero_commande} : ${maj.error.message}`);
+        const majHistory = await db.from("travaux_commandes_historique").insert({
+          import_id: data.importId,
+          commande_id: existingCmd["id"],
+          operation: "modification",
+          avant: travauxComparable(existingCmd),
+          apres: fusion,
+        });
+        if (majHistory.error)
+          throw new Error(
+            `Historique mise à jour ${source.numero_commande} : ${majHistory.error.message}`,
+          );
+        modifiees += 1;
+        continue;
+      }
+
+      // CONFLIT : tranche, nature budget ou ligne budget différente.
       // La commande active existante n'est PAS écrasée ; la nouvelle version est conservée
       // comme proposition (operation = 'conflit', resolu = false) jusqu'à la décision.
       conflits += 1;
@@ -498,7 +540,7 @@ export const importTravauxBatch = createServerFn({ method: "POST" })
         commande_id: existingCmd["id"],
         operation: "conflit",
         avant: travauxComparable(existingCmd),
-        apres: travauxComparable(row),
+        apres: fusion,
       });
       if (conflitHistory.error)
         throw new Error(
@@ -507,13 +549,7 @@ export const importTravauxBatch = createServerFn({ method: "POST" })
       const conflitDetail = await db
         .from("travaux_import_details")
         .insert(
-          detailConflit(
-            data.importId,
-            existingCmd,
-            travauxComparable(existingCmd),
-            travauxComparable(row),
-            ligne,
-          ),
+          detailConflit(data.importId, existingCmd, travauxComparable(existingCmd), fusion, ligne),
         );
       if (conflitDetail.error)
         throw new Error(
@@ -588,7 +624,7 @@ export const importTravauxBatch = createServerFn({ method: "POST" })
         }
       }
     }
-    return { creees, modifiees: 0, conflits, reports, inchangees, ignorees, ccChanges };
+    return { creees, modifiees, conflits, reports, inchangees, ignorees, ccChanges };
   });
 
 export const failTravauxImport = createServerFn({ method: "POST" })

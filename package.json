@@ -13,7 +13,7 @@
     "build:prod": "vite build --mode production",
     "start": "node .output/server/index.mjs",
     "preview": "vite preview",
-    "test": "node --test --experimental-strip-types tests/adresses.test.ts tests/psp-prep.test.ts tests/patrimoine-home.test.ts tests/suivi-rapprochement.test.ts tests/devis-groupes.test.ts tests/import-programmation.test.ts tests/arbitrages.test.ts tests/acces-lecture-erreurs.test.ts tests/operations-lignes.test.ts tests/chantier.test.ts tests/devis-recus.test.ts tests/etapes.test.ts tests/repartition.test.ts tests/annees-figees.test.ts tests/formules.test.ts tests/indicateurs.test.ts tests/pilotage.test.ts tests/reports.test.ts tests/indices.test.ts tests/rattachement.test.ts tests/factures.test.ts tests/pastille.test.ts tests/alertes.test.ts tests/detecter.test.ts tests/courriers.test.ts tests/suggestions.test.ts",
+    "test": "node --test --experimental-strip-types tests/adresses.test.ts tests/psp-prep.test.ts tests/patrimoine-home.test.ts tests/suivi-rapprochement.test.ts tests/devis-groupes.test.ts tests/import-programmation.test.ts tests/arbitrages.test.ts tests/acces-lecture-erreurs.test.ts tests/operations-lignes.test.ts tests/chantier.test.ts tests/devis-recus.test.ts tests/etapes.test.ts tests/repartition.test.ts tests/annees-figees.test.ts tests/formules.test.ts tests/indicateurs.test.ts tests/pilotage.test.ts tests/reports.test.ts tests/indices.test.ts tests/fusion-import.test.ts tests/rattachement.test.ts tests/factures.test.ts tests/pastille.test.ts tests/alertes.test.ts tests/detecter.test.ts tests/courriers.test.ts tests/suggestions.test.ts",
     "lint": "eslint .",
     "format": "prettier --write ."
   },

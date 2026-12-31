@@ -121,3 +121,29 @@ export const comparerFactures = (
   }
   return { nouvelles, modifiees, inchangees: importees.length - nouvelles - modifiees };
 };
+
+/** Colonnes suffisantes pour savoir ce qui est facturé sur une commande. */
+export const COLONNES_FACTURE_SUIVI = "id, numero_commande, montant, stade, date_visa";
+
+/**
+ * Une facture visée est facturée, même en attente de paiement. Le « payé » d'une commande est donc
+ * complété par ses factures visées ou payées, sans dépasser l'engagé. La base n'est pas modifiée.
+ */
+export const avecFacturesVisees = <
+  T extends { numero_commande?: string | null; engage?: number | null; paye?: number | null },
+>(
+  commandes: T[],
+  factures: Array<Pick<Facture, "numero_commande" | "montant" | "stade" | "date_visa">>,
+): T[] => {
+  const visees = new Map<string, number>();
+  for (const f of factures) {
+    const etat = etatFacture(f);
+    if (!f.numero_commande || (etat !== "payee" && etat !== "en_validation")) continue;
+    visees.set(f.numero_commande, (visees.get(f.numero_commande) ?? 0) + Number(f.montant ?? 0));
+  }
+  return commandes.map((c) => {
+    const total = Math.round((visees.get(c.numero_commande ?? "") ?? 0) * 100) / 100;
+    const facture = c.engage ? Math.min(total, Number(c.engage)) : total;
+    return facture > Number(c.paye ?? 0) ? { ...c, paye: facture } : c;
+  });
+};

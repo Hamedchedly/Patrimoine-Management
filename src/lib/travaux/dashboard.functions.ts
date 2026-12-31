@@ -1,3 +1,4 @@
+import { avecFacturesVisees, COLONNES_FACTURE_SUIVI } from "@/lib/factures";
 import { toutLire } from "@/lib/lecture";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
@@ -327,6 +328,7 @@ export const getTravauxDashboard = createServerFn({ method: "GET", strict: false
       programmationResult,
       commandesSaisiesResult,
       liensResult,
+      facturesResult,
     ] = await Promise.all([
       toutLire(() =>
         db
@@ -363,6 +365,7 @@ export const getTravauxDashboard = createServerFn({ method: "GET", strict: false
         .select("psp_ligne_id, exercice, montant_prevu, entreprise, numero_commande")
         .neq("statut", "confirme"),
       toutLire(() => db.from("psp_command_links").select("id, psp_ligne_id, commande_id")),
+      toutLire(() => db.from("travaux_factures").select(COLONNES_FACTURE_SUIVI)),
     ]);
     const lignesPsp = (lignesPspResult.data ?? []) as Record<string, unknown>[];
     const programmationId = programmationResult.data?.[0]?.id;
@@ -415,9 +418,12 @@ export const getTravauxDashboard = createServerFn({ method: "GET", strict: false
     }
 
     // Fusion suivi + enrichissement Historique CMD (même modèle que la fiche Fournisseur).
-    const commandes = fusionnerEnrichissement(
-      (commandesResult.data ?? []) as CommandeTravaux[],
-      (enrichiesResult.error ? [] : (enrichiesResult.data ?? [])) as Record<string, unknown>[],
+    const commandes = avecFacturesVisees(
+      fusionnerEnrichissement(
+        (commandesResult.data ?? []) as CommandeTravaux[],
+        (enrichiesResult.error ? [] : (enrichiesResult.data ?? [])) as Record<string, unknown>[],
+      ),
+      facturesResult.data ?? [],
     );
     // V8.17 — lot résolu (Historique CMD puis ER ligne suivi) pour la fiche commande.
     await attacherLotsResolus(db, commandes);

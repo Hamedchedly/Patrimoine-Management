@@ -64,7 +64,7 @@ export type OperationCandidate = {
   tranche: string;
   adresse: string | null;
   nature: string | null;
-  demandes: Array<{ id: string; entreprise: string; statut: string }>;
+  demandes: Array<{ id: string; entreprise: string; statut: string; montant?: number | null }>;
 };
 export type PropositionDevis = {
   operation: OperationCandidate;
@@ -76,10 +76,15 @@ export type PropositionDevis = {
 
 const EN_ATTENTE = ["a_demander", "demande_envoyee"];
 
-/** Demande encore ouverte de cette entreprise sur l'opération. */
-export const demandeOuverte = (op: OperationCandidate, entreprise: string): string | null =>
-  op.demandes.find((d) => EN_ATTENTE.includes(d.statut) && memeEntreprise(d.entreprise, entreprise))
-    ?.id ?? null;
+/** Demande de cette entreprise à compléter : sans réponse, ou reçue sans montant saisi. */
+export const demandeOuverte = (op: OperationCandidate, entreprise: string): string | null => {
+  const siennes = op.demandes.filter((d) => memeEntreprise(d.entreprise, entreprise));
+  return (
+    siennes.find((d) => EN_ATTENTE.includes(d.statut))?.id ??
+    siennes.find((d) => d.statut === "recu" && d.montant === null)?.id ??
+    null
+  );
+};
 
 export const proposerOperations = (
   recu: Pick<

@@ -40,10 +40,11 @@ function FitBounds({ points }: { points: [number, number][] }) {
   useEffect(() => {
     if (!points.length) return;
     if (points.length === 1) {
-      map.setView(points[0]!, 14);
+      map.setView(points[0]!, 14, { animate: false });
       return;
     }
-    map.fitBounds(L.latLngBounds(points), { padding: [42, 42] });
+    // Sans animation : quitter la page pendant le zoom ferait échouer Leaflet.
+    map.fitBounds(L.latLngBounds(points), { padding: [42, 42], animate: false });
   }, [map, points]);
   return null;
 }

@@ -1,5 +1,5 @@
 import ZoneImport from "@/components/imports/ZoneImport";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { money0 } from "@/lib/formats";
 import { exerciceCourant } from "@/lib/dates";
@@ -376,7 +376,12 @@ function ImportPspPage() {
               {report.lignes} ligne(s) enregistrée(s) — import {report.id}. Statut : {report.statut}
               {report.statut !== "termine"
                 ? " (des lignes sont en erreur ou à contrôler : elles restent visibles)."
-                : "."}
+                : "."}{" "}
+              Les commandes GE, GT et CP absentes du SUIVSECT sont listées dans les{" "}
+              <Link to="/alertes" className="underline">
+                Alertes
+              </Link>
+              .
             </AlertDescription>
           </Alert>
         ) : null}

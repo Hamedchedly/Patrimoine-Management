@@ -1,6 +1,7 @@
 /** Incohérences et choix à faire, calculés à partir des données importées (module pur). */
 import type { EtatFacture } from "../factures/index.ts";
 import { money0 } from "../formats.ts";
+import { categorieAPart } from "../travaux/suivi.stats.ts";
 import { correspond, type LigneAnalyse } from "./analyse.ts";
 
 export const TYPES_ALERTE = {
@@ -10,7 +11,8 @@ export const TYPES_ALERTE = {
   non_commandee: "Programmé mais pas commandé",
   sans_facture: "Commandé mais rien de facturé",
   a_viser: "Factures à viser",
-  sans_commande: "Factures dont la commande est inconnue",
+  absente_suivi: "Commande à ajouter au SUIVSECT",
+  sans_commande: "Facture dont la commande manque au SUIVSECT",
 } as const;
 export type TypeAlerte = keyof typeof TYPES_ALERTE;
 
@@ -24,6 +26,8 @@ export type Alerte = {
   choix: string[];
   /** Reste affichée après une réponse, tant que la situation n'a pas changé. */
   persiste?: boolean;
+  /** Réponses qui closent une alerte persistante. */
+  clos?: string[];
 };
 
 export type FactureAlerte = {
@@ -34,7 +38,72 @@ export type FactureAlerte = {
   date_echeance: string | null;
   etat: EtatFacture;
   connue: boolean;
+  categorie?: string | null;
+  date_facture?: string | null;
 };
+
+/** Ligne de l'export des commandes (COMD_TRAV_ER) telle qu'elle a été importée. */
+export type CommandeImportee = {
+  numero: string | null;
+  nature: string | null;
+  descriptif: string | null;
+  tranche: string | null;
+  montant: number | null;
+  etat: string | null;
+  date: string | null;
+  importe_le: string | null;
+};
+
+/** Commande de l'export absente du suivi annuel. */
+export type CommandeHorsSuivi = {
+  numero: string;
+  annee: number;
+  nature: string;
+  descriptif: string | null;
+  tranche: string | null;
+  montant: number;
+  /** À signaler : GE, GT ou CP, hors PMR et non annulée. Sinon l'absence est normale. */
+  attendue: boolean;
+};
+
+const NORMAL = "Normal, rien à faire";
+
+const ilYAUnAn = (jour: Date) =>
+  new Date(jour.getFullYear() - 1, jour.getMonth(), jour.getDate()).getTime();
+
+/** Commandes des 12 derniers mois présentes dans l'export mais pas dans le suivi annuel. */
+export function commandesHorsSuivi(
+  importees: CommandeImportee[],
+  suivies: ReadonlySet<string>,
+  aujourdHui: Date,
+): CommandeHorsSuivi[] {
+  // La dernière version importée d'une commande fait foi.
+  const dernieres = new Map<string, CommandeImportee>();
+  for (const c of [...importees].sort((a, b) =>
+    (a.importe_le ?? "").localeCompare(b.importe_le ?? ""),
+  ))
+    if (c.numero) dernieres.set(c.numero, c);
+  const debut = ilYAUnAn(aujourdHui);
+  return [...dernieres].flatMap(([numero, c]) => {
+    const date = new Date(c.date ?? "");
+    if (suivies.has(numero) || !(date.getTime() >= debut)) return [];
+    const nature = c.nature?.trim().toUpperCase() ?? "";
+    return [
+      {
+        numero,
+        annee: date.getFullYear(),
+        nature,
+        descriptif: c.descriptif,
+        tranche: c.tranche,
+        montant: c.montant ?? 0,
+        attendue:
+          ["GE", "GT", "CP"].includes(nature) &&
+          !/^annul/i.test(c.etat ?? "") &&
+          !categorieAPart({ nature_analytique: nature, descriptif: c.descriptif }),
+      },
+    ];
+  });
+}
 
 const libelle = (l: LigneAnalyse) => l.libelle || l.corps_etat || "Sans description";
 const jourFr = (d: string) => d.split("-").reverse().join("/");
@@ -44,6 +113,8 @@ export function calculerAlertes(
   lignes: LigneAnalyse[],
   factures: FactureAlerte[],
   courant: number,
+  horsSuivi: CommandeHorsSuivi[] = [],
+  aujourdHui: Date = new Date(),
 ): Alerte[] {
   const alertes: Alerte[] = [];
   const executables = lignes.filter(
@@ -135,6 +206,29 @@ export function calculerAlertes(
   const anneeParCommande = new Map(
     lignes.flatMap((l) => (l.numero_commande ? [[l.numero_commande, l.annee] as const] : [])),
   );
+  const absentes = new Map(horsSuivi.map((c) => [c.numero, c]));
+  for (const c of horsSuivi) {
+    if (!c.attendue) continue;
+    const liees = factures.filter((f) => f.numero_commande === c.numero && f.etat !== "annulee");
+    alertes.push({
+      cle: `absente_suivi:${c.numero}`,
+      type: "absente_suivi",
+      annee: c.annee,
+      titre: `Commande ${c.numero} · ${c.nature}${c.tranche ? ` · ${c.tranche}` : ""}`,
+      detail: [
+        c.descriptif ?? "Sans description",
+        c.montant ? money0(c.montant) : null,
+        liees.length ? `facture ${liees.map((f) => f.numero_facture).join(", ")}` : null,
+      ]
+        .filter(Boolean)
+        .join(" · "),
+      choix: ["Je l'ajoute au SUIVSECT", NORMAL],
+      persiste: true,
+      clos: [NORMAL],
+    });
+  }
+
+  const debut = ilYAUnAn(aujourdHui);
   for (const f of factures) {
     // L'exercice de la commande ; à défaut, l'année de l'échéance.
     const annee =
@@ -150,15 +244,18 @@ export function calculerAlertes(
         detail: `Commande ${f.numero_commande ?? "?"}${f.date_echeance ? `, échéance le ${jourFr(f.date_echeance)}` : ""}.`,
         choix: ["Je la vise", "Je la conteste"],
       });
-    else if (!f.connue && f.etat === "en_validation")
-      alertes.push({
-        cle: `sans_commande:${f.numero_facture}`,
-        type: "sans_commande",
-        annee,
-        titre,
-        detail: `La commande ${f.numero_commande ?? "?"} n'est pas dans le suivi importé.`,
-        choix: ["HO ou PMR, à part", "Hors de mon secteur", "Commande à ajouter au suivi"],
-      });
+    // Une commande de l'export est déjà signalée ci-dessus, ou son absence est normale.
+    if (f.connue || f.etat === "annulee" || f.categorie === "syndic") continue;
+    if (absentes.has(f.numero_commande ?? "")) continue;
+    if (f.date_facture && new Date(f.date_facture).getTime() < debut) continue;
+    alertes.push({
+      cle: `sans_commande:${f.numero_facture}`,
+      type: "sans_commande",
+      annee,
+      titre,
+      detail: `La commande ${f.numero_commande ?? "?"} n'est pas dans le suivi importé.`,
+      choix: ["HO ou PMR, à part", "Hors de mon secteur", "Je l'ajoute au SUIVSECT"],
+    });
   }
   return alertes;
 }

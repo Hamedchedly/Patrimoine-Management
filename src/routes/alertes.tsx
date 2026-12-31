@@ -21,6 +21,7 @@ import {
   type TypeAlerte,
 } from "@/lib/pilotage/alertes";
 import {
+  getCommandesHorsSuivi,
   getReponsesAlertes,
   repondreAlerte,
   type ReponseAlerte,
@@ -47,6 +48,12 @@ function AlertesPage() {
   });
   const fetchFactures = useServerFn(getFactures);
   const factures = useQuery({ queryKey: ["factures"], queryFn: () => fetchFactures(), retry: 1 });
+  const fetchHorsSuivi = useServerFn(getCommandesHorsSuivi);
+  const horsSuivi = useQuery({
+    queryKey: ["commandes-hors-suivi"],
+    queryFn: () => fetchHorsSuivi(),
+    retry: 1,
+  });
   const fetchReponses = useServerFn(getReponsesAlertes);
   const reponses = useQuery({ queryKey: CLE_REPONSES, queryFn: () => fetchReponses() });
   const envoyerFn = useServerFn(repondreAlerte);
@@ -60,8 +67,9 @@ function AlertesPage() {
         lignesAnalyse(budget.data),
         (factures.data ?? []).map((f) => ({ ...f, etat: etatFacture(f), connue: !!f.commande })),
         exerciceCourant(),
+        horsSuivi.data ?? [],
       ),
-    [budget.data, factures.data],
+    [budget.data, factures.data, horsSuivi.data],
   );
   const parCle = useMemo(
     () => new Map((reponses.data?.reponses ?? []).map((r) => [r.cle, r])),
@@ -81,7 +89,10 @@ function AlertesPage() {
     }
   };
 
-  const sansReponse = alertes.filter((a) => a.persiste || !parCle.has(a.cle));
+  const sansReponse = alertes.filter((a) => {
+    const reponse = parCle.get(a.cle);
+    return !reponse || (a.persiste && !a.clos?.includes(reponse.choix ?? ""));
+  });
   const annees = [...new Set(sansReponse.flatMap((a) => (a.annee ? [a.annee] : [])))].sort(
     (a, b) => b - a,
   );

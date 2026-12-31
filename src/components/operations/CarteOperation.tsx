@@ -1,8 +1,8 @@
 /** Carte du Kanban : une opération ou une commande importée. */
 import { PASTILLES, type Pastille } from "@/lib/pilotage/pastille";
-import { AlertTriangle, ArrowRight, Paperclip, Trash2 } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
+import { ActionPrincipale, MenuLigne } from "@/components/operations/MenuLigne";
 import { money0 } from "@/lib/formats";
 import { libelleEtat, type LigneOperation } from "@/lib/kanban/lignes";
 import type { AlerteChantier } from "@/lib/psp/chantier";
@@ -22,6 +22,8 @@ export type ActionsLigne = {
   pastilles: Map<string, Pastille>;
   /** Ouvre les dates et les points avant travaux d'une ligne. */
   surPlanifier: (l: LigneOperation) => void;
+  surDemanderDevis: (l: LigneOperation) => void;
+  surSaisirDevis: (l: LigneOperation) => void;
 };
 
 /** La pastille de suivi : un clic ouvre la planification. */
@@ -124,8 +126,6 @@ export default function CarteOperation({
   actions: ActionsLigne;
 }) {
   const op = ligne.kind === "op" ? ligne.carte : null;
-  const enTravaux = ligne.colonne === "commande_passee" || ligne.colonne === "travaux_en_cours";
-  const saisie = op?.commandePassee && op.commandePassee.statut !== "confirme" ? op : null;
   const lieu = [ligne.adresse, ligne.ville].filter(Boolean).join(", ");
   return (
     <article className="rounded-lg border bg-card p-3">
@@ -133,9 +133,6 @@ export default function CarteOperation({
         <PastilleSuivi ligne={ligne} actions={actions} />
         <span className="tabnum text-sm font-semibold">{ligne.tranche}</span>
         <EtatOperation ligne={ligne} />
-        <span className="tabnum ml-auto text-sm font-medium">
-          {ligne.montant ? money0(ligne.montant) : "À chiffrer"}
-        </span>
       </div>
       <button
         type="button"
@@ -144,11 +141,14 @@ export default function CarteOperation({
       >
         <span className="line-clamp-2 text-sm">{ligne.nature ?? "Sans description"}</span>
       </button>
-      {lieu ? (
-        <p className="mt-0.5 truncate text-xs text-muted-foreground" title={lieu}>
+      <p className="mt-0.5 flex items-baseline gap-2">
+        <span className="min-w-0 truncate text-xs text-muted-foreground" title={lieu}>
           {lieu}
-        </p>
-      ) : null}
+        </span>
+        <span className="tabnum ml-auto shrink-0 text-sm font-medium">
+          {ligne.montant ? money0(ligne.montant) : "À chiffrer"}
+        </span>
+      </p>
 
       <RepereDemande ligne={ligne} />
       <BadgeAlertes alertes={actions.alertes.get(ligne.key)} />
@@ -184,62 +184,12 @@ export default function CarteOperation({
         </ul>
       ) : null}
 
-      {op || enTravaux ? (
-        <div className="mt-2 flex flex-wrap items-center gap-1 border-t pt-2">
-          {op && !enTravaux && ligne.colonne !== "fin_des_travaux" ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-7 px-2 text-primary"
-              onClick={() => actions.surEtape(ligne)}
-            >
-              Étape suivante <ArrowRight className="size-3.5" />
-            </Button>
-          ) : null}
-          {enTravaux ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-7 px-2"
-              onClick={() => actions.surDeclarer(ligne)}
-              title="Signaler la fin des travaux et joindre facture ou PV"
-            >
-              {ligne.signaleeTerminee ? (
-                <>
-                  <Paperclip className="size-3.5" /> Pièces jointes
-                </>
-              ) : (
-                "Déclarer terminée"
-              )}
-            </Button>
-          ) : null}
-          {ligne.signaleeTerminee ? (
-            <Button
-              variant="ghost"
-              size="icon"
-              className="ml-auto size-7"
-              aria-label="Retirer le signalement de fin de travaux"
-              title="Retirer le signalement de fin de travaux"
-              onClick={() => actions.surRetirerSignalement(ligne)}
-            >
-              <Trash2 className="size-3.5" />
-            </Button>
-          ) : saisie?.commandePassee ? (
-            <Button
-              variant="ghost"
-              size="icon"
-              className="ml-auto size-7"
-              aria-label="Supprimer la commande saisie à la main"
-              title="Supprimer la commande saisie à la main"
-              onClick={() =>
-                saisie.commandePassee && actions.surSupprimerCommande(saisie.commandePassee.id)
-              }
-            >
-              <Trash2 className="size-3.5" />
-            </Button>
-          ) : null}
-        </div>
-      ) : null}
+      <div className="mt-2 flex items-center justify-between gap-1 border-t pt-1.5">
+        <span className="-ml-2">
+          <ActionPrincipale l={ligne} actions={actions} />
+        </span>
+        <MenuLigne l={ligne} actions={actions} />
+      </div>
     </article>
   );
 }
